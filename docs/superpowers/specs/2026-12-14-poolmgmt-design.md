@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version du document | 0.3.0 |
+| Version du document | 0.4.0 |
 | Date | 2026-12-14 |
 | Statut | Brouillon à valider |
 | Dépôt | https://github.com/rjeandin/PoolMgmt (public) |
@@ -257,6 +257,26 @@ La liste est extensible depuis `targets` sans changer le code.
 
 Profil du bassin, traitement automatique et manuel (avec historique daté), catalogue de produits, plages cibles, heures creuses, tâches, saison, membres et rôles, e-mails (qui reçoit quoi), IA (fournisseur, modèle, clé, plafonds), iopool (clé, bassin associé, fréquence), export et sauvegarde.
 
+### 6.10 Profil du bassin et équipements (ajout v0.4.0)
+
+- **Renommer** une piscine (admin).
+- **Calculateur de volume** : forme + cotes → volume affiché en direct ; saisie manuelle possible. On saisit la **hauteur d'eau** (pas la hauteur du bassin). Formes :
+  rectangle fond plat (L×l×h) ; rectangle fond incliné (L×l×(hmin+hmax)/2) ; pentes variables (largeur × Σ longueur de zone × (h début + h fin)/2) ; ronde (π×(D/2)²×h moyenne) ; ovale (π×L/2×l/2×h moyenne) ; forme libre / haricot (L×l×coefficient, 0,85 par défaut, × h moyenne) ; en L (somme de deux rectangles).
+- **Équipements**, datés (un changement clôt l'ancien et garde l'historique) :
+  couverture (aucune, bâche à bulles, bâche à bulles opaque, volet, bâche d'hiver) ; abri (aucun, bas, mi-haut, haut) ; robot (modèle, durée de cycle, jours prévus → rappels en v0.4) ; pompe à chaleur (aucune, simple, réversible ; puissance ; consigne) ; régulation pH automatique (pompe doseuse + bidon : produit, contenance) ; traitement automatique (oxygène actif liquide, chlore galets / doseur, électrolyse au sel, brome… avec produit et contenance du bidon). Le traitement manuel reste dans le journal.
+- **Bidons** : chaque changement de bidon est noté ; l'app en déduit la consommation moyenne et prévient avant qu'il soit vide (v0.4).
+
+### 6.11 Agenda à ajouter aux calendriers (ajout v0.4.0)
+
+- Un lien d'abonnement iCalendar **par utilisateur**, utilisable dans Google Agenda, iPhone, Outlook, etc. Contenu : tâches à faire et relevés prévus de ses piscines ; en option, relevés effectués.
+- Les calendriers ne se connectent pas avec Google : le lien contient une **clé secrète** propre à l'utilisateur, régénérable à tout moment (l'ancien lien cesse de marcher). Le lien ne donne accès qu'à l'agenda.
+- Risque à lever d'abord par un essai : accepte-t-on un agenda servi par Apps Script (redirection) ? Sinon, fichier `.ics` déposé dans le Drive avec lien de partage.
+
+### 6.12 Photos et images (ajout v0.4.0)
+
+- Partout où une image est utile : **prendre une photo** ou **choisir / coller une image** depuis l'app. L'image est réduite sur le téléphone (≤ 1600 px, JPEG) avant l'envoi, puis rangée dans `pools/<id>/images/` du Drive. Elle n'est jamais publique : l'app la relit via le serveur.
+- Usages : photo de la piscine et des équipements (v0.2), captures d'analyseur et photos de l'eau (v0.3+), photos d'entretien (v0.4).
+
 ## 7. Moteur de conseils (expertise chimie)
 
 ### 7.1 Plages cibles par défaut
@@ -379,15 +399,14 @@ Voir § 9.
 
 | Version | Contenu |
 |---|---|
-| 0.1 | Squelette : dépôt, `VERSION`, `CHANGELOG`, GitHub Pages, icône et manifeste, Apps Script avec clasp, connexion Google, vérification du jeton, demandes d'accès et validation par le propriétaire, invitations, création du classeur et des migrations, création d'une piscine, membres et rôles. |
-| 0.2 | Mesures manuelles, plages et couleurs, tableau de bord, historique (tableau et courbes 30 j), export CSV. |
-| 0.3 | Journal des traitements et de l'entretien, catalogue de produits, régimes de traitement datés, tâches et rappels, e-mail récapitulatif. |
-| 0.4 | Météo (Open-Meteo), conseils déterministes et dosages, conseils liés à la météo, filtration et heures creuses. |
-| 0.5 | IA : lecture d'image avec validation, expert IA, plafonds et suivi de l'usage. |
-| 0.6 | iopool. Saisons, hivernage, estimation de la remise en service et alertes. |
+| 0.1 | ✅ Squelette : connexion Google, validation des comptes, piscines, membres, page installable, versions. |
+| 0.2 | Paramètres de la piscine : renommer, calculateur de volume, équipements datés, traitement, catalogue de produits, photos (brique commune). Corrections mineures de la v0.1. |
+| 0.3 | Mesures manuelles et par image, plages et couleurs, tableau de bord, historique et courbes (tables partitionnées par piscine et année). |
+| 0.4 | Journal des traitements et de l'entretien, tâches et rappels (robot, bidons, filtre), e-mails, agenda iCalendar. |
+| 0.5 | Météo, conseils et dosages, filtration et heures creuses. |
+| 0.6 | IA : lecture d'images, expert, plafonds. |
+| 0.7 | iopool, saisons, estimation de la remise en service. |
 | 1.0 | Vue multi-piscines finalisée, sauvegardes, documentation complète, revue de sécurité. |
-
-Priorité calendaire : la v0.6 (estimation de la remise en service) est utile **avant le printemps 2027**. Si besoin, l'estimation de la remise en service peut passer avant l'IA.
 
 ## 14. Prévu pour plus tard (hors v1)
 
