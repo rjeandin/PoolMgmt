@@ -1,4 +1,6 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
+import { EQUIPMENT_LABELS } from './settings.js';
+import { loadImages } from './photo.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -30,14 +32,25 @@ export function poolsView(el, app) {
   });
 }
 
-export function poolHomeView(el, app, { poolId }) {
+export async function poolHomeView(el, app, { poolId }) {
   const p = app.state.me.pools.find((x) => x.id === poolId);
   if (!p) return app.go('pools');
+  let d = null;
+  try { d = await app.api.call('getPoolDetails', { poolId }); } catch (e) { if (e.code === 'UNAUTHENTICATED') return; }
+  const pool = d?.pool || {};
+  const eq = d?.equipment || {};
+  const summary = Object.entries(EQUIPMENT_LABELS)
+    .filter(([k]) => eq[k] && eq[k].subtype !== 'none')
+    .map(([k, [label, subs]]) => `${label} : ${subs[eq[k].subtype] || eq[k].subtype}`);
   mount(el, html`<h1>${p.name}</h1>
-    <section class="card"><p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span></p>
-      <p class="muted">Le tableau de bord (mesures, conseils, météo) arrive dans la prochaine version.</p>
-      <div class="row"><button data-on="click:members">Membres</button>
+    ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : ''}
+    <section class="card"><p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span>
+      ${pool.volume_m3 ? html` · Volume : <strong>${String(pool.volume_m3).replace('.', ',')} m³</strong>` : ''}</p>
+      ${summary.length ? html`<ul>${summary.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted">Équipements non renseignés.</p>`}
+      <p class="muted">Le tableau de bord (mesures, conseils, météo) arrive dans une prochaine version.</p>
+      <div class="row"><button data-on="click:settings">Paramètres</button><button data-on="click:members">Membres</button>
       ${app.state.me.pools.length > 1 ? html`<button class="secondary" data-on="click:back">Toutes les piscines</button>` : ''}</div>
     </section>`);
-  bind(el, { members: () => app.go('members', { poolId }), back: () => app.go('pools') });
+  bind(el, { settings: () => app.go('settings', { poolId }), members: () => app.go('members', { poolId }), back: () => app.go('pools') });
+  loadImages(el, app, poolId);
 }

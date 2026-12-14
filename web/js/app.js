@@ -9,10 +9,11 @@ import { poolsView, poolHomeView } from './views/pools.js';
 import { membersView } from './views/members.js';
 import { adminView } from './views/admin.js';
 import { aboutView } from './views/about.js';
+import { settingsView } from './views/settings.js';
 
 const main = document.getElementById('app');
 const nav = document.getElementById('nav');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, admin: adminView, about: aboutView };
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, admin: adminView, about: aboutView };
 
 const app = {
   state: { me: null },

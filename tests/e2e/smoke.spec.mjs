@@ -159,3 +159,78 @@ test('a token expiring during an action returns to login, then reopens the pool'
   await page.getByRole('heading', { name: 'Deux' }).waitFor();
   await page.close();
 });
+
+const ICON = fileURLToPath(new URL('../../web/icons/icon-192.png', import.meta.url));
+function details(role, over = {}) {
+  return {
+    pool: { id: 'p1', name: 'Seule', volume_m3: 48, shape: '', dimensions: null, photo_id: '', ...over },
+    role,
+    equipment: { cover: null, shelter: null, robot: null, heat_pump: null, ph_regulation: null, treatment: null },
+    products: [{ id: 'pr1', name: 'pH− liquide', category: 'ph_minus', form: 'liquid', brand: '' }],
+  };
+}
+function settingsApi(role, extra = () => null) {
+  return (req) => {
+    const x = extra(req);
+    if (x) return x;
+    if (req.action === 'me') return okData(me({ pools: [{ id: 'p1', name: 'Seule', role }] }));
+    if (req.action === 'getPoolDetails') return okData(details(role));
+    if (req.action === 'uploadAttachment') return okData({ id: 'att1' });
+    if (req.action === 'getAttachment') return okData({ mime: 'image/png', base64: 'iVBORw0KGgo=' });
+    return okData({});
+  };
+}
+
+test('(g) volume calculator: rectangle 10 × 5 × 1,5 = 75 m³ and saved', async () => {
+  const { page, calls } = await open(settingsApi('admin'));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByRole('button', { name: 'Volume' }).click();
+  await page.getByLabel('Forme').selectOption('rect_flat');
+  await page.getByLabel('Longueur (m)').fill('10');
+  await page.getByLabel('Largeur (m)').fill('5');
+  await page.getByLabel("Hauteur d'eau (m)").fill('1,5');
+  await page.getByText('75 m³').waitFor();
+  await page.getByRole('button', { name: 'Enregistrer le volume' }).click();
+  await page.waitForFunction(() => true);
+  await new Promise((r) => setTimeout(r, 200));
+  const u = calls.find((c) => c.action === 'updatePool' && c.payload.shape);
+  assert.deepEqual(u.payload, { poolId: 'p1', shape: 'rect_flat', dimensions: { length: 10, width: 5, depth: 1.5 }, volume_m3: 75 });
+  await page.close();
+});
+
+test('(h) a reader sees settings without any save button', async () => {
+  const { page } = await open(settingsApi('reader'));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  for (const tab of ['Général', 'Volume', 'Équipements', 'Produits']) {
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await page.waitForTimeout(100);
+    assert.equal(await page.getByRole('button', { name: /Enregistrer/ }).count(), 0, tab);
+  }
+  await page.close();
+});
+
+test('(i) choosing an image uploads a JPEG and sets the pool photo', async () => {
+  const { page, calls } = await open(settingsApi('admin'));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByLabel('Choisir une image').setInputFiles(ICON);
+  await page.waitForFunction(() => true);
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'setPoolPhoto'); i++) await page.waitForTimeout(100);
+  const up = calls.find((c) => c.action === 'uploadAttachment');
+  assert.equal(up.payload.mime, 'image/jpeg');
+  assert.equal(up.payload.kind, 'pool_photo');
+  assert.deepEqual(calls.find((c) => c.action === 'setPoolPhoto').payload, { poolId: 'p1', id: 'att1' });
+  await page.close();
+});
+
+test('(j) choosing an opaque bubble cover saves the equipment', async () => {
+  const { page, calls } = await open(settingsApi('admin'));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByRole('button', { name: 'Équipements' }).click();
+  await page.getByLabel('Couverture', { exact: true }).selectOption('bubble_opaque');
+  await page.getByRole('button', { name: 'Enregistrer Couverture' }).click();
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'setEquipment'); i++) await page.waitForTimeout(100);
+  const s = calls.find((c) => c.action === 'setEquipment');
+  assert.equal(s.payload.kind, 'cover');
+  assert.equal(s.payload.subtype, 'bubble_opaque');
+  await page.close();
+});

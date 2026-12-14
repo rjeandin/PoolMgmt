@@ -1,0 +1,248 @@
+import { html, mount, bind, formData, showError } from '../dom.js';
+import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
+import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
+
+const TABS = { general: 'Général', volume: 'Volume', equipment: 'Équipements', products: 'Produits' };
+
+export const EQUIPMENT_LABELS = {
+  cover: ['Couverture', { none: 'Aucune', bubble: 'Bâche à bulles', bubble_opaque: 'Bâche à bulles opaque', shutter: 'Volet', winter: "Bâche d'hiver" }],
+  shelter: ['Abri', { none: 'Aucun', low: 'Abri bas', mid: 'Abri mi-haut', high: 'Abri haut' }],
+  robot: ['Robot', { none: 'Aucun', robot: 'Robot' }],
+  heat_pump: ['Pompe à chaleur', { none: 'Aucune', simple: 'Simple', reversible: 'Réversible' }],
+  ph_regulation: ['Régulation pH automatique', { none: 'Aucune', dosing_pump: 'Pompe doseuse + bidon' }],
+  treatment: ['Traitement principal', { active_oxygen_liquid: 'Oxygène actif liquide', chlorine_tablets: 'Chlore (galets)', chlorine_dosing: 'Chlore (doseur)', salt_electrolysis: 'Électrolyse au sel', bromine: 'Brome', other: 'Autre' }],
+};
+
+export const CATEGORY_LABELS = {
+  ph_minus: 'pH−', ph_plus: 'pH+', chlorine_shock: 'Chlore choc', chlorine_slow: 'Chlore lent', active_oxygen: 'Oxygène actif',
+  active_oxygen_activator: 'Activateur oxygène actif', alkalinity_plus: 'TAC+', algaecide: 'Anti-algues', flocculant: 'Floculant',
+  phosphate_remover: 'Anti-phosphates', sequestrant: 'Séquestrant', other: 'Autre',
+};
+const FORM_LABELS = { liquid: 'Liquide', powder: 'Poudre', tablet: 'Galets', other: 'Autre' };
+const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+export async function settingsView(el, app, { poolId, tab = 'general' }) {
+  const d = await app.api.call('getPoolDetails', { poolId });
+  const admin = d.role === 'admin';
+  const ctx = { el, app, poolId, d, admin, reload: (t = tab) => settingsView(el, app, { poolId, tab: t }) };
+  mount(el, html`<h1>Paramètres – ${d.pool.name}</h1>
+    <div class="tabs">${Object.entries(TABS).map(([k, label]) => html`<button class="${k === tab ? 'active' : ''}" data-on="click:tab" data-tab="${k}">${label}</button>`)}</div>
+    ${admin ? '' : html`<p class="notice">Lecture seule : seuls les admins de la piscine modifient ces paramètres.</p>`}
+    <p class="error" id="err"></p>
+    <div id="tab"></div>
+    <button class="secondary" data-on="click:back">Retour</button>`);
+  bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab), back: () => app.go('pool', { poolId }) });
+  await RENDER[tab](el.querySelector('#tab'), ctx);
+}
+
+const fail = (ctx) => (e) => showError(ctx.el, e.message);
+
+const RENDER = {
+  async general(root, ctx) {
+    const { pool } = ctx.d;
+    mount(root, html`<section class="card">
+      <form data-on="submit:save">
+        <label for="pname">Nom</label><input id="pname" name="name" maxlength="60" required value="${pool.name}" ${ctx.admin ? '' : 'disabled'}>
+        ${ctx.admin ? html`<button type="submit">Enregistrer le nom</button>` : ''}
+      </form></section>
+      <section class="card"><h2>Photo de la piscine</h2>
+        ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
+        ${ctx.admin ? photoPicker('pool') : ''}
+      </section>`);
+    bind(root, {
+      async save(e) {
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, name: formData(e.target).name.trim() }); await ctx.app.boot(ctx.poolId, false); ctx.reload(); } catch (x) { fail(ctx)(x); }
+      },
+    });
+    bindPhotoPickers(root, async (name, img) => {
+      const { id } = await ctx.app.api.call('uploadAttachment', { poolId: ctx.poolId, mime: img.mime, base64: img.base64, kind: 'pool_photo' });
+      await ctx.app.api.call('setPoolPhoto', { poolId: ctx.poolId, id });
+      ctx.reload('general');
+    }, fail(ctx));
+    loadImages(root, ctx.app, ctx.poolId);
+  },
+
+  async volume(root, ctx) {
+    const { pool } = ctx.d;
+    const state = { shape: pool.shape || 'rect_flat', dims: pool.dimensions || {}, manual: false };
+    if (pool.shape) { const c = computeVolume(pool.shape, state.dims); state.manual = Number.isNaN(c) || Math.abs(c - Number(pool.volume_m3)) > 0.05; }
+    const read = (key) => key.split('.').reduce((o, k) => (o ? o[k] : undefined), state.dims);
+    const draw = () => {
+      const spec = SHAPE_FIELDS[state.shape];
+      const zones = state.dims.zones || [{}];
+      const dis = ctx.admin ? '' : 'disabled';
+      mount(root, html`<section class="card">
+        <label for="shape">Forme</label>
+        <select id="shape" data-on="change:shape" ${dis}>${Object.entries(SHAPE_FIELDS).map(([k, s]) => html`<option value="${k}" ${k === state.shape ? 'selected' : ''}>${s.label}</option>`)}</select>
+        <p class="muted">Saisissez la <strong>hauteur d'eau</strong> (en général 10 à 15 cm sous la margelle), pas la hauteur du bassin.</p>
+        ${spec.fields.map(([key, label]) => html`<label for="f-${key}">${label}</label>
+          <input id="f-${key}" inputmode="decimal" data-key="${key}" data-on="input:field" value="${read(key) ?? ''}" ${dis}>`)}
+        ${spec.zones ? html`${zones.map((z, i) => html`<fieldset class="zone"><legend>Zone ${i + 1}</legend>
+            <label for="z${i}l">Longueur (m)</label><input id="z${i}l" inputmode="decimal" data-zone="${i}" data-key="length" data-on="input:zone" value="${z.length ?? ''}" ${dis}>
+            <label for="z${i}s">Hauteur d'eau au début (m)</label><input id="z${i}s" inputmode="decimal" data-zone="${i}" data-key="depth_start" data-on="input:zone" value="${z.depth_start ?? ''}" ${dis}>
+            <label for="z${i}e">Hauteur d'eau à la fin (m)</label><input id="z${i}e" inputmode="decimal" data-zone="${i}" data-key="depth_end" data-on="input:zone" value="${z.depth_end ?? ''}" ${dis}>
+          </fieldset>`)}
+          ${ctx.admin ? html`<button class="secondary" data-on="click:addZone">+ Ajouter une zone</button>` : ''}` : ''}
+        <p class="big" id="computed"></p>
+        <label class="check"><input type="checkbox" data-on="change:manual" ${state.manual ? 'checked' : ''} ${dis}> Saisir le volume à la main</label>
+        <label for="vol">Volume (m³)</label><input id="vol" inputmode="decimal" value="${pool.volume_m3}" ${state.manual && ctx.admin ? '' : 'disabled'}>
+        ${ctx.admin ? html`<button data-on="click:save">Enregistrer le volume</button>` : ''}
+      </section>`);
+      bind(root, handlers);
+      refresh();
+    };
+    const refresh = () => {
+      const v = computeVolume(state.shape, state.dims);
+      root.querySelector('#computed').textContent = Number.isNaN(v) ? 'Volume calculé : complétez les cotes' : `Volume calculé : ${String(v).replace('.', ',')} m³`;
+      if (!state.manual && !Number.isNaN(v)) root.querySelector('#vol').value = String(v).replace('.', ',');
+      return v;
+    };
+    const setKey = (key, value) => {
+      const parts = key.split('.');
+      let o = state.dims;
+      while (parts.length > 1) { const k = parts.shift(); o = o[k] ||= {}; }
+      if (Number.isNaN(value)) delete o[parts[0]]; else o[parts[0]] = value;
+    };
+    const handlers = {
+      shape: (e) => { state.shape = e.target.value; state.dims = {}; draw(); },
+      field: (e, n) => { setKey(n.dataset.key, parseNum(n.value)); refresh(); },
+      zone: (e, n) => {
+        state.dims.zones ||= [{}];
+        const z = state.dims.zones[Number(n.dataset.zone)] ||= {};
+        const v = parseNum(n.value);
+        if (Number.isNaN(v)) delete z[n.dataset.key]; else z[n.dataset.key] = v;
+        refresh();
+      },
+      addZone: () => { state.dims.zones = [...(state.dims.zones || [{}]), {}]; draw(); },
+      manual: (e) => { state.manual = e.target.checked; draw(); },
+      async save() {
+        const computed = refresh();
+        const volume = state.manual ? parseNum(root.querySelector('#vol').value) : computed;
+        if (Number.isNaN(volume)) return showError(ctx.el, 'Volume incomplet : complétez les cotes ou saisissez le volume');
+        try {
+          await ctx.app.api.call('updatePool', { poolId: ctx.poolId, shape: state.shape, dimensions: state.dims, volume_m3: volume });
+          ctx.reload('volume');
+        } catch (x) { fail(ctx)(x); }
+      },
+    };
+    draw();
+  },
+
+  async equipment(root, ctx) {
+    const { equipment, products } = ctx.d;
+    const dis = ctx.admin ? '' : 'disabled';
+    const productOptions = (cur, cats) => html`<option value="">—</option>${products.filter((p) => !cats || cats.includes(p.category))
+      .map((p) => html`<option value="${p.id}" ${p.id === cur ? 'selected' : ''}>${p.name}${p.brand ? ' – ' + p.brand : ''}</option>`)}`;
+    const detailFields = (kind, det) => {
+      const num = (key, label) => html`<label for="${kind}-${key}">${label}</label><input id="${kind}-${key}" inputmode="decimal" data-det="${key}" value="${det[key] ?? ''}" ${dis}>`;
+      if (kind === 'robot') return html`<label for="robot-model">Modèle</label><input id="robot-model" data-det="model" data-text="1" value="${det.model ?? ''}" ${dis}>
+        ${num('cycle_min', 'Durée d\'un cycle (min)')}
+        <p>Jours prévus</p><div class="row">${DAYS.map((d, i) => html`<label class="check"><input type="checkbox" data-day="${i + 1}" ${(det.days || []).includes(i + 1) ? 'checked' : ''} ${dis}>${d}</label>`)}</div>`;
+      if (kind === 'heat_pump') return html`${num('power_kw', 'Puissance (kW)')}${num('setpoint_c', 'Consigne (°C)')}`;
+      if (kind === 'ph_regulation') return html`<label for="ph-prod">Produit du bidon</label><select id="ph-prod" data-det="product_id" data-text="1" ${dis}>${productOptions(det.product_id, ['ph_minus', 'ph_plus'])}</select>${num('container_l', 'Contenance du bidon (L)')}`;
+      if (kind === 'treatment') return html`<label for="tr-prod">Produit</label><select id="tr-prod" data-det="product_id" data-text="1" ${dis}>${productOptions(det.product_id)}</select>${num('container_l', 'Contenance du bidon (L), si dosage automatique')}`;
+      return '';
+    };
+    mount(root, html`${Object.entries(EQUIPMENT_LABELS).map(([kind, [label, subs]]) => {
+      const cur = equipment[kind];
+      const det = cur?.details || {};
+      return html`<section class="card" data-kind="${kind}">
+        <label for="eq-${kind}">${label}</label>
+        <select id="eq-${kind}" data-sub="1" ${dis}>${Object.entries(subs).map(([k, l]) => html`<option value="${k}" ${cur?.subtype === k ? 'selected' : ''}>${l}</option>`)}</select>
+        ${cur ? '' : html`<p class="muted">Non renseigné.</p>`}
+        <div class="det">${cur && cur.subtype !== 'none' ? detailFields(kind, det) : ''}</div>
+        ${cur?.photo_id ? html`<img class="photo" alt="Photo ${label}" data-attachment="${cur.photo_id}">` : ''}
+        ${cur ? html`<p class="muted">Depuis le ${String(cur.valid_from).slice(0, 10)}</p>` : ''}
+        <div class="row">
+          ${ctx.admin ? html`<button aria-label="Enregistrer ${label}" data-on="click:save" data-kind="${kind}">Enregistrer</button>` : ''}
+          <button class="secondary" data-on="click:history" data-kind="${kind}">Historique</button>
+        </div>
+        ${ctx.admin && cur ? photoPicker(kind) : ''}
+        <div class="history"></div>
+      </section>`;
+    })}`);
+    const collect = (card) => {
+      const details = {};
+      card.querySelectorAll('[data-det]').forEach((n) => {
+        const v = n.dataset.text ? n.value.trim() : parseNum(n.value);
+        if (v !== '' && !(typeof v === 'number' && Number.isNaN(v))) details[n.dataset.det] = v;
+      });
+      const days = [...card.querySelectorAll('[data-day]')].filter((n) => n.checked).map((n) => Number(n.dataset.day));
+      if (days.length) details.days = days;
+      return { subtype: card.querySelector('[data-sub]').value, details };
+    };
+    root.querySelectorAll('select[data-sub]').forEach((sel) => sel.addEventListener('change', () => {
+      const card = sel.closest('section[data-kind]');
+      const kind = card.dataset.kind;
+      const cur = equipment[kind];
+      mount(card.querySelector('.det'), html`${sel.value === 'none' ? '' : detailFields(kind, cur && cur.subtype === sel.value ? cur.details || {} : {})}`);
+    }));
+    bind(root, {
+      async save(e, n) {
+        const card = n.closest('section[data-kind]');
+        const kind = n.dataset.kind;
+        const prev = equipment[kind];
+        const next = collect(card);
+        try {
+          await ctx.app.api.call('setEquipment', { poolId: ctx.poolId, kind, ...next, photo_id: prev && prev.subtype === next.subtype ? prev.photo_id : '' });
+          ctx.reload('equipment');
+        } catch (x) { fail(ctx)(x); }
+      },
+      async history(e, n) {
+        const box = n.closest('section[data-kind]').querySelector('.history');
+        const [, subs] = EQUIPMENT_LABELS[n.dataset.kind];
+        try {
+          const rows = await ctx.app.api.call('listEquipmentHistory', { poolId: ctx.poolId, kind: n.dataset.kind });
+          mount(box, html`<ul>${rows.map((r) => html`<li>${String(r.valid_from).slice(0, 10)} → ${r.valid_to ? String(r.valid_to).slice(0, 10) : 'aujourd\'hui'} : ${subs[r.subtype] || r.subtype}</li>`)}</ul>`);
+        } catch (x) { fail(ctx)(x); }
+      },
+    });
+    bindPhotoPickers(root, async (kind, img) => {
+      const { id } = await ctx.app.api.call('uploadAttachment', { poolId: ctx.poolId, mime: img.mime, base64: img.base64, kind: 'equipment_photo', linked_table: 'equipment', linked_id: kind });
+      const cur = equipment[kind];
+      await ctx.app.api.call('setEquipment', { poolId: ctx.poolId, kind, subtype: cur.subtype, details: cur.details, photo_id: id });
+      ctx.reload('equipment');
+    }, fail(ctx));
+    loadImages(root, ctx.app, ctx.poolId);
+  },
+
+  async products(root, ctx) {
+    const { products } = ctx.d;
+    const form = (p = {}) => html`<form data-on="submit:save" class="card">
+      <h2>${p.id ? 'Modifier le produit' : 'Ajouter un produit'}</h2>
+      <input type="hidden" name="id" value="${p.id || ''}">
+      <label for="p-name">Nom</label><input id="p-name" name="name" maxlength="80" required value="${p.name || ''}">
+      <label for="p-brand">Marque</label><input id="p-brand" name="brand" maxlength="60" value="${p.brand || ''}">
+      <label for="p-cat">Catégorie</label><select id="p-cat" name="category">${Object.entries(CATEGORY_LABELS).map(([k, l]) => html`<option value="${k}" ${k === (p.category || 'other') ? 'selected' : ''}>${l}</option>`)}</select>
+      <label for="p-form">Forme</label><select id="p-form" name="form">${Object.entries(FORM_LABELS).map(([k, l]) => html`<option value="${k}" ${k === (p.form || 'liquid') ? 'selected' : ''}>${l}</option>`)}</select>
+      <label for="p-ai">Principe actif</label><input id="p-ai" name="active_ingredient" maxlength="80" value="${p.active_ingredient || ''}">
+      <label for="p-conc">Concentration</label><input id="p-conc" name="concentration" maxlength="40" value="${p.concentration || ''}" placeholder="ex. 15 %">
+      <label for="p-dose">Dose de référence (notice)</label><input id="p-dose" name="ref_dose" maxlength="200" value="${p.ref_dose || ''}" placeholder="ex. 100 mL pour 10 m³ → −0,1 pH">
+      <label for="p-notes">Remarques</label><textarea id="p-notes" name="notes" maxlength="500" rows="2">${p.notes || ''}</textarea>
+      <div class="row"><button type="submit">Enregistrer le produit</button>${p.id ? html`<button type="button" class="secondary" data-on="click:cancel">Annuler</button>` : ''}</div>
+    </form>`;
+    const draw = (editing) => {
+      mount(root, html`<section class="card"><table><tbody>${products.map((p) => html`<tr>
+        <td><strong>${p.name}</strong>${p.brand ? html`<br><small class="muted">${p.brand}</small>` : ''}</td>
+        <td>${CATEGORY_LABELS[p.category] || p.category}</td>
+        <td>${ctx.admin ? html`<button class="secondary" data-on="click:edit" data-id="${p.id}">Modifier</button>
+          <button class="danger" data-on="click:del" data-id="${p.id}">Supprimer</button>` : ''}</td></tr>`)}</tbody></table></section>
+        ${ctx.admin ? form(editing) : ''}`);
+      bind(root, handlers);
+    };
+    const handlers = {
+      edit: (e, n) => { draw(products.find((p) => p.id === n.dataset.id)); root.querySelector('#p-name').focus(); },
+      cancel: () => draw(),
+      async del(e, n) {
+        if (!confirm('Supprimer ce produit du catalogue ?')) return;
+        try { await ctx.app.api.call('deleteProduct', { poolId: ctx.poolId, id: n.dataset.id }); ctx.reload('products'); } catch (x) { fail(ctx)(x); }
+      },
+      async save(e) {
+        const f = formData(e.target);
+        const product = { ...f, id: f.id || undefined };
+        try { await ctx.app.api.call('saveProduct', { poolId: ctx.poolId, product }); ctx.reload('products'); } catch (x) { fail(ctx)(x); }
+      },
+    };
+    draw();
+  },
+};
