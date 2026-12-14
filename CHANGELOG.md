@@ -21,6 +21,14 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 ### Amélioré
 - [server] Ajouter une ligne ne relit plus que l'en-tête de l'onglet (gros historiques).
 
+### Corrigé
+- [server] Un onglet de plus de 1000 lignes (journal d'audit, mesures d'une année chargée) n'empêche plus d'ajouter : la feuille est agrandie automatiquement.
+- [server] Supprimer une mesure retrouve la dernière valeur d'un paramètre même si elle date de plusieurs années.
+
+### Sécurité
+- [web] Export CSV : un texte commençant par `=`, `+`, `-` ou `@` est neutralisé pour qu'Excel ne l'exécute pas comme une formule.
+- [server] Noms de paramètres vérifiés strictement ; les lectures sans verrou n'écrivent plus dans les classeurs annuels.
+
 ## [0.2.1] – 2026-12-14
 
 ### Ajouté

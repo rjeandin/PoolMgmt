@@ -117,3 +117,13 @@ test('an admin overrides a band; others cannot', () => {
   g.setTarget(owner, p.id, 'ph', null);
   assert.deepEqual([...g.getPoolDetails(u, p.id).bands.ph.g], [7, 7.4]);
 });
+
+test('deleting finds the latest value in an older year; odd parameter names are refused', () => {
+  const { g, owner, u, p } = setup();
+  g.addMeasurement(u, p.id, { source: 'manual', values: { cya: 30 }, taken_at: '2023-05-01T10:00:00Z' });
+  const b = g.addMeasurement(u, p.id, { source: 'manual', values: { cya: 50 } });
+  g.deleteMeasurement(owner, p.id, b.id, b.taken_at);
+  assert.equal(g.getPoolDetails(u, p.id).latest.cya.value, 30);
+  assert.throws(() => g.setTarget(owner, p.id, '__proto__', { g: [1, 2], o: [0, 3] }), codeIs('VALIDATION'));
+  assert.throws(() => g.addMeasurement(u, p.id, { source: 'manual', values: { constructor: 1 } }), codeIs('VALIDATION'));
+});

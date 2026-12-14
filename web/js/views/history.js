@@ -8,7 +8,8 @@ export async function historyView(el, app, { poolId, days = 30, param = '' }) {
   const d = await app.api.call('getPoolDetails', { poolId });
   const to = new Date();
   const from = days ? new Date(to.getTime() - days * 86400000) : new Date('2000-01-01T00:00:00Z');
-  const rows = await app.api.call('listMeasurements', { poolId, from: from.toISOString(), to: to.toISOString() });
+  // Fin de période laissée au serveur (son horloge) : une mesure tout juste ajoutée apparaît toujours.
+  const rows = await app.api.call('listMeasurements', { poolId, from: from.toISOString() });
   const present = PARAMS.filter((p) => rows.some((r) => typeof r.values[p.key] === 'number'));
   const series = (k) => rows.filter((r) => typeof r.values[k] === 'number').map((r) => ({ t: new Date(r.taken_at), v: r.values[k] }));
   const charts = param ? [param] : ['ph', d.regime === 'active_oxygen_liquid' ? 'ao' : 'fc'];
@@ -53,7 +54,11 @@ export async function historyView(el, app, { poolId, days = 30, param = '' }) {
     },
     csv() {
       const cols = PARAMS.filter((p) => rows.some((r) => r.values[p.key] !== undefined));
-      const q = (s) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+      // Texte libre : neutralise les formules à l'ouverture dans Excel (=, +, -, @…), puis met entre guillemets si besoin.
+      const q = (raw) => {
+        const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+        return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
       const lines = [['date', 'source', ...cols.map((p) => p.key), 'aspect', 'remarque'].join(';')];
       rows.slice().reverse().forEach((r) => lines.push([r.taken_at, r.source, ...cols.map((p) => fmt(r.values[p.key] ?? '')), q(String(r.values.aspect || '')), q(r.note || '')].join(';')));
       const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });

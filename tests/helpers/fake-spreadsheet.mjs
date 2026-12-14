@@ -27,13 +27,19 @@ class FakeRange {
   }
 }
 class FakeSheet {
-  constructor(name) { this.name = name; this.data = []; this.reads = 0; }
+  // Comme Google Sheets : 1000 lignes au départ, écrire au-delà lève une erreur.
+  constructor(name) { this.name = name; this.data = []; this.reads = 0; this.maxRows = 1000; }
+  getMaxRows() { return this.maxRows; }
+  insertRowsAfter(after, n) { this.maxRows += n; return this; }
   getName() { return this.name; }
   getLastRow() { return this.data.length; }
   getLastColumn() { return this.data.reduce((m, r) => Math.max(m, r.length), 0); }
-  getRange(r, c, nr = 1, nc = 1) { return new FakeRange(this, r, c, nr, nc); }
+  getRange(r, c, nr = 1, nc = 1) {
+    if (r + nr - 1 > this.maxRows) throw new Error('Les coordonnées de la plage sont en dehors des dimensions de la feuille.');
+    return new FakeRange(this, r, c, nr, nc);
+  }
   getDataRange() { this.reads++; return new FakeRange(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
-  appendRow(row) { this.data.push([...row]); return this; }
+  appendRow(row) { this.data.push([...row]); this.maxRows = Math.max(this.maxRows, this.data.length); return this; }
   setFrozenRows() { return this; }
 }
 export function fakeSpreadsheet() {

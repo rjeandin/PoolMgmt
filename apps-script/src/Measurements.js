@@ -14,7 +14,7 @@ function cleanValues(raw) {
     var v = raw[k];
     if (v === '' || v === null || v === undefined) return;
     if (k === 'aspect') { check(typeof v === 'string' && v.length <= 200, 'Aspect : 200 caractères au plus'); out.aspect = v; return; }
-    var p = PARAM_INDEX[k];
+    var p = Object.prototype.hasOwnProperty.call(PARAM_INDEX, k) ? PARAM_INDEX[k] : null;
     check(p && p[5] !== 'calc', 'Paramètre inconnu : ' + k);
     var n = parseNumber(v);
     check(isFinite(n) && n >= p[3] && n <= p[4], p[1] + ' : valeur entre ' + p[3] + ' et ' + p[4]);
@@ -94,20 +94,23 @@ function deleteMeasurement(ctx, poolId, id, takenAt) {
 
 /** Recalcule les dernières valeurs des paramètres donnés à partir des deux dernières années. */
 function recomputeLatest(ctx, poolId, params) {
-  var y = ctx.now().getUTCFullYear();
-  var rows = [];
-  partitionYears(ctx, poolId, y - 1, y).forEach(function (yy) {
-    rows = rows.concat(partitionStore(ctx, poolId, yy, false).select('measurements', function (m) { return m.pool_id === poolId; }));
-  });
-  rows.sort(function (a, b) { return a.taken_at < b.taken_at ? 1 : -1; });
+  // Toutes les années, de la plus récente à la plus ancienne ; arrêt dès que chaque paramètre est trouvé.
+  var years = partitionYears(ctx, poolId, 2000, 9999).reverse();
+  var found = {};
+  for (var yi = 0; yi < years.length && Object.keys(found).length < params.length; yi++) {
+    var rows = partitionStore(ctx, poolId, years[yi], false).select('measurements', function (m) { return m.pool_id === poolId; })
+      .sort(function (a, b) { return a.taken_at < b.taken_at ? 1 : -1; });
+    rows.forEach(function (r) {
+      var v = parseJsonField(r.values) || {};
+      params.forEach(function (k) { if (!found[k] && v[k] !== undefined) found[k] = { row: r, value: v[k] }; });
+    });
+  }
   var latest = {};
   ctx.store.select('latest_values', function (x) { return x.pool_id === poolId; }).forEach(function (x) { latest[x.param] = x; });
   params.forEach(function (k) {
-    var hit = null, vals = null;
-    for (var i = 0; i < rows.length && !hit; i++) {
-      vals = parseJsonField(rows[i].values) || {};
-      if (vals[k] !== undefined) hit = rows[i];
-    }
+    var hit = found[k] ? found[k].row : null;
+    var vals = {};
+    if (hit) vals[k] = found[k].value;
     var cur = latest[k];
     if (!hit) { if (cur) ctx.store.update('latest_values', cur.id, touched(ctx, { deleted: true })); return; }
     var fields = { value: vals[k], taken_at: hit.taken_at, measurement_id: hit.id, source: hit.source };

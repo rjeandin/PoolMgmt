@@ -27,6 +27,14 @@ var SheetStore = class SheetStore {
     return sh;
   }
 
+  /** Ligne libre suivante ; agrandit la feuille si besoin (1000 lignes au départ dans Google Sheets). */
+  _nextRow(sh) {
+    var row = sh.getLastRow() + 1;
+    var max = sh.getMaxRows();
+    if (row > max) sh.insertRowsAfter(max, Math.max(500, row - max));
+    return row;
+  }
+
   _header(sh) {
     var n = sh.getLastColumn();
     return n ? sh.getRange(1, 1, 1, n).getValues()[0].filter(function (c) { return c !== ''; }) : [];
@@ -73,7 +81,7 @@ var SheetStore = class SheetStore {
     // Seule la ligne d'en-tête est lue : une grosse table n'est pas rechargée pour un ajout.
     var header = this.cache[name] ? this.cache[name].header : this._header(sh);
     var line = header.map(function (c) { return SheetStore.encode(row[c]); });
-    sh.getRange(sh.getLastRow() + 1, 1, 1, line.length).setValues([line]);
+    sh.getRange(this._nextRow(sh), 1, 1, line.length).setValues([line]);
     delete this.cache[name];
     var out = {};
     header.forEach(function (c) { out[c] = row[c] === undefined ? '' : row[c]; });
@@ -108,7 +116,7 @@ var SheetStore = class SheetStore {
     var sh = this._sheet('_meta');
     var line = [SheetStore.encode(key), SheetStore.encode(value)];
     if (r) sh.getRange(r.rowIndex, 1, 1, 2).setValues([line]);
-    else sh.getRange(sh.getLastRow() + 1, 1, 1, 2).setValues([line]);
+    else sh.getRange(this._nextRow(sh), 1, 1, 2).setValues([line]);
     delete this.cache['_meta'];
   }
 };

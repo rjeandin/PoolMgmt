@@ -125,3 +125,10 @@ test('migration 2 upgrades a v1 store and seeds the catalogue of existing pools'
   assert.ok(s.tables.pools.columns.includes('shape') && s.tables.pools.columns.includes('photo_id'));
   assert.deepEqual([...g.migrate(s, ctx).ran], []);
 });
+
+test('SheetStore: inserting past the first 1000 rows grows the sheet', () => {
+  const s = new g.SheetStore(fakeSpreadsheet());
+  s.ensureTable('audit', g.TABLES.audit);
+  for (let i = 0; i < 1005; i++) s.insert('audit', { id: 'a' + i, at: 'x', actor: 'y', action: 'z', target: '', details: '' });
+  assert.equal(s.select('audit').length, 1005);
+});

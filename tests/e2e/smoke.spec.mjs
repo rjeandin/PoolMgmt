@@ -306,7 +306,7 @@ test('(n) a measurement is coloured while typed and saved with its values', asyn
 test('(o) history lists measurements, draws the pH curve and exports CSV', async () => {
   const rows = [
     { id: 'a', taken_at: '2026-12-10T10:00:00.000Z', source: 'manual', values: { ph: 7.2, fc: 1.5 }, note: '', created_by: 'x' },
-    { id: 'b', taken_at: '2026-12-01T10:00:00.000Z', source: 'spintouch', values: { ph: 7.8, cya: 30 }, note: 'a;b', created_by: 'x' },
+    { id: 'b', taken_at: '2026-12-01T10:00:00.000Z', source: 'spintouch', values: { ph: 7.8, cya: 30, aspect: '=HYPERLINK(1)' }, note: 'a;b', created_by: 'x' },
   ];
   const { page } = await open(dashApi('reader', (req) => (req.action === 'listMeasurements' ? okData(rows) : null)));
   await page.getByRole('button', { name: 'Historique' }).click();
@@ -318,6 +318,7 @@ test('(o) history lists measurements, draws the pH curve and exports CSV', async
   assert.match(csv, /^﻿?date;source;/);
   assert.match(csv, /7,8/);
   assert.match(csv, /"a;b"/);
+  assert.ok(csv.includes(";'=HYPERLINK(1);"), csv);
   await page.close();
 });
 

@@ -109,7 +109,7 @@ function effectiveBands(ctx, poolId, at, cya) {
 
 function setTarget(ctx, poolId, param, band) {
   requirePoolRole(ctx, poolId, 'admin');
-  check(PARAM_INDEX[param] && param !== 'aspect', 'Paramètre inconnu');
+  check(Object.prototype.hasOwnProperty.call(PARAM_INDEX, param), 'Paramètre inconnu');
   var existing = targetOverrides(ctx, poolId)[param];
   if (band === null || band === undefined) {
     if (existing) ctx.store.update('targets', existing.id, touched(ctx, { deleted: true }));

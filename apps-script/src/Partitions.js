@@ -12,7 +12,8 @@ function partitionStore(ctx, poolId, year, create) {
     row = ctx.store.insert('partitions', newRow(ctx, { pool_id: poolId, year: Number(year), spreadsheet_id: id, schema: 0 }));
   }
   var store = ctx.sheets.open(row.spreadsheet_id);
-  if (Number(row.schema) < PARTITION_SCHEMA) {
+  // Mise à niveau des onglets seulement sur un chemin d'écriture (sous verrou).
+  if (create && Number(row.schema) < PARTITION_SCHEMA) {
     Object.keys(PARTITION_TABLES).forEach(function (t) { store.ensureTable(t, PARTITION_TABLES[t]); });
     ctx.store.update('partitions', row.id, { schema: PARTITION_SCHEMA });
   }
