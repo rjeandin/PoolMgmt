@@ -452,3 +452,87 @@ test('(v) settings: find the commune, then save off-peak hours', async () => {
   assert.deepEqual([u.offpeak, u.filtration_min_hours], [[{ from: '22:30', to: '06:30' }], 3]);
   await page.close();
 });
+
+test('(w) admin: AI settings are saved, the key is sent but never shown', async () => {
+  const settings = { provider: 'gemini', gemini_model: 'gemini-flash-latest', claude_model: 'claude-opus-5-5', cap_pool: 20, cap_user: 10, cap_total: 50, cap_eur: 0.5,
+    price_gemini_in: 0, price_gemini_out: 0, price_gemini_search: 0, price_claude_in: 3.7, price_claude_out: 18.5, price_claude_search: 0.0093,
+    has_gemini_key: false, has_claude_key: false, prompt_version: '1.0.0' };
+  const { page, calls } = await open((req) => {
+    if (req.action === 'me') return okData(me({ isOwner: true, pools: [] }));
+    if (req.action === 'getAiSettings') return okData(settings);
+    if (req.action === 'aiUsage') return okData({ today: { day: '2026-12-14', calls: 3, eur: 0.04 }, month: [{ day: '2026-12-14', calls: 3, eur: 0.04, errors: 1 }] });
+    if (req.action === 'saveAiSettings') return okData({ ...settings, has_gemini_key: true });
+    if (req.action === 'aiTest') return okData({ ok: true, reply: 'OK', provider: 'gemini', model: 'gemini-flash-latest', tokens_in: 10, tokens_out: 1 });
+    return okData([]);
+  });
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'IA', exact: true }).click();
+  await page.getByText('3 appel(s)').waitFor();
+  await page.getByLabel('Clé Gemini').fill('AIza-secret-123456');
+  await page.getByLabel('Appels par piscine').fill('5');
+  await page.getByRole('button', { name: 'Enregistrer les réglages IA' }).click();
+  const [c] = await waitCall(page, calls, 'saveAiSettings');
+  assert.equal(c.payload.gemini_key, 'AIza-secret-123456');
+  assert.equal(c.payload.cap_pool, 5);
+  assert.equal(c.payload.claude_key, undefined);
+  await page.getByRole('button', { name: 'Tester' }).click();
+  await page.getByText(/répond « OK »/).waitFor();
+  await page.close();
+});
+
+test('(x) measure: the AI reads the photo and pre-fills highlighted values, nothing saved', async () => {
+  const { page, calls } = await open(dashApi('user', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('user'), ...DASH, ai_enabled: true });
+    if (req.action === 'aiReadImage') return okData({ values: { ph: 7.9, phos: 3705 }, source: 'spintouch', taken_at: null, unreadable: ['Cuivre'], note: '' });
+    return null;
+  }));
+  await page.getByRole('button', { name: '+ Mesure' }).click();
+  await page.locator('input[type=file]').first().setInputFiles(ICON);
+  await page.getByRole('button', { name: /Lire les valeurs de la photo/ }).click();
+  await page.getByText(/2 valeur\(s\) lue\(s\)/).waitFor();
+  assert.equal(await page.getByLabel('pH', { exact: true }).inputValue(), '7,9');
+  assert.equal(await page.getByLabel('Phosphates').inputValue(), '3705');
+  assert.ok(await page.locator('#m-ph.ai-filled').count());
+  assert.equal(await page.locator('#m-source').inputValue(), 'spintouch');
+  assert.match(await page.locator('#ai').textContent(), /Illisible : Cuivre/);
+  assert.ok(!calls.some((c) => c.action === 'addMeasurement'));
+  await page.close();
+});
+
+test('(y) home: deep analysis shows the AI answer escaped, with titles', async () => {
+  const { page, calls } = await open(dashApi('user', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('user'), ...DASH, ai_enabled: true });
+    if (req.action === 'aiExpert') return okData({ text: 'Diagnostic\n- pH trop haut <img src=x onerror=alert(1)>\nDésaccord : test', provider: 'gemini', model: 'm' });
+    return null;
+  }));
+  await page.getByRole('button', { name: /Analyse approfondie/ }).click();
+  await page.getByRole('heading', { name: 'Diagnostic' }).waitFor();
+  assert.equal(await page.locator('.expert img').count(), 0);
+  assert.match(await page.locator('.expert').textContent(), /<img src=x/);
+  assert.ok(await page.locator('.expert .warnbox').count());
+  const [c] = await waitCall(page, calls, 'aiExpert');
+  assert.ok(c.payload.advice.some((t) => /pH trop haut/.test(t)));
+  await page.close();
+});
+
+test('(z) products: AI lookup pre-fills the form and lists http sources only', async () => {
+  const { page, calls } = await open(settingsApi('admin', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('admin'), ai_enabled: true });
+    if (req.action === 'aiLookup') return okData({ fields: { name: 'Chlorilong Summer', brand: 'Bayrol', category: 'chlorine_slow', form: 'tablet', active_ingredient: 'Trichlore', concentration: '90 %', ref_dose: '1 galet / 25 m³', notes: '' },
+      found: true, sources: [{ url: 'https://www.bayrol.fr/x', title: 'Bayrol' }, { url: 'javascript:alert(1)', title: 'piège' }] });
+    return null;
+  }));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByRole('button', { name: 'Produits' }).click();
+  await page.getByLabel('Nom commercial ou référence').fill('Bayrol Chlorilong Summer');
+  await page.getByRole('button', { name: /Chercher/ }).click();
+  await page.getByRole('link', { name: 'Bayrol' }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'piège' }).count(), 0);
+  assert.equal(await page.locator('#p-cat').inputValue(), 'chlorine_slow');
+  assert.equal(await page.locator('#p-brand').inputValue(), 'Bayrol');
+  assert.ok(!calls.some((c) => c.action === 'saveProduct'));
+  await page.getByRole('button', { name: 'Enregistrer le produit' }).click();
+  const [s] = await waitCall(page, calls, 'saveProduct');
+  assert.equal(s.payload.product.name, 'Chlorilong Summer');
+  await page.close();
+});

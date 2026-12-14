@@ -8,6 +8,18 @@ import { frDay } from '../labels.js';
 const n1 = (x) => (x === null || x === undefined ? '–' : String(Math.round(x)).replace('.', ','));
 const today = () => new Date().toLocaleDateString('sv-SE');
 const bathKey = (poolId) => `pm.bathing.${poolId}`;
+const TITLES = ['Diagnostic', 'Causes probables', "Plan d'action (daté)", 'Points de vigilance'];
+
+/** Réponse de l'IA : texte simple, titres reconnus, lignes « - », désaccords mis en avant. Tout est échappé. */
+function expertBlock(r) {
+  const lines = String(r.text).split('\n').map((l) => l.trim()).filter(Boolean);
+  return html`<div class="expert">${lines.map((l) => {
+    const t = l.replace(/^#+\s*|\*\*/g, '').replace(/\s*:$/, '');
+    if (TITLES.includes(t)) return html`<h3>${t}</h3>`;
+    if (/^Désaccord\s*:/i.test(t)) return html`<p class="warnbox">${t}</p>`;
+    return html`<p>${t.replace(/^[-•*]\s*/, '• ')}</p>`;
+  })}<p class="muted small">Analyse par ${r.provider} (${r.model}). Les conseils automatiques ci-dessus restent la référence de sécurité ; la notice des produits fait foi.</p></div>`;
+}
 
 /** Affiche les trois cartes dans root ; la météo arrive ensuite et met à jour conseils et filtration. */
 export function smartCards(root, app, poolId, d, canWrite) {
@@ -43,6 +55,8 @@ export function smartCards(root, app, poolId, d, canWrite) {
             ${a.dose && canWrite ? html`<button class="small secondary" data-on="click:note" data-i="${di}">Noter ce traitement</button>` : ''}</li>`;
         })}</ul><p class="muted small">Doses indicatives pour un produit courant : la notice du produit fait foi. Ajoutez toujours les produits un par un, filtration en marche.</p>`
           : html`<p>✅ Rien à corriger d'après les dernières mesures.</p>`}
+        ${d.ai_enabled && canWrite ? html`<div class="row"><button class="secondary" data-on="click:expert">🤖 Analyse approfondie (IA)</button></div>` : ''}
+        <div id="expert">${state.expert ? expertBlock(state.expert) : ''}</div>
       </section>
       <section class="card"><h2>Filtration</h2>
         ${filt.hours === 0 ? html`<p>${filt.reasons[0]}</p>` : html`<p class="t-value">${String(filt.hours).replace('.', ',')} h / jour</p>
@@ -53,6 +67,14 @@ export function smartCards(root, app, poolId, d, canWrite) {
       </section>`);
     bind(root, {
       loc: () => app.go('settings', { poolId, tab: 'general' }),
+      async expert() {
+        const box = root.querySelector('#expert');
+        mount(box, html`<p class="skeleton">L'IA analyse les 30 derniers jours… (jusqu'à une minute)</p>`);
+        try {
+          state.expert = await app.api.call('aiExpert', { poolId, days: state.days || [], advice: advice.map((a) => a.title) });
+          mount(box, expertBlock(state.expert));
+        } catch (x) { mount(box, html`<p class="error" role="alert">${x.message}</p>`); }
+      },
       note: (e, n) => app.go('treatment', { poolId, prefill: doses[Number(n.dataset.i)] }),
       bath(e) {
         if (e.target.checked) localStorage.setItem(bathKey(poolId), today()); else localStorage.removeItem(bathKey(poolId));

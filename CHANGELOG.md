@@ -6,6 +6,19 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.6.0] – 2026-12-14
+
+### Ajouté
+- [web] **Lecture d'une photo ou d'une capture d'analyse par l'IA** (SpinTouch, iopool, bandelette…) : après avoir joint la photo à une mesure, « 🤖 Lire les valeurs de la photo » pré-remplit le formulaire. Les valeurs lues sont surlignées et rien n'est enregistré sans validation.
+- [web] **Analyse approfondie** (carte Conseils) : l'IA reçoit le profil du bassin, le traitement, le catalogue, les plages, les 30 derniers jours de mesures, traitements et entretien, la météo prévue et les conseils automatiques. Elle rend un diagnostic, les causes probables, un plan d'action daté et les points de vigilance ; un désaccord avec les conseils automatiques est signalé, jamais tranché.
+- [web] **Fiche automatique** : dans Paramètres → Produits (« Remplir une fiche avec l'IA ») et Équipements (robot, pompe à chaleur, régulation pH, traitement), l'IA cherche la référence sur internet et pré-remplit les champs, avec les sources citées. Rien n'est enregistré sans validation.
+- [web] Admin → **IA** (propriétaire) : fournisseur (Gemini gratuit ou Claude), clés, modèles, plafonds par jour (par piscine, par utilisateur, au total, budget en €), tarifs pour l'estimation, bouton « Tester », usage du mois.
+- [server] Module IA commun aux deux fournisseurs (`Ai.js`), consignes versionnées (`Prompts.js`, version 1.0.0). Plafonds vérifiés avant chaque appel, e-mail au propriétaire au premier dépassement du jour. Les appels IA ne prennent pas le verrou global.
+- [schema] Schéma 6 : onglet `ai_usage`.
+
+### Sécurité
+- [server] Les clés IA restent dans les propriétés du script ; elles ne sont jamais renvoyées à la page. Les valeurs lues par l'IA sont bornées comme une saisie manuelle ; les sources citées sont limitées aux liens http(s).
+
 ## [0.5.0] – 2026-12-14
 
 ### Ajouté

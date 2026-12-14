@@ -1,4 +1,4 @@
-# Modèle de données — schéma 5
+# Modèle de données — schéma 6
 
 Classeur `PoolMgmt-Data` dans le dossier Drive `PoolMgmt`. Un onglet par table, ligne 1 = noms de colonnes.
 Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `created_by`, `updated_at`, `updated_by` (dates ISO 8601 UTC, auteurs = e-mails), `deleted` (suppression logique).
@@ -16,6 +16,7 @@ Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `create
 | `targets` | `pool_id`, `param`, `green_min`, `green_max`, `orange_min`, `orange_max` | plages modifiées par l'admin ; case vide = sans limite (schéma 3) |
 | `latest_values` | `pool_id`, `param`, `value`, `taken_at`, `measurement_id`, `source` | dernière valeur de chaque paramètre, pour le tableau de bord sans relire l'historique (schéma 3) |
 | `tasks` | `pool_id`, `title`, `type`, `every_days`, `weekdays`, `season`, `last_done`, `next_due`, `email`, `enabled` | `weekdays` = JSON `[1,4]` (lundi = 1) ou `[]` ; `season` ∈ in_service, winter, always ; dates `AAAA-MM-JJ` (schéma 4) |
+| `ai_usage` | `day`, `pool_id`, `email`, `provider`, `model`, `kind`, `tokens_in`, `tokens_out`, `searches`, `cost_eur`, `status`, `prompt_version` | un appel IA par ligne ; `kind` ∈ image, expert, lookup, test ; `status` = ok ou message d'erreur (schéma 6) |
 | `audit` | `id`, `at`, `actor`, `action`, `target`, `details` | jamais de secret dans `details` |
 
 ## Classeurs annuels (partitions)
@@ -37,6 +38,7 @@ Paramètres : `ph`, `fc`, `tc`, `cc` (calculé), `cya`, `orp`, `ao`, `ta`, `ch`,
 - **3** (v0.3.0) : onglets `partitions`, `targets`, `latest_values` ; classeurs annuels de mesures.
 - **4** (v0.4.0) : onglet `tasks`, colonne `accounts.calendar_token` ; classeurs annuels v2 (`treatments`, `maintenance`).
 - **5** (v0.5.0) : colonnes `address`, `latitude`, `longitude`, `offpeak`, `filtration_min_hours` dans `pools` (localisation pour la météo, heures creuses).
+- **6** (v0.6.0) : onglet `ai_usage` (journal des appels IA).
 
 ## Règles de migration
 

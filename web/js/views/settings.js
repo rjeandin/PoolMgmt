@@ -39,6 +39,11 @@ export async function settingsView(el, app, { poolId, tab = 'general' }) {
 }
 
 const fail = (ctx) => (e) => showError(ctx.el, e.message);
+const LOOKUP_KINDS = ['robot', 'heat_pump', 'ph_regulation', 'treatment'];
+
+/** Sources citées par l'IA : liens externes (http/https uniquement, contrôlés par le serveur). */
+const sourcesBlock = (r) => html`<p class="notice small">${r.found === false ? "Fiche introuvable : vérifiez la référence. " : 'Champs pré-remplis (surlignés) : vérifiez puis enregistrez. '}
+  ${r.sources.length ? html`Sources : ${r.sources.filter((s) => /^https?:\/\//.test(s.url)).map((s, i) => html`${i ? ', ' : ''}<a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.title || new URL(s.url).hostname}</a>`)}` : 'Aucune source citée.'}</p>`;
 
 const RENDER = {
   async tasks(root, ctx) {
@@ -308,6 +313,9 @@ const RENDER = {
           ${ctx.admin ? html`<button aria-label="Enregistrer ${label}" data-on="click:save" data-kind="${kind}">Enregistrer</button>` : ''}
           <button class="secondary" data-on="click:history" data-kind="${kind}">Historique</button>
         </div>
+        ${ctx.admin && ctx.d.ai_enabled && LOOKUP_KINDS.includes(kind) && cur && cur.subtype !== 'none' ? html`<div class="row">
+          <input class="grow" aria-label="Référence ${label}" data-q="${kind}" maxlength="100" placeholder="Marque et modèle">
+          <button class="small secondary" data-on="click:lookup" data-kind="${kind}">🤖 Remplir avec l'IA</button></div><div class="ai-src"></div>` : ''}
         ${ctx.admin && cur ? photoPicker(kind) : ''}
         <div class="history"></div>
       </section>`;
@@ -339,6 +347,22 @@ const RENDER = {
           ctx.reload('equipment');
         } catch (x) { fail(ctx)(x); }
       },
+      async lookup(e, n) {
+        const card = n.closest('section[data-kind]');
+        const kind = n.dataset.kind;
+        const q = card.querySelector('[data-q]').value.trim();
+        const src = card.querySelector('.ai-src');
+        if (q.length < 2) return showError(ctx.el, 'Saisissez la marque et le modèle');
+        mount(src, html`<p class="skeleton">Recherche en cours…</p>`);
+        try {
+          const r = await ctx.app.api.call('aiLookup', { poolId: ctx.poolId, kind, query: q });
+          Object.entries(r.fields).forEach(([k, v]) => {
+            const input = card.querySelector(`[data-det="${k}"]`);
+            if (input && v !== null && v !== '' && input.tagName !== 'SELECT') { input.value = typeof v === 'number' ? String(v).replace('.', ',') : v; input.classList.add('ai-filled'); }
+          });
+          mount(src, sourcesBlock(r));
+        } catch (x) { mount(src, ''); fail(ctx)(x); }
+      },
       async history(e, n) {
         const box = n.closest('section[data-kind]').querySelector('.history');
         const [, subs] = EQUIPMENT_LABELS[n.dataset.kind];
@@ -359,6 +383,12 @@ const RENDER = {
 
   async products(root, ctx) {
     const { products } = ctx.d;
+    const aiBox = () => (ctx.admin && ctx.d.ai_enabled ? html`<form class="card" data-on="submit:lookup">
+      <h2>Remplir une fiche avec l'IA</h2>
+      <label for="p-q">Nom commercial ou référence</label>
+      <input id="p-q" maxlength="100" placeholder="ex. Bayrol Chlorilong Summer" required>
+      <p class="muted small">L'IA cherche la fiche sur internet et pré-remplit le formulaire ci-dessous. Vérifiez avant d'enregistrer.</p>
+      <button type="submit" class="secondary">🤖 Chercher</button><div id="p-src"></div></form>` : '');
     const form = (p = {}) => html`<form data-on="submit:save" class="card">
       <h2>${p.id ? 'Modifier le produit' : 'Ajouter un produit'}</h2>
       <input type="hidden" name="id" value="${p.id || ''}">
@@ -378,12 +408,25 @@ const RENDER = {
         <td>${CATEGORY_LABELS[p.category] || p.category}</td>
         <td>${ctx.admin ? html`<button class="secondary" data-on="click:edit" data-id="${p.id}">Modifier</button>
           <button class="danger" data-on="click:del" data-id="${p.id}">Supprimer</button>` : ''}</td></tr>`)}</tbody></table></section>
-        ${ctx.admin ? form(editing) : ''}`);
+        ${ctx.admin ? html`${editing ? '' : aiBox()}${form(editing)}` : ''}`);
       bind(root, handlers);
     };
     const handlers = {
       edit: (e, n) => { draw(products.find((p) => p.id === n.dataset.id)); root.querySelector('#p-name').focus(); },
       cancel: () => draw(),
+      async lookup() {
+        const q = root.querySelector('#p-q').value.trim();
+        const src = root.querySelector('#p-src');
+        mount(src, html`<p class="skeleton">Recherche en cours… (jusqu'à une minute)</p>`);
+        try {
+          const r = await ctx.app.api.call('aiLookup', { poolId: ctx.poolId, kind: 'product', query: q });
+          const f = r.fields;
+          const set = (id, v) => { const n = root.querySelector(id); if (n && v !== undefined && v !== null) { n.value = v; n.classList.add('ai-filled'); } };
+          set('#p-name', f.name); set('#p-brand', f.brand); set('#p-cat', f.category); set('#p-form', f.form);
+          set('#p-ai', f.active_ingredient); set('#p-conc', f.concentration); set('#p-dose', f.ref_dose); set('#p-notes', f.notes);
+          mount(src, sourcesBlock(r));
+        } catch (x) { mount(src, ''); fail(ctx)(x); }
+      },
       async del(e, n) {
         if (!confirm('Supprimer ce produit du catalogue ?')) return;
         try { await ctx.app.api.call('deleteProduct', { poolId: ctx.poolId, id: n.dataset.id }); ctx.reload('products'); } catch (x) { fail(ctx)(x); }

@@ -1,6 +1,7 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 
-const TABS = { requests: 'Demandes', accounts: 'Comptes', invite: 'Inviter', pools: 'Piscines' };
+const TABS = { requests: 'Demandes', accounts: 'Comptes', invite: 'Inviter', pools: 'Piscines', ai: 'IA' };
+const num = (v) => Number(String(v).replace(',', '.'));
 const STATE = { pending: 'en attente', approved: 'validé', refused: 'refusé', suspended: 'suspendu' };
 
 export async function adminView(el, app, { tab = 'requests' } = {}) {
@@ -19,6 +20,27 @@ export async function adminView(el, app, { tab = 'requests' } = {}) {
     reactivate: (e, n) => act('reactivateAccount', { email: n.dataset.email }),
     max: (e, n) => act('setMaxPools', { email: n.dataset.email, n: Number(n.value) }),
     invite(e) { const f = formData(e.target); act('inviteAccount', { email: f.email.trim(), displayName: f.displayName.trim() }); },
+    saveai(e) {
+      const f = formData(e.target);
+      const p = { provider: f.provider, gemini_model: f.gemini_model.trim(), claude_model: f.claude_model.trim() };
+      for (const k of ['cap_pool', 'cap_user', 'cap_total', 'cap_eur', 'price_gemini_in', 'price_gemini_out', 'price_gemini_search', 'price_claude_in', 'price_claude_out', 'price_claude_search']) {
+        p[k] = num(f[k]);
+        if (!Number.isFinite(p[k])) return showError(el, 'Nombre attendu');
+      }
+      for (const prov of ['gemini', 'claude']) {
+        if (f[prov + '_key'].trim()) p[prov + '_key'] = f[prov + '_key'].trim();
+        if (f[prov + '_remove'] === 'on') p[prov + '_key'] = null;
+      }
+      act('saveAiSettings', p);
+    },
+    async aitest() {
+      const out = el.querySelector('#ai-test');
+      out.textContent = 'Appel en cours…';
+      try {
+        const r = await app.api.call('aiTest', {});
+        out.textContent = `✓ ${r.provider} / ${r.model} répond « ${r.reply} » (${r.tokens_in} + ${r.tokens_out} jetons).`;
+      } catch (x) { out.textContent = ''; showError(el, x.message); }
+    },
   });
 }
 
@@ -46,6 +68,35 @@ const TAB_RENDER = {
       <label for="inv-name">Nom affiché</label><input id="inv-name" name="displayName" maxlength="60">
       <p class="muted">Le compte est validé tout de suite et la personne reçoit le lien par e-mail.</p>
       <button type="submit">Inviter</button></form></section>`;
+  },
+  async ai(app) {
+    const [s, u] = await Promise.all([app.api.call('getAiSettings', {}), app.api.call('aiUsage', {})]);
+    const n = (k, label, step = '1') => html`<label for="ai-${k}">${label}</label><input id="ai-${k}" name="${k}" inputmode="decimal" data-step="${step}" value="${String(s[k]).replace('.', ',')}">`;
+    const key = (prov, label, has, help) => html`<label for="ai-${prov}-key">${label}</label>
+      <input id="ai-${prov}-key" name="${prov}_key" type="password" autocomplete="off" placeholder="${has ? 'Clé enregistrée ✓ (laisser vide pour la garder)' : 'Coller la clé ici'}">
+      <p class="muted small">${help}</p>
+      ${has ? html`<label class="check"><input type="checkbox" name="${prov}_remove"> Supprimer la clé enregistrée</label>` : html`<input type="hidden" name="${prov}_remove" value="">`}`;
+    return html`<section class="card"><h2>Usage</h2>
+      <p>Aujourd'hui : <strong>${u.today.calls}</strong> appel(s), ${String(u.today.eur.toFixed(2)).replace('.', ',')} € estimés.</p>
+      ${u.month.length ? html`<table><thead><tr><th>Jour</th><th>Appels</th><th>Erreurs</th><th>€ estimés</th></tr></thead><tbody>${u.month.map((d) => html`<tr><td>${d.day}</td><td>${d.calls}</td><td>${d.errors}</td><td>${String(d.eur.toFixed(3)).replace('.', ',')}</td></tr>`)}</tbody></table>` : html`<p class="muted">Aucun appel ce mois-ci.</p>`}
+    </section>
+    <form class="card" data-on="submit:saveai"><h2>Réglages</h2>
+      <label for="ai-provider">Fournisseur</label>
+      <select id="ai-provider" name="provider">${[['gemini', 'Gemini (Google, offre gratuite)'], ['claude', 'Claude (Anthropic, payant à l\'usage)']].map(([k, l]) => html`<option value="${k}" ${s.provider === k ? 'selected' : ''}>${l}</option>`)}</select>
+      ${key('gemini', 'Clé Gemini', s.has_gemini_key, 'Google AI Studio → Get API key. Sans moyen de paiement, aucune facturation possible : au-delà du quota gratuit, les appels sont refusés.')}
+      <label for="ai-gemini_model">Modèle Gemini</label><input id="ai-gemini_model" name="gemini_model" value="${s.gemini_model}">
+      ${key('claude', 'Clé Claude', s.has_claude_key, 'console.anthropic.com → API keys. Facturée à l\'usage, distincte de l\'abonnement Claude Pro.')}
+      <label for="ai-claude_model">Modèle Claude</label><input id="ai-claude_model" name="claude_model" value="${s.claude_model}">
+      <h2>Plafonds par jour</h2>
+      ${n('cap_pool', 'Appels par piscine')}${n('cap_user', 'Appels par utilisateur (hors propriétaire)')}${n('cap_total', 'Appels au total')}${n('cap_eur', 'Budget estimé (€), 0 = sans limite')}
+      <h2>Tarifs pour l'estimation</h2>
+      <p class="muted small">€ par million de jetons en entrée et en sortie, et € par recherche web.</p>
+      ${n('price_gemini_in', 'Gemini – entrée')}${n('price_gemini_out', 'Gemini – sortie')}${n('price_gemini_search', 'Gemini – recherche')}
+      ${n('price_claude_in', 'Claude – entrée')}${n('price_claude_out', 'Claude – sortie')}${n('price_claude_search', 'Claude – recherche')}
+      <p class="muted small">Version des consignes de l'IA : ${s.prompt_version}</p>
+      <div class="row"><button type="submit">Enregistrer les réglages IA</button><button type="button" class="secondary" data-on="click:aitest">Tester</button></div>
+      <p id="ai-test"></p>
+    </form>`;
   },
   async pools(app) {
     const list = await app.api.call('listAllPools');

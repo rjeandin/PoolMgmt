@@ -88,6 +88,25 @@ function buildContext() {
       },
       open: function (id) { return new SheetStore(SpreadsheetApp.openById(id)); },
     },
+    // Secrets et réglages IA : propriétés du script, jamais renvoyées à la page.
+    secrets: {
+      get: function (k) { return p.getProperty(k); },
+      set: function (k, v) { p.setProperty(k, v); },
+      del: function (k) { p.deleteProperty(k); },
+    },
+    http: {
+      fetch: function (url, o) {
+        var r = UrlFetchApp.fetch(url, { method: o.method, contentType: o.contentType, headers: o.headers, payload: o.payload, muteHttpExceptions: true });
+        return { status: r.getResponseCode(), text: r.getContentText() };
+      },
+    },
+    // Verrou court pour les compteurs IA (les appels IA, longs, ne prennent pas le verrou global).
+    withLock: function (fn) {
+      var l = LockService.getScriptLock();
+      if (l.hasLock()) return fn();
+      if (!l.tryLock(10000)) throw new AppError('INTERNAL', 'Serveur occupé, réessayez');
+      try { return fn(); } finally { l.releaseLock(); }
+    },
     files: {
       save: function (poolId, name, mime, base64) {
         var folder = subFolder(subFolder(subFolder(dataFolder(), 'pools'), poolId), 'images');
@@ -107,7 +126,9 @@ function buildContext() {
   return ctx;
 }
 
-var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true, listMeasurements: true, listJournal: true };
+// Sans verrou global : les lectures pures, et les appels IA (longs) qui prennent un verrou court pour leurs compteurs.
+var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true, listMeasurements: true, listJournal: true,
+  aiReadImage: true, aiExpert: true, aiLookup: true, aiTest: true };
 
 function schemaUpToDate() {
   return props().getProperty('SCHEMA_APPLIED') === String(SCHEMA_VERSION);

@@ -39,6 +39,13 @@ var ACTIONS = {
   getAttachment: function (ctx, p) { return getAttachment(ctx, p.poolId, p.id); },
   setPoolPhoto: function (ctx, p) { return setPoolPhoto(ctx, p.poolId, p.id); },
   listEquipmentHistory: function (ctx, p) { return listEquipmentHistory(ctx, p.poolId, p.kind); },
+  getAiSettings: function (ctx) { return getAiSettings(ctx); },
+  saveAiSettings: function (ctx, p) { return saveAiSettings(ctx, p); },
+  aiUsage: function (ctx) { return aiUsage(ctx); },
+  aiTest: function (ctx) { return aiTest(ctx); },
+  aiReadImage: function (ctx, p) { return aiReadImage(ctx, p.poolId, p.id); },
+  aiExpert: function (ctx, p) { return aiExpert(ctx, p.poolId, p); },
+  aiLookup: function (ctx, p) { return aiLookup(ctx, p.poolId, p); },
 };
 
 /** deps = {verify(idToken) → {email, name}} */

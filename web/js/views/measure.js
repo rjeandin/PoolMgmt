@@ -30,6 +30,7 @@ export async function measureView(el, app, { poolId }) {
       <p>Photo de l'analyse (facultatif) : vous pouvez aussi coller une capture d'écran.</p>
       ${photoPicker('measure')}
       <p id="att" class="muted"></p>
+      <div id="ai"></div>
       <p class="error" id="err"></p>
       <div class="row"><button type="submit">Enregistrer la mesure</button><button type="button" class="secondary" data-on="click:cancel">Annuler</button></div>
     </form>`);
@@ -61,6 +62,31 @@ export async function measureView(el, app, { poolId }) {
     const { id } = await app.api.call('uploadAttachment', { poolId, mime: img.mime, base64: img.base64, kind: 'measurement_photo' });
     state.attachment = id;
     el.querySelector('#att').textContent = 'Photo jointe ✓';
+    if (d.ai_enabled) {
+      mount(el.querySelector('#ai'), html`<button type="button" class="secondary" data-on="click:aiRead">🤖 Lire les valeurs de la photo (IA)</button>`);
+      bind(el.querySelector('#ai'), { aiRead });
+    }
+  };
+  const aiRead = async () => {
+    const box = el.querySelector('#ai');
+    try {
+      const r = await app.api.call('aiReadImage', { poolId, id: state.attachment });
+      const keys = Object.keys(r.values);
+      keys.forEach((k) => {
+        const n = el.querySelector(`#m-${k}`);
+        if (!n) return;
+        n.value = String(r.values[k]).replace('.', ',');
+        n.classList.add('ai-filled');
+        if (n.closest('details')) n.closest('details').open = true;
+      });
+      if (SOURCES[r.source]) el.querySelector('#m-source').value = r.source;
+      if (r.taken_at) el.querySelector('#m-at').value = r.taken_at;
+      paint();
+      mount(box, html`<p class="notice" role="status">${keys.length
+        ? `${keys.length} valeur(s) lue(s) par l'IA, surlignées : vérifiez-les avant d'enregistrer.`
+        : "L'IA n'a lu aucune valeur sur cette photo."}
+        ${r.unreadable.length ? html`<br>Illisible : ${r.unreadable.join(', ')}.` : ''}${r.note ? html`<br>${r.note}` : ''}</p>`);
+    } catch (x) { showError(el, x.message); }
   };
   const onError = (e) => { el.querySelector('#att').textContent = ''; showError(el, e.message); };
   bindPhotoPickers(el, (name, img) => attach(img), onError);

@@ -19,6 +19,8 @@ var TABLES = {
   latest_values: COMMON_COLUMNS.concat(['pool_id', 'param', 'value', 'taken_at', 'measurement_id', 'source']),
   // Schéma 4
   tasks: COMMON_COLUMNS.concat(['pool_id', 'title', 'type', 'every_days', 'weekdays', 'season', 'last_done', 'next_due', 'email', 'enabled']),
+  // Schéma 6
+  ai_usage: COMMON_COLUMNS.concat(['day', 'pool_id', 'email', 'provider', 'model', 'kind', 'tokens_in', 'tokens_out', 'searches', 'cost_eur', 'status', 'prompt_version']),
 };
 var ACCOUNT_COLUMNS_V4 = ['calendar_token'];
 
@@ -73,6 +75,12 @@ var MIGRATIONS = [
     to: 5,
     run: function (store) {
       store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2, POOL_COLUMNS_V5));
+    },
+  },
+  {
+    to: 6,
+    run: function (store) {
+      store.ensureTable('ai_usage', TABLES.ai_usage);
     },
   },
 ];

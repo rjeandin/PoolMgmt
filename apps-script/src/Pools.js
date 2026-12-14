@@ -146,6 +146,7 @@ function getPoolDetails(ctx, poolId) {
       address: p.address || '', latitude: numOrNull(p.latitude), longitude: numOrNull(p.longitude),
       offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours) },
     role: member.role,
+    ai_enabled: !!(ctx.secrets && aiEnabled(ctx)),
     equipment: currentEquipment(ctx, poolId),
     products: ctx.store.select('products', function (x) { return x.pool_id === poolId; }),
   };

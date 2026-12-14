@@ -10,7 +10,13 @@ export function world(start = '2026-12-14T10:00:00Z') {
   const mails = [];
   const files = new Map();
   const sheets = new Map();
+  const secrets = new Map();
+  // Fournisseur IA simulé : http.handler(url, opts) → {status, text}
+  const http = { calls: [], handler: () => ({ status: 500, text: '' }) };
   const base = {
+    secrets: { get: (k) => (secrets.has(k) ? secrets.get(k) : null), set: (k, v) => secrets.set(k, String(v)), del: (k) => secrets.delete(k) },
+    http: { fetch: (url, o) => { http.calls.push({ url, ...o, body: JSON.parse(o.payload) }); return http.handler(url, o); } },
+    withLock: (fn) => fn(),
     store,
     now: () => new Date(clock.t),
     uuid: () => g.uuid(),
@@ -29,7 +35,7 @@ export function world(start = '2026-12-14T10:00:00Z') {
   g.migrate(store, base);
   const as = (email) => ({ ...base, actor: email });
   const days = (n) => { clock.t = new Date(clock.t.getTime() + n * 86400000); };
-  return { g, store, clock, mails, files, sheets, as, days };
+  return { g, store, clock, mails, files, sheets, secrets, http, as, days };
 }
 
 export const codeIs = (code) => (e) => e.code === code;
