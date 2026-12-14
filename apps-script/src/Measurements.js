@@ -28,7 +28,6 @@ function cleanValues(raw) {
     check(isFinite(n) && n >= p[3] && n <= p[4], p[1] + ' : valeur entre ' + p[3] + ' et ' + p[4]);
     out[k] = n;
   });
-  check(Object.keys(out).length > 0, 'Saisissez au moins une valeur');
   var d = deriveValues(out);
   Object.keys(d).forEach(function (k) { out[k] = d[k]; });
   return out;
@@ -52,6 +51,8 @@ function insertMeasurement(ctx, poolId, payload) {
   var note = String(p.note || '');
   check(note.length <= 500, 'Remarque : 500 caractères au plus');
   if (p.attachment_id) findAttachment(ctx, poolId, p.attachment_id);
+  // Une photo datée seule (capture SpinTouch, bandelette…) est une mesure valable : les valeurs pourront être lues plus tard.
+  check(Object.keys(values).length > 0 || !!p.attachment_id, 'Saisissez au moins une valeur ou joignez une photo');
   var takenAt = at.toISOString();
   var store = partitionStore(ctx, poolId, at.getUTCFullYear(), true);
   var row = store.insert('measurements', newRow(ctx, {

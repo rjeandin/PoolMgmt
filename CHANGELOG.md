@@ -6,6 +6,14 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.0.1] – 2026-12-14
+
+### Corrigé
+- [web] [server] Une mesure faite seulement d'une **photo et d'une date** (capture SpinTouch, bandelette…) était refusée avec « Saisissez au moins une valeur ». Elle est maintenant enregistrée ; il faut au moins une valeur **ou** une photo.
+
+### Ajouté
+- [web] Historique : bouton **📷 Photo** sur chaque mesure qui a une photo, pour l'afficher sous la ligne.
+
 ## [1.0.0] – 2026-12-14
 
 Première version complète : toutes les fonctions du cahier des charges v1 sont en place.

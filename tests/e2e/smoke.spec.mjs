@@ -707,3 +707,30 @@ test('(af) measure: a pasted screenshot (Ctrl+V or « Coller une image ») is at
   assert.equal(calls.filter((c) => c.action === 'uploadAttachment').length, 2);
   await page.close();
 });
+
+test('(ag) a measurement with only a photo and a date is saved; history shows the photo', async () => {
+  const rows = [{ id: 'a', taken_at: '2026-12-12T09:00:00.000Z', source: 'spintouch', values: {}, note: '', attachment_id: 'att1', created_by: 'x' }];
+  const png = readFileSync(ICON).toString('base64');
+  const { page, calls } = await open(dashApi('user', (req) => {
+    if (req.action === 'addMeasurement') return okData({ id: 'm1' });
+    if (req.action === 'listMeasurements') return okData(rows);
+    if (req.action === 'getAttachment') return okData({ mime: 'image/png', base64: png });
+    return null;
+  }));
+  await page.getByRole('button', { name: '+ Mesure' }).click();
+  await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
+  await page.getByText(/au moins une valeur ou joignez une photo/).waitFor();
+  await page.getByLabel('Choisir une image').setInputFiles(ICON);
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'uploadAttachment'); i++) await page.waitForTimeout(100);
+  await page.getByRole('button', { name: 'Hier', exact: true }).click();
+  await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'addMeasurement'); i++) await page.waitForTimeout(100);
+  const m = calls.find((c) => c.action === 'addMeasurement').payload.measurement;
+  assert.deepEqual(m.values, {});
+  assert.equal(m.attachment_id, 'att1');
+  assert.ok(Math.abs(new Date(m.taken_at) - (Date.now() - 86400000)) < 5 * 60000);
+  await page.getByRole('button', { name: 'Historique' }).click();
+  await page.getByRole('button', { name: '📷 Photo' }).click();
+  await page.locator('img.history-photo[src^="data:image/png"]').waitFor();
+  await page.close();
+});

@@ -36,6 +36,7 @@ table { width: 100%; border-collapse: collapse; } td, th { padding: .5rem; text-
 @media (max-width: 440px) { .top > span { display: none; } }
 #banner[hidden] { display: none; }
 img.photo { width: 100%; max-height: 260px; object-fit: cover; border-radius: var(--radius); margin: .5rem 0; background: #e3edf4; }
+img.history-photo { min-width: 200px; max-height: none; object-fit: contain; }
 label.button { display: inline-flex; align-items: center; margin: 0; font-weight: 500; }
 label.button.secondary { background: #e3edf4; color: var(--blue-dark); }
 label.check { display: inline-flex; align-items: center; gap: .35rem; font-weight: 400; margin: .5rem .75rem .5rem 0; }

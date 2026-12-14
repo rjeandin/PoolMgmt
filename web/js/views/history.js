@@ -2,6 +2,7 @@ import { measurementsCsv, downloadCsv, safeName } from '../csv.js';
 import { html, mount, bind, showError } from '../dom.js';
 import { PARAMS, PARAM, SOURCES, classify, fmt } from '../params.js';
 import { lineChart } from '../chart.js';
+import { loadImages } from './photo.js';
 
 const PERIODS = { 7: '7 jours', 30: '30 jours', 90: '90 jours', 365: '1 an', 0: 'Tout' };
 
@@ -33,7 +34,8 @@ export async function historyView(el, app, { poolId, days = 30, param = '' }) {
       <div class="scroll"><table class="history">
         <thead><tr><th>Date</th>${present.map((p) => html`<th>${p.label}</th>`)}<th>Source</th><th></th></tr></thead>
         <tbody>${rows.map((r) => html`<tr>
-          <td>${when(r.taken_at)}${r.note ? html`<br><small class="muted">${r.note}</small>` : ''}</td>
+          <td>${when(r.taken_at)}${r.note ? html`<br><small class="muted">${r.note}</small>` : ''}
+            ${r.attachment_id ? html`<br><button class="secondary small" data-on="click:photo" data-att="${r.attachment_id}" aria-expanded="false">📷 Photo</button><div class="photo-slot"></div>` : ''}</td>
           ${present.map((p) => {
             const v = r.values[p.key];
             return html`<td class="${typeof v === 'number' ? classify(v, d.bands[p.key]) || '' : ''}">${typeof v === 'number' ? fmt(v) : ''}</td>`;
@@ -52,6 +54,13 @@ export async function historyView(el, app, { poolId, days = 30, param = '' }) {
     async del(e, n) {
       if (!confirm('Supprimer cette mesure ?')) return;
       try { await app.api.call('deleteMeasurement', { poolId, id: n.dataset.id, taken_at: n.dataset.at }); await historyView(el, app, { poolId, days, param }); } catch (x) { showError(el, x.message); }
+    },
+    async photo(e, n) {
+      const slot = n.nextElementSibling;
+      if (slot.firstChild) { mount(slot, ''); n.setAttribute('aria-expanded', 'false'); return; }
+      mount(slot, html`<img class="photo history-photo" alt="Photo de la mesure" data-attachment="${n.dataset.att}">`);
+      n.setAttribute('aria-expanded', 'true');
+      await loadImages(slot, app, poolId);
     },
     csv() {
       downloadCsv(`mesures-${safeName(d.pool.name)}-${new Date().toISOString().slice(0, 10)}.csv`, measurementsCsv(rows.slice().reverse()));

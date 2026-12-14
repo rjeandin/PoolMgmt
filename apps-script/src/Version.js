@@ -1,4 +1,4 @@
-var APP_VERSION = '1.0.0';
+var APP_VERSION = '1.0.1';
 // Version de la structure du classeur (voir Schema.js).
 var SCHEMA_VERSION = 7;
 

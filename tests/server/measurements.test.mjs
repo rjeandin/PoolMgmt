@@ -127,3 +127,16 @@ test('deleting finds the latest value in an older year; odd parameter names are 
   assert.throws(() => g.setTarget(owner, p.id, '__proto__', { g: [1, 2], o: [0, 3] }), codeIs('VALIDATION'));
   assert.throws(() => g.addMeasurement(u, p.id, { source: 'manual', values: { constructor: 1 } }), codeIs('VALIDATION'));
 });
+
+test('a measurement may be only a dated photo; with neither value nor photo it is refused', () => {
+  const { g, u, p } = setup();
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+  const { id } = g.uploadAttachment(u, p.id, { mime: 'image/jpeg', base64: JPEG, kind: 'measurement_photo' });
+  const m = g.addMeasurement(u, p.id, { source: 'spintouch', values: {}, taken_at: '2026-06-14T09:00:00.000Z', attachment_id: id });
+  assert.equal(m.attachment_id, id);
+  assert.equal(m.taken_at, '2026-06-14T09:00:00.000Z');
+  const rows = g.listMeasurements(u, p.id, { from: '2026-06-01T00:00:00Z' });
+  assert.equal(rows.length, 1);
+  assert.equal(Object.keys(rows[0].values).length, 0);
+  assert.throws(() => g.addMeasurement(u, p.id, { source: 'manual', values: {} }), codeIs('VALIDATION'));
+});

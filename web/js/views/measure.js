@@ -100,7 +100,7 @@ export async function measureView(el, app, { poolId }) {
       if (bad) return showError(el, `${PARAM[bad.dataset.param].label} : nombre attendu`);
       const aspect = el.querySelector('#m-aspect').value.trim();
       if (aspect) values.aspect = aspect;
-      if (!Object.keys(values).length) return showError(el, 'Saisissez au moins une valeur');
+      if (!Object.keys(values).length && !state.attachment) return showError(el, 'Saisissez au moins une valeur ou joignez une photo');
       const takenAt = readDate(el, 'm-at');
       const measurement = { source: el.querySelector('#m-source').value, values, note: el.querySelector('#m-note').value.trim() };
       if (takenAt) measurement.taken_at = takenAt;
