@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version du document | 0.1.0 |
+| Version du document | 0.2.0 |
 | Date | 2026-12-14 |
 | Statut | Brouillon à valider |
 | Dépôt | https://github.com/rjeandin/PoolMgmt (public) |
@@ -65,7 +65,14 @@ Pourquoi :
 
 - **Invitation** : l'admin saisit l'adresse Gmail et le rôle. La personne voit la piscine à sa prochaine connexion.
 - **Révocation** : effet immédiat, l'accès est vérifié côté serveur à chaque requête.
-- **Un compte Google non invité** qui se connecte voit « Aucune piscine ». Voir aussi la question ouverte Q1.
+- **Accès à l'application sur validation du propriétaire de l'instance.** Le propriétaire est désigné par son adresse, enregistrée dans les propriétés Apps Script. Il est le seul à pouvoir ouvrir l'application à un compte Google. Deux voies d'entrée :
+  1. **Demande d'accès** : un compte Google inconnu qui se connecte voit un écran « Demander l'accès » (nom affiché, message facultatif). Le propriétaire reçoit un e-mail et accepte ou refuse dans l'écran **Administration de l'instance**. Tant que la demande n'est pas acceptée, le compte ne voit rien d'autre et ne peut rien créer.
+  2. **Invitation par le propriétaire** : il saisit une adresse Gmail. Le compte est validé d'avance et reçoit un e-mail avec le lien de l'application.
+- **États d'un compte** : en attente, validé, refusé, suspendu. Le propriétaire peut suspendre un compte à tout moment, avec effet immédiat. Un compte refusé peut refaire une demande au bout de 30 jours *(choix du rédacteur)*.
+- **Un compte validé peut créer des piscines** et en devient admin. Il peut en créer 3 au plus, réglable par le propriétaire *(choix du rédacteur, pour protéger les quotas)*.
+- **Un admin de piscine invite des membres** par adresse Gmail. Si l'adresse n'est pas encore validée, l'invitation crée une **demande en attente de validation par le propriétaire** *(choix du rédacteur)*. L'accès à la piscine n'est effectif qu'après cette validation.
+- **Écran Administration de l'instance** (propriétaire uniquement) : demandes en attente, comptes (états, piscines, dernière connexion), liste de toutes les piscines, plafonds IA globaux, usage IA, journal d'audit.
+- Toutes les données, y compris celles des piscines de tiers, sont stockées dans le Drive du propriétaire.
 - **Après la connexion** :
   - avec une seule piscine, l'application ouvre son tableau de bord ;
   - avec plusieurs, elle affiche une **vue d'ensemble** : une carte par piscine avec l'état des derniers paramètres, les tâches en retard, la météo et la saison. On touche une carte pour entrer.
@@ -136,6 +143,7 @@ Chaque onglet a une ligne d'en-tête fixe. Chaque ligne a un `id` (UUID), `creat
 |---|---|
 | `_meta` | `schema_version`, date de la dernière migration, version du serveur qui l'a faite. |
 | `pools` | Nom, adresse, latitude et longitude, fuseau horaire, volume (m³), dimensions, revêtement, abri (oui/non), couverture (aucune, bâche à bulles, volet…), équipements (texte libre structuré), état de saison, heures creuses, réglages des e-mails, réglages IA (fournisseur, modèle, plafond), identifiant de bassin iopool. |
+| `accounts` | E-mail, nom affiché, état (en attente, validé, refusé, suspendu), message de la demande, origine (demande, invitation du propriétaire, invitation d'un admin), validé par, date de validation, dernière connexion, nombre maximal de piscines. |
 | `members` | `pool_id`, e-mail, rôle, invité par, date. |
 | `treatment_regimes` | Historique **daté** du traitement de chaque piscine : principal (chlore stabilisé, chlore non stabilisé, sel, oxygène actif, brome, PHMB…), automatique (régulation pH, injection oxygène actif, électrolyse, rien), manuel (galets, choc, anti-algues, floculant…). Date de début et de fin. |
 | `products` | Catalogue par piscine : nom commercial, marque, catégorie (pH−, pH+, chlore choc, chlore lent, oxygène actif, TAC+, anti-algues, floculant, anti-phosphates, séquestrant…), forme (liquide, poudre, galet), principe actif et concentration, dose de référence du fabricant (par exemple « X mL pour 10 m³ pour −0,1 pH »), remarques et incompatibilités. Un catalogue de départ est fourni (§ 7.3). |
@@ -317,7 +325,7 @@ Voir § 9.
 
 ## 10. Sécurité et confidentialité
 
-- **Contrôle côté serveur à chaque requête** : vérification du jeton Google (signature, `aud` égal à l'identifiant client de l'app, `exp`, `email_verified`), puis du rôle sur la piscine. **Aucune décision de droit n'est prise côté page.**
+- **Contrôle côté serveur à chaque requête** : vérification du jeton Google (signature, `aud` égal à l'identifiant client de l'app, `exp`, `email_verified`), puis de l'**état du compte (validé)**, puis du rôle sur la piscine. **Aucune décision de droit n'est prise côté page.**
 - **Secrets** : uniquement dans `PropertiesService`, jamais renvoyés à la page. L'écran de réglage n'affiche que « clé enregistrée ✓ » et permet de la remplacer.
 - **Dépôt public** : un `.gitignore` et une vérification avant chaque commit écartent les fichiers `.clasp.json` contenant des identifiants privés, les `.env` et les exports de données. Le `README` explique comment configurer sa propre instance.
 - **Saisies** : validation et bornage côté serveur (types, plages plausibles, tailles d'image ≤ 5 Mo). Les textes sont échappés à l'affichage, contre les injections dans la page.
@@ -365,7 +373,7 @@ Voir § 9.
 
 | Version | Contenu |
 |---|---|
-| 0.1 | Squelette : dépôt, `VERSION`, `CHANGELOG`, GitHub Pages, icône et manifeste, Apps Script avec clasp, connexion Google, vérification du jeton, création du classeur et des migrations, création d'une piscine, membres et rôles. |
+| 0.1 | Squelette : dépôt, `VERSION`, `CHANGELOG`, GitHub Pages, icône et manifeste, Apps Script avec clasp, connexion Google, vérification du jeton, demandes d'accès et validation par le propriétaire, invitations, création du classeur et des migrations, création d'une piscine, membres et rôles. |
 | 0.2 | Mesures manuelles, plages et couleurs, tableau de bord, historique (tableau et courbes 30 j), export CSV. |
 | 0.3 | Journal des traitements et de l'entretien, catalogue de produits, régimes de traitement datés, tâches et rappels, e-mail récapitulatif. |
 | 0.4 | Météo (Open-Meteo), conseils déterministes et dosages, conseils liés à la météo, filtration et heures creuses. |
@@ -392,7 +400,7 @@ Priorité calendaire : la v0.6 (estimation de la remise en service) est utile **
 
 ## 16. Questions ouvertes
 
-- **Q1. Qui peut créer une nouvelle piscine ?** (à trancher par le propriétaire) — proposition : seul le **propriétaire de l'instance** (son adresse est enregistrée dans les propriétés Apps Script) crée les piscines et nomme leur premier admin. Toutes les données, y compris celles des piscines de tiers, sont stockées dans son Drive.
+- ~~Q1. Qui peut créer une nouvelle piscine ?~~ **Tranché** : tout compte validé par le propriétaire de l'instance (sur demande ou sur invitation du propriétaire). Voir § 3.
 
 ## 17. Choix du rédacteur à vérifier
 
@@ -400,5 +408,6 @@ Priorité calendaire : la v0.6 (estimation de la remise en service) est utile **
 - Un seul classeur maître pour toutes les piscines (§ 5.1).
 - Gemini en offre gratuite comme fournisseur par défaut.
 - Utilisateur : correction de ses propres saisies pendant 24 h.
+- 3 piscines au plus par compte. L'invitation d'un admin vers une adresse non validée passe par la validation du propriétaire. Un compte refusé peut redemander après 30 jours.
 - Français uniquement, fuseau `Europe/Paris` par défaut.
 - Pas de fonctionnement hors connexion en v1.
