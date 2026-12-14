@@ -68,7 +68,7 @@ Dans l'éditeur Apps Script, icône réveil **Déclencheurs → + Ajouter un dé
 ### 6. Options
 
 - **IA** (lecture des photos d'analyse, analyse approfondie, fiches produits) : *Admin → IA*, voir [exploitation](docs/exploitation.md#ia-depuis-060).
-- **iopool** : *Paramètres → Général → Sonde iopool* de la piscine.
+- **iopool** : *Plus → Paramètres → Sonde iopool* de la piscine.
 
 ### Inviter quelqu'un
 

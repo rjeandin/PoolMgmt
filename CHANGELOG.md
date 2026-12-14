@@ -6,6 +6,18 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.0.2] – 2026-12-14
+
+Refonte de l'interface (page seulement : le serveur 1.0.1 reste valable, pas de Code.gs à recoller).
+
+### Modifié
+- [web] **Barre d'onglets en bas**, comme une application iPhone : Accueil, Journal, **＋ Mesurer** (bouton central), Historique, Plus. Le nom de la piscine est dans l'en-tête ; avec plusieurs piscines, il sert à changer de piscine.
+- [web] **Écran « Plus »** : Paramètres, Membres, + Traitement, + Entretien, Toutes les piscines, Admin (propriétaire), Réglages et aide, Se déconnecter.
+- [web] **Accueil centré sur l'état de l'eau** : grand bandeau coloré (« Eau correcte », « À surveiller », « À corriger »), carte **À faire maintenant** avec la dose et le bouton **J'ai fait ce traitement**, valeurs en grosses tuiles avec une jauge de position dans la plage, tâches à cocher, météo, **filtration sur une frise de 24 h** (heures creuses en fond), conseils détaillés, fiche du bassin repliée.
+- [web] **Mesure** : photo de l'analyse en tête, grandes valeurs principales, bouton d'enregistrement toujours visible. Après l'enregistrement, **écran de résultat** : état de l'eau, conseils recalculés, **Noter un traitement** (pré-rempli) ou retour à l'accueil.
+- [web] **Paramètres en rubriques** : Bassin, Volume, Équipements, Saison, Produits, Plages, Tâches, Sonde iopool, Données (export et suppression), chacune sur son écran.
+- [web] **Nouvelle identité visuelle** : dégradé bleu eau, accent turquoise, couleurs réservées aux états, icônes, gros chiffres, **mode sombre** automatique.
+
 ## [1.0.1] – 2026-12-14
 
 ### Corrigé

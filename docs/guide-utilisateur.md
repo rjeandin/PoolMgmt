@@ -27,18 +27,36 @@ Avec plusieurs piscines, une ligne résume l'ensemble (« 2 piscines · 1 à cor
 
 Le propriétaire de l'application (écran **Admin**) valide les comptes, règle l'IA et lance les sauvegardes.
 
+## Se déplacer
+
+Dans une piscine, une **barre d'onglets** reste en bas de l'écran :
+
+| Onglet | Contenu |
+|---|---|
+| **Accueil** | L'état de l'eau et ce qu'il faut faire. |
+| **Journal** | Traitements, entretien et mesures, dans l'ordre. |
+| **＋ Mesurer** | Nouvelle mesure (absent en lecture seule). |
+| **Historique** | Tableau et courbes. |
+| **Plus** | Paramètres, Membres, + Traitement, + Entretien, Toutes les piscines, Admin, Réglages et aide, Se déconnecter. |
+
+Avec plusieurs piscines, touchez leur nom en haut de l'écran pour en changer.
+
 ## Accueil d'une piscine
 
-- **+ Mesure**, **+ Traitement**, **+ Entretien** : saisies rapides. La date est « maintenant » par défaut ; *Hier* ou une date passée pour rattraper un oubli.
-- **Tâches** : en retard (rouge), bientôt, à jour. **Fait** coche la tâche.
-- **Dernières valeurs** : chaque valeur a sa couleur (vert, orange, rouge) selon les plages de la piscine.
+- **Bandeau d'état** : vert « Eau correcte », orange « À surveiller », rouge « À corriger », d'après la valeur la plus grave, avec l'âge de la dernière mesure.
+- **À faire maintenant** : le conseil le plus important, sa dose, et **J'ai fait ce traitement**, qui ouvre la saisie du traitement déjà remplie.
+- **Valeurs** : grosses tuiles avec leur couleur et une jauge qui montre où se situe la valeur dans sa plage.
+- **Tâches** : en retard (rouge), bientôt, à jour. Le rond ✓ coche la tâche.
 - **Remise en service** (pendant l'hivernage) : date estimée où l'eau atteindra 12 °C, avec une fourchette et une courbe.
-- **Météo**, **Conseils** (quoi corriger, dose indicative, « Noter ce traitement »), **Filtration** (heures par jour, placées dans les heures creuses).
-- **🤖 Analyse approfondie** (si l'IA est activée) : diagnostic, causes probables, plan d'action daté.
+- **Météo** sur 4 jours, **Filtration** (heures par jour, frise de 24 h où les heures creuses sont hachurées), **Conseils** détaillés.
+- **Analyse approfondie (IA)** (si l'IA est activée) : diagnostic, causes probables, plan d'action daté.
+- **+ Traitement**, **+ Entretien**, et la **fiche du bassin** (photo, volume, équipements) en bas de page.
 
 ## Saisir une mesure
 
-Saisissez les valeurs que vous avez, ou seulement une photo datée (les valeurs pourront être lues plus tard) ; la couleur apparaît pendant la saisie. Source : manuelle, SpinTouch, bandelette, photo… Vous pouvez joindre une photo ou une capture d'écran : **Prendre une photo**, **Choisir une image**, ou **Coller une image** (sur iPhone : faites la capture, touchez « Copier », puis le bouton et « Coller » ; sur ordinateur, Ctrl+V ou Cmd+V suffit) ; avec l'IA, **🤖 Lire les valeurs de la photo** pré-remplit le formulaire (rien n'est enregistré sans votre validation). Les mesures de la sonde iopool arrivent toutes seules.
+La photo de l'analyse vient en premier, puis les valeurs. Saisissez les valeurs que vous avez, ou seulement une photo datée (les valeurs pourront être lues plus tard) ; la couleur apparaît pendant la saisie. Source : manuelle, SpinTouch, bandelette, photo… Vous pouvez joindre une photo ou une capture d'écran : **Prendre une photo**, **Choisir une image**, ou **Coller une image** (sur iPhone : faites la capture, touchez « Copier », puis le bouton et « Coller » ; sur ordinateur, Ctrl+V ou Cmd+V suffit) ; avec l'IA, **🤖 Lire les valeurs de la photo** pré-remplit le formulaire (rien n'est enregistré sans votre validation). Les mesures de la sonde iopool arrivent toutes seules.
+
+Après l'enregistrement, un **écran de résultat** montre l'état de l'eau et les conseils ; **Noter un traitement** ouvre la saisie déjà remplie.
 
 ## Traitements et entretien
 
@@ -52,16 +70,12 @@ Tableau des mesures sur 7, 30 ou 90 jours, courbe d'un paramètre avec ses plage
 
 ## Paramètres (admin)
 
-- **Général** :
-  - nom ;
-  - **saison** : changer d'état, avec une date et une liste de contrôle ;
-  - seuil et alerte de remise en service ;
-  - localisation (pour la météo) ;
-  - heures creuses ;
-  - sonde iopool ;
-  - **export de l'année en CSV** (mesures, traitements, entretien) ;
-  - photo ;
-  - suppression de la piscine.
+**Plus → Paramètres** affiche les rubriques ; chacune s'ouvre sur son écran, et « ‹ Paramètres » ramène à la liste.
+
+- **Bassin** : nom, localisation (pour la météo), heures creuses et durée minimale de filtration, photo.
+- **Saison** : changer d'état, avec une date et une liste de contrôle ; seuil et alerte de remise en service.
+- **Sonde iopool** : clé et bassin associé.
+- **Données** : **export de l'année en CSV** (mesures, traitements, entretien), suppression de la piscine.
 - **Volume** : calculateur selon la forme (fond plat, incliné, pentes variables, rond, ovale, en L, forme libre).
 - **Équipements** : bâche, abri, robot, pompe à chaleur, régulation pH, traitement, avec leur date. Les plages et les conseils en tiennent compte. **🤖** remplit la fiche d'après la référence.
 - **Produits** : le catalogue utilisé pour les traitements et les doses.
@@ -79,7 +93,7 @@ Tableau des mesures sur 7, 30 ou 90 jours, courbe d'un paramètre avec ses plage
 
 Pendant l'hivernage, relevez la température de l'eau toutes les semaines environ : l'estimation de la date de remise en service se cale sur vos relevés dès le troisième. Un e-mail prévient 14 jours avant la date estimée (réglable), puis le jour où un relevé dépasse le seuil.
 
-## Réglages personnels (⚙︎)
+## Réglages personnels (Plus → Réglages et aide)
 
 Taille du texte, lien d'agenda à ajouter à Google Agenda, iPhone ou Outlook (vos tâches de toutes vos piscines), aide.
 

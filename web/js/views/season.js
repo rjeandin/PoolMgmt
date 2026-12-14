@@ -13,11 +13,11 @@ export const showSeasonCard = (state) => isWinter(state) || state === 'restart';
 
 function body(r, canWrite) {
   const th = fr(r.threshold);
-  if (r.status === 'no_location') return html`<p class="muted">Renseignez la localisation de la piscine (Paramètres → Général) : l'estimation utilise la météo locale.</p>`;
+  if (r.status === 'no_location') return html`<p class="muted">Renseignez la localisation de la piscine (Plus → Paramètres → Bassin) : l'estimation utilise la météo locale.</p>`;
   if (r.status === 'no_reading') return html`<p>Relevez la température de l'eau pour estimer la date où elle atteindra ${th} °C.</p>
     ${canWrite ? html`<button data-on="click:measure">+ Relevé de température</button>` : ''}`;
   const last = r.last ? html`<p class="muted">Dernier relevé : <strong>${fr(r.last.value)} °C</strong> le ${shortDay(r.last.day)}.</p>` : '';
-  if (r.status === 'reached') return html`<p class="restart-date">✅ ${th} °C atteints</p>${last}<p>La remise en route peut commencer (liste de contrôle : Paramètres → Général → Saison).</p>`;
+  if (r.status === 'reached') return html`<p class="restart-date">✅ ${th} °C atteints</p>${last}<p>La remise en route peut commencer (liste de contrôle : Plus → Paramètres → Saison).</p>`;
   const cfg = r.config ? `${SHELTER[r.config.shelter] || r.config.shelter}, ${COVER[r.config.cover] || r.config.cover}` : '';
   const model = r.model && r.model.calibrated
     ? `Modèle recalé sur vos relevés (${r.model.n} écarts, erreur moyenne ${fr(r.model.rmse)} °C) ; ${cfg}.`
