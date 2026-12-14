@@ -333,3 +333,62 @@ test('(p) an admin changes the pH band', async () => {
   assert.deepEqual(s, { poolId: 'p1', param: 'ph', band: { g: [7.2, 7.4], o: [6.8, 7.6] } });
   await page.close();
 });
+
+const waitCall = async (page, calls, action) => {
+  for (let i = 0; i < 40 && !calls.some((c) => c.action === action); i++) await page.waitForTimeout(100);
+  return calls.filter((c) => c.action === action);
+};
+
+test('(q) a treatment with a warning is only saved after confirmation', async () => {
+  const { page, calls } = await open(dashApi('user', (req) => {
+    if (req.action !== 'addTreatment') return null;
+    return okData(req.payload.treatment.confirm ? { saved: true, warnings: [] } : { saved: false, warnings: ['Chlore et oxygène actif ne se mélangent pas'] });
+  }));
+  await page.getByRole('button', { name: '+ Traitement' }).click();
+  await page.getByLabel('Produit').selectOption({ label: 'pH− liquide' });
+  await page.getByLabel('Quantité').fill('0,5');
+  await page.getByRole('button', { name: 'Enregistrer le traitement' }).click();
+  await page.getByRole('alert').getByText(/oxygène actif/).waitFor();
+  await page.getByRole('button', { name: 'Enregistrer quand même' }).click();
+  const sent = await waitCall(page, calls, 'addTreatment');
+  for (let i = 0; i < 20 && sent.length < 2; i++) { await page.waitForTimeout(100); sent.splice(0, sent.length, ...calls.filter((c) => c.action === 'addTreatment')); }
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].payload.treatment.quantity, 0.5);
+  assert.equal(sent[1].payload.treatment.confirm, true);
+  await page.close();
+});
+
+test('(r) « Hier » sends yesterday as the date of a maintenance entry', async () => {
+  const { page, calls } = await open(dashApi('user'));
+  await page.getByRole('button', { name: '+ Entretien' }).click();
+  await page.getByLabel('Opération').selectOption('filter_wash');
+  await page.getByRole('button', { name: 'Hier', exact: true }).click();
+  await page.getByRole('button', { name: "Enregistrer l'entretien" }).click();
+  const [c] = await waitCall(page, calls, 'addMaintenance');
+  const at = new Date(c.payload.maintenance.taken_at).getTime();
+  assert.ok(Math.abs(Date.now() - 86400000 - at) < 120000);
+  assert.equal(c.payload.maintenance.type, 'filter_wash');
+  await page.close();
+});
+
+test('(s) an overdue task is shown and can be marked done', async () => {
+  const tasks = [{ id: 't1', title: 'Lavage du filtre', type: 'filter_wash', status: 'overdue', next_due: '2026-12-01', weekdays: [], every_days: 7, season: 'in_service', email: false, enabled: true }];
+  const { page, calls } = await open(dashApi('user', (req) => (req.action === 'getPoolDetails' ? okData({ ...details('user'), ...DASH, tasks }) : null)));
+  await page.locator('ul.tasks li.st-overdue').waitFor();
+  await page.getByRole('button', { name: 'Fait : Lavage du filtre' }).click();
+  const [c] = await waitCall(page, calls, 'completeTask');
+  assert.deepEqual(c.payload, { poolId: 'p1', id: 't1' });
+  await page.close();
+});
+
+test('(t) text size and calendar link in settings', async () => {
+  const { page } = await open(dashApi('user', (req) => (req.action === 'getCalendarLink' ? okData({ token: 'a'.repeat(32) }) : null)));
+  await page.getByRole('button', { name: 'Réglages et aide' }).click();
+  await page.getByRole('button', { name: 'A+', exact: true }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.style.fontSize), '115%');
+  assert.equal(await page.evaluate(() => localStorage.getItem('pm.fontScale')), '115');
+  await page.getByRole('button', { name: "Obtenir mon lien d'agenda" }).click();
+  const v = await page.getByLabel(/Lien d'abonnement/).inputValue();
+  assert.match(v, /\?cal=a{32}$/);
+  await page.close();
+});

@@ -2,6 +2,7 @@ import { html, mount, bind, formData, showError } from '../dom.js';
 import { EQUIPMENT_LABELS } from './settings.js';
 import { loadImages } from './photo.js';
 import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
+import { TASK_STATUS, frDay } from '../labels.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -46,14 +47,23 @@ export async function poolHomeView(el, app, { poolId }) {
     .filter(([k]) => eq[k] && eq[k].subtype !== 'none')
     .map(([k, [label, subs]]) => `${label} : ${subs[eq[k].subtype] || eq[k].subtype}`);
   const latest = d?.latest || {};
+  // Tâches à afficher : en retard et bientôt, puis les prochaines (5 au plus).
+  const tasks = (d?.tasks || []).filter((t) => t.status !== 'suspended').slice(0, 5);
   const shown = PARAMS.filter((x) => latest[x.key]);
   const canWrite = p.role !== 'reader';
   mount(el, html`<h1>${p.name}</h1>
     ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : ''}
+    ${pool.season_state === 'winter' ? html`<p class="pill">❄️ Hivernage</p>` : ''}
+    <p class="error" id="err"></p>
     <div class="row big-actions">
-      ${canWrite ? html`<button data-on="click:measure">+ Mesure</button>` : ''}
+      ${canWrite ? html`<button data-on="click:measure">+ Mesure</button><button data-on="click:go" data-view="treatment">+ Traitement</button><button data-on="click:go" data-view="maintenance">+ Entretien</button>` : ''}
+      <button class="secondary" data-on="click:go" data-view="journal">Journal</button>
       <button class="secondary" data-on="click:history">Historique</button>
     </div>
+    ${tasks.length ? html`<section class="card"><h2>Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
+      <span class="grow"><strong>${t.title}</strong><br><small>${TASK_STATUS[t.status]} · ${frDay(t.next_due)}</small></span>
+      ${canWrite ? html`<button class="small" aria-label="Fait : ${t.title}" data-on="click:done" data-id="${t.id}">Fait</button>` : ''}
+    </li>`)}</ul></section>` : ''}
     <section class="card"><h2>Dernières valeurs</h2>
       ${shown.length ? html`<div class="tiles">${shown.map((x) => {
         const l = latest[x.key];
@@ -73,6 +83,10 @@ export async function poolHomeView(el, app, { poolId }) {
     </section>`);
   bind(el, {
     measure: () => app.go('measure', { poolId }),
+    go: (e, n) => app.go(n.dataset.view, { poolId }),
+    async done(e, n) {
+      try { await app.api.call('completeTask', { poolId, id: n.dataset.id }); await poolHomeView(el, app, { poolId }); } catch (x) { showError(el, x.message); }
+    },
     history: () => app.go('history', { poolId }),
     settings: () => app.go('settings', { poolId }),
     members: () => app.go('members', { poolId }),

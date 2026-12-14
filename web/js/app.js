@@ -8,14 +8,16 @@ import { accessView } from './views/access.js';
 import { poolsView, poolHomeView } from './views/pools.js';
 import { membersView } from './views/members.js';
 import { adminView } from './views/admin.js';
-import { aboutView } from './views/about.js';
+import { aboutView, applyFontScale } from './views/about.js';
 import { settingsView } from './views/settings.js';
 import { measureView } from './views/measure.js';
 import { historyView } from './views/history.js';
+import { journalView, treatmentView, maintenanceView } from './views/journal.js';
 
+applyFontScale(Number(localStorage.getItem('pm.fontScale')) || 100);
 const main = document.getElementById('app');
 const nav = document.getElementById('nav');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, admin: adminView, about: aboutView };
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView };
 
 const app = {
   state: { me: null },
@@ -79,7 +81,7 @@ function renderNav() {
   const approved = me.account?.state === 'approved';
   mount(nav, html`${approved ? html`<button data-on="click:pools">Piscines</button>` : ''}
     ${me.isOwner ? html`<button data-on="click:admin">Admin</button>` : ''}
-    <button data-on="click:about" aria-label="À propos">?</button>
+    <button data-on="click:about" aria-label="Réglages et aide">⚙︎</button>
     <button data-on="click:logout" aria-label="Déconnexion">Quitter</button>`);
   bind(nav, {
     pools: () => app.go('pools'),

@@ -83,3 +83,18 @@ svg.chart .band-g { fill: #1e8e3e22; } svg.chart .band-o { fill: #e3740018; }
 svg.chart polyline { fill: none; stroke: var(--blue); stroke-width: 2; }
 svg.chart circle { fill: var(--blue); }
 svg.chart .axis { font-size: 9px; fill: #6b7c8a; }
+/* v0.4 : journal, tâches */
+.shortcuts { margin: .3rem 0 .2rem; }
+ul.tasks, ul.timeline { list-style: none; padding: 0; margin: 0; }
+ul.tasks li { display: flex; align-items: center; gap: .5rem; padding: .5rem 0 .5rem .6rem; border-left: 4px solid #d5e0e8; margin-bottom: .4rem; }
+ul.tasks li.st-overdue { border-color: var(--bad); } ul.tasks li.st-overdue small { color: var(--bad); font-weight: 600; }
+ul.tasks li.st-due { border-color: var(--warn); } ul.tasks li.st-ok { border-color: var(--ok); }
+.pill.st-overdue { background: var(--bad); color: #fff; } .pill.st-due { background: var(--warn); color: #fff; } .pill.st-ok { background: var(--ok); color: #fff; }
+ul.timeline li { display: flex; gap: .6rem; padding: .6rem 0; border-bottom: 1px solid #e3edf4; align-items: flex-start; }
+ul.timeline .when { min-width: 6.5rem; font-size: .85rem; color: #4a5c6a; }
+ul.timeline .what { flex: 1; }
+.warnbox { border: 2px solid var(--warn); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; background: #fff6ec; }
+a.button { display: inline-flex; align-items: center; padding: .55rem 1rem; border-radius: 10px; background: var(--blue); color: #fff; text-decoration: none; min-height: 44px; }
+a.button.secondary { background: #e3edf4; color: var(--blue-dark); }
+.big-actions { flex-wrap: wrap; }
+.big-actions button { flex: 1 1 30%; font-size: 1rem; padding: .8rem .4rem; }

@@ -3,12 +3,8 @@ import { parseNum } from '../volume.js';
 import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL } from '../params.js';
 import { photoPicker, bindPhotoPickers } from './photo.js';
 import { resizeImage } from '../image.js';
+import { dateField, bindDateFields, readDate } from '../datefield.js';
 
-const localNow = () => {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
-};
 
 const field = (p) => html`<div class="mfield">
   <label for="m-${p.key}">${p.label}</label>
@@ -21,7 +17,7 @@ export async function measureView(el, app, { poolId }) {
   const state = { attachment: null };
   mount(el, html`<h1>Nouvelle mesure – ${d.pool.name}</h1>
     <form class="card" data-on="submit:save">
-      <label for="m-at">Date et heure</label><input id="m-at" type="datetime-local" value="${localNow()}" required>
+      ${dateField('m-at')}
       <label for="m-source">Source</label>
       <select id="m-source">${Object.entries(SOURCES).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select>
       ${PARAMS.filter((p) => p.group === 'main').map(field)}
@@ -68,6 +64,7 @@ export async function measureView(el, app, { poolId }) {
   };
   const onError = (e) => { el.querySelector('#att').textContent = ''; showError(el, e.message); };
   bindPhotoPickers(el, (name, img) => attach(img), onError);
+  bindDateFields(el);
   const onPaste = async (e) => {
     if (!el.isConnected) return document.removeEventListener('paste', onPaste);
     const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
@@ -85,9 +82,9 @@ export async function measureView(el, app, { poolId }) {
       const aspect = el.querySelector('#m-aspect').value.trim();
       if (aspect) values.aspect = aspect;
       if (!Object.keys(values).length) return showError(el, 'Saisissez au moins une valeur');
-      const at = new Date(el.querySelector('#m-at').value);
+      const takenAt = readDate(el, 'm-at');
       const measurement = { source: el.querySelector('#m-source').value, values, note: el.querySelector('#m-note').value.trim() };
-      if (!Number.isNaN(at.getTime()) && Math.abs(at - Date.now()) > 120000) measurement.taken_at = at.toISOString();
+      if (takenAt) measurement.taken_at = takenAt;
       if (state.attachment) measurement.attachment_id = state.attachment;
       try {
         await app.api.call('addMeasurement', { poolId, measurement });

@@ -2,8 +2,9 @@ import { html, mount, bind, formData, showError } from '../dom.js';
 import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
 import { PARAMS, fmt } from '../params.js';
+import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
 
-const TABS = { general: 'Général', volume: 'Volume', equipment: 'Équipements', products: 'Produits', targets: 'Plages' };
+const TABS = { general: 'Général', volume: 'Volume', equipment: 'Équipements', products: 'Produits', targets: 'Plages', tasks: 'Tâches' };
 
 export const EQUIPMENT_LABELS = {
   cover: ['Couverture', { none: 'Aucune', bubble: 'Bâche à bulles', bubble_opaque: 'Bâche à bulles opaque', shutter: 'Volet', winter: "Bâche d'hiver" }],
@@ -39,6 +40,42 @@ export async function settingsView(el, app, { poolId, tab = 'general' }) {
 const fail = (ctx) => (e) => showError(ctx.el, e.message);
 
 const RENDER = {
+  async tasks(root, ctx) {
+    const tasks = ctx.d.tasks || [];
+    const dis = ctx.admin ? '' : 'disabled';
+    const form = (t) => {
+      const id = t.id || 'new';
+      const weekly = (t.weekdays || []).length > 0;
+      return html`<form class="card task-form" data-on="submit:save" data-id="${t.id || ''}">
+        ${t.id ? html`<p><span class="pill st-${t.status}">${TASK_STATUS[t.status]}</span> prochaine : ${frDay(t.next_due)}${t.last_done ? ` · faite le ${frDay(t.last_done)}` : ''}</p>` : html`<h2>Nouvelle tâche</h2>`}
+        <label for="tt-${id}">Intitulé</label><input id="tt-${id}" name="title" maxlength="80" required value="${t.title || ''}" ${dis}>
+        <label for="ty-${id}">Type</label><select id="ty-${id}" name="type" ${dis}>${Object.entries(TASK_TYPES).map(([k, l]) => html`<option value="${k}" ${k === t.type ? 'selected' : ''}>${l}</option>`)}</select>
+        <label for="te-${id}">Tous les … jours</label><input id="te-${id}" name="every_days" inputmode="numeric" value="${weekly ? '' : (t.every_days || 7)}" ${dis}>
+        <p class="muted">… ou certains jours de la semaine (robot) :</p>
+        <div class="row">${WEEKDAYS.map((w, i) => html`<label class="check"><input type="checkbox" name="wd" value="${i + 1}" ${(t.weekdays || []).includes(i + 1) ? 'checked' : ''} ${dis}>${w}</label>`)}</div>
+        <label for="ts-${id}">Quand</label><select id="ts-${id}" name="season" ${dis}>${Object.entries(TASK_SEASONS).map(([k, l]) => html`<option value="${k}" ${k === (t.season || 'in_service') ? 'selected' : ''}>${l}</option>`)}</select>
+        <label class="check"><input type="checkbox" name="email" ${t.email ? 'checked' : ''} ${dis}> Rappel par e-mail si en retard</label>
+        <label class="check"><input type="checkbox" name="enabled" ${t.enabled !== false ? 'checked' : ''} ${dis}> Active</label>
+        ${ctx.admin ? html`<div class="row"><button type="submit">${t.id ? 'Enregistrer' : 'Ajouter la tâche'}</button>
+          ${t.id ? html`<button type="button" class="danger" data-on="click:del" data-id="${t.id}">Supprimer</button>` : ''}</div>` : ''}
+      </form>`;
+    };
+    mount(root, html`${tasks.map(form)}${ctx.admin ? form({}) : ''}`);
+    bind(root, {
+      async save(e, n) {
+        const f = new FormData(n);
+        const weekdays = f.getAll('wd').map(Number);
+        const task = { id: n.dataset.id || undefined, title: f.get('title').trim(), type: f.get('type'), season: f.get('season'),
+          every_days: weekdays.length ? 0 : Number(f.get('every_days')), weekdays, email: f.get('email') === 'on', enabled: f.get('enabled') === 'on' };
+        try { await ctx.app.api.call('saveTask', { poolId: ctx.poolId, task }); ctx.reload('tasks'); } catch (x) { fail(ctx)(x); }
+      },
+      async del(e, n) {
+        if (!confirm('Supprimer cette tâche ?')) return;
+        try { await ctx.app.api.call('deleteTask', { poolId: ctx.poolId, id: n.dataset.id }); ctx.reload('tasks'); } catch (x) { fail(ctx)(x); }
+      },
+    });
+  },
+
   async targets(root, ctx) {
     const { bands = {}, overrides = [], regime } = ctx.d;
     const dis = ctx.admin ? '' : 'disabled';
@@ -82,6 +119,11 @@ const RENDER = {
         <label for="pname">Nom</label><input id="pname" name="name" maxlength="60" required value="${pool.name}" ${ctx.admin ? '' : 'disabled'}>
         ${ctx.admin ? html`<button type="submit">Enregistrer le nom</button>` : ''}
       </form></section>
+      <section class="card"><h2>Saison</h2>
+        <p class="muted">En hivernage, les tâches « en saison » sont suspendues et les tâches d'hivernage (relevé de température) prennent le relais.</p>
+        <label for="season">État</label>
+        <select id="season" data-on="change:season" ${ctx.admin ? '' : 'disabled'}>${Object.entries(SEASON_STATES).map(([k, l]) => html`<option value="${k}" ${k === (pool.season_state || 'in_service') ? 'selected' : ''}>${l}</option>`)}</select>
+      </section>
       <section class="card"><h2>Photo de la piscine</h2>
         ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
         ${ctx.admin ? photoPicker('pool') : ''}
@@ -94,6 +136,9 @@ const RENDER = {
           <button type="submit" class="danger">Supprimer définitivement</button>
         </form></section>` : ''}`);
     bind(root, {
+      async season(e) {
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, season_state: e.target.value }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      },
       async del(e) {
         const confirmName = formData(e.target).confirmName;
         if (confirmName.trim() !== String(pool.name).trim()) return showError(ctx.el, 'Le nom saisi ne correspond pas');

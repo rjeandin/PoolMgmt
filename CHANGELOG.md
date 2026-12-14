@@ -6,6 +6,20 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-12-14
+
+### Ajouté
+- [web] Journal de la piscine : chronologie des mesures, traitements et entretiens, filtrable par type et période, suppression (auteur dans les 24 h ou admin).
+- [web] « + Traitement » : produit du catalogue, quantité et unité, motif, remarque, photo. Avant d'enregistrer, le serveur signale les incompatibilités (chlore et oxygène actif, pH− puis pH+ en moins de 24 h) ; il faut confirmer pour enregistrer quand même. Effet noté ensuite (J+1, J+2).
+- [web] « + Entretien » : lavage du filtre, paniers, robot, bâche, abri, sonde pH, bidon, purge… avec remarque et photo.
+- [web] Dates : raccourcis « Maintenant », « Hier », « Avant-hier » sur toutes les saisies (mesure, traitement, entretien) ; date et heure modifiables librement (pas dans le futur).
+- [web] Tâches : carte sur l'accueil (en retard en rouge, bientôt en orange, bouton « Fait ») et onglet « Tâches » dans Paramètres (tous les N jours ou certains jours de la semaine, en saison / en hivernage / toute l'année, rappel par e-mail, active). 7 tâches par défaut.
+- [web] État de saison (en service / hivernage) dans Paramètres → Général.
+- [web] Écran « Réglages et aide » (⚙︎) : taille du texte (A− à A++, propre à l'appareil) et lien d'agenda à ajouter à Google Agenda, iPhone ou Outlook (lien secret renouvelable).
+- [server] Résumé quotidien par e-mail des tâches en retard (fonction `dailyDigest`, déclencheur à ajouter une fois, voir `docs/exploitation.md`).
+- [server] Agenda iCalendar servi par `…/exec?cal=<jeton>`.
+- [schema] Schéma 4 : onglet `tasks`, colonne `calendar_token` dans `accounts`, tâches par défaut pour les piscines existantes. Classeurs annuels : onglets `treatments` et `maintenance` (ajoutés à la première écriture).
+
 ## [0.3.0] – 2026-12-14
 
 ### Ajouté

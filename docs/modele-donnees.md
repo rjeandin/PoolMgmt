@@ -1,4 +1,4 @@
-# Modèle de données — schéma 3
+# Modèle de données — schéma 4
 
 Classeur `PoolMgmt-Data` dans le dossier Drive `PoolMgmt`. Un onglet par table, ligne 1 = noms de colonnes.
 Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `created_by`, `updated_at`, `updated_by` (dates ISO 8601 UTC, auteurs = e-mails), `deleted` (suppression logique).
@@ -6,7 +6,7 @@ Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `create
 | Onglet | Colonnes propres | Notes |
 |---|---|---|
 | `_meta` | `key`, `value` | `schema_version`, `migrated_at`, `migrated_by_version` |
-| `accounts` | `email`, `display_name`, `state`, `request_message`, `origin`, `validated_by`, `validated_at`, `refused_at`, `last_login_at`, `max_pools` | `state` ∈ pending, approved, refused, suspended ; `origin` ∈ request, owner_invite, admin_invite, owner |
+| `accounts` | `email`, `display_name`, `state`, `request_message`, `origin`, `validated_by`, `validated_at`, `refused_at`, `last_login_at`, `max_pools`, `calendar_token` (schéma 4) | `state` ∈ pending, approved, refused, suspended ; `origin` ∈ request, owner_invite, admin_invite, owner |
 | `pools` | `name`, `volume_m3`, `timezone`, `season_state`, `shape`, `dimensions`, `photo_id` | `timezone` = Europe/Paris, `season_state` = in_service ; `shape` ∈ rect_flat, rect_slope, rect_zones, round, oval, l_shape, freeform (ou vide = volume saisi à la main) ; `dimensions` = JSON des cotes (schéma 2) |
 | `members` | `pool_id`, `email`, `role`, `status`, `invited_by` | `role` ∈ admin, user, reader ; `status` ∈ active, pending |
 | `equipment` | `pool_id`, `kind`, `subtype`, `details`, `valid_from`, `valid_to`, `photo_id` | une ligne par période : la ligne en cours a `valid_to` vide ; changer d'équipement ferme la ligne et en ouvre une autre (historique). `kind` ∈ cover, shelter, robot, heat_pump, ph_regulation, treatment ; `details` = JSON (schéma 2) |
@@ -15,6 +15,7 @@ Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `create
 | `partitions` | `pool_id`, `year`, `spreadsheet_id`, `schema` | un classeur annuel par piscine pour les tables volumineuses (schéma 3) |
 | `targets` | `pool_id`, `param`, `green_min`, `green_max`, `orange_min`, `orange_max` | plages modifiées par l'admin ; case vide = sans limite (schéma 3) |
 | `latest_values` | `pool_id`, `param`, `value`, `taken_at`, `measurement_id`, `source` | dernière valeur de chaque paramètre, pour le tableau de bord sans relire l'historique (schéma 3) |
+| `tasks` | `pool_id`, `title`, `type`, `every_days`, `weekdays`, `season`, `last_done`, `next_due`, `email`, `enabled` | `weekdays` = JSON `[1,4]` (lundi = 1) ou `[]` ; `season` ∈ in_service, winter, always ; dates `AAAA-MM-JJ` (schéma 4) |
 | `audit` | `id`, `at`, `actor`, `action`, `target`, `details` | jamais de secret dans `details` |
 
 ## Classeurs annuels (partitions)
@@ -23,6 +24,8 @@ Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `create
 
 | Onglet | Colonnes propres | Notes |
 |---|---|---|
+| `treatments` | `pool_id`, `done_at`, `product_id`, `product_name`, `quantity`, `unit`, `reason`, `note`, `obs_d1`, `obs_d2`, `attachment_id` | `unit` ∈ mL, L, g, kg, galet, dose ; `reason` ∈ maintenance, catch_up, shock, preventive, wintering, restart (classeur v2) |
+| `maintenance` | `pool_id`, `done_at`, `type`, `note`, `attachment_id`, `task_id` | types : voir `MAINTENANCE_TYPES` dans `apps-script/src/Journal.js` (classeur v2) |
 | `measurements` | `pool_id`, `taken_at`, `source`, `values`, `note`, `attachment_id` | une ligne par séance ; `values` = JSON `{"ph":7.3,"fc":1.2,"cc":0.2,…}` (valeurs calculées `cc` et `lsi` incluses) ; `source` ∈ manual, spintouch, iopool, strip, photo, other |
 
 Paramètres : `ph`, `fc`, `tc`, `cc` (calculé), `cya`, `orp`, `ao`, `ta`, `ch`, `th`, `phos`, `salt`, `cu`, `fe`, `br`, `temp`, `turb`, `lsi` (calculé), `aspect` (texte). Liste et bornes : `apps-script/src/Ranges.js` (et `web/js/params.js`, identique).
@@ -30,6 +33,7 @@ Paramètres : `ph`, `fc`, `tc`, `cc` (calculé), `cya`, `orp`, `ao`, `ta`, `ch`,
 ## Historique des schémas
 
 - **1** (v0.1.0) : `_meta`, `accounts`, `pools`, `members`, `audit`.
+- **4** (v0.4.0) : onglet `tasks`, colonne `accounts.calendar_token` ; classeurs annuels v2 (`treatments`, `maintenance`).
 - **3** (v0.3.0) : onglets `partitions`, `targets`, `latest_values` ; classeurs annuels de mesures.
 - **2** (v0.2.0) : colonnes `shape`, `dimensions`, `photo_id` dans `pools` ; onglets `equipment`, `products`, `attachments` ; catalogue de produits ajouté aux piscines existantes.
 
