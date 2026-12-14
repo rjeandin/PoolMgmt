@@ -18,6 +18,16 @@ Refonte de l'interface (page seulement : le serveur 1.0.1 reste valable, pas de 
 - [web] **Paramètres en rubriques** : Bassin, Volume, Équipements, Saison, Produits, Plages, Tâches, Sonde iopool, Données (export et suppression), chacune sur son écran.
 - [web] **Nouvelle identité visuelle** : dégradé bleu eau, accent turquoise, couleurs réservées aux états, icônes, gros chiffres, **mode sombre** automatique.
 
+### Corrigé (relecture)
+- Un écran lent ne remplace plus l'écran choisi entre-temps dans la barre d'onglets.
+- Les conseils de l'écran de résultat tiennent compte du stabilisant qui vient d'être saisi.
+- Compatibilité iPhone sous iOS 16.0 à 16.3 (la page restait blanche).
+- La recherche IA d'un produit ou d'un équipement affiche à nouveau son erreur ; la photo de l'historique se replie.
+- Retour possible depuis « Réglages et aide » et « Administration ».
+- Contrastes en mode sombre et sur le bandeau orange ; barre d'onglets opaque sur les anciens iPhone.
+- Nom de la piscine à jour dans l'en-tête après un renommage.
+- Image collée rangée sur le bon équipement ; cartes des piscines utilisables au clavier et avec VoiceOver.
+
 ## [1.0.1] – 2026-12-14
 
 ### Corrigé

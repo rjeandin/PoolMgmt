@@ -298,13 +298,13 @@ test('(m) the dashboard shows the latest values with their colour', async () => 
   await tile.waitFor();
   assert.match(await tile.textContent(), /7,9/);
   assert.ok(await tile.locator('.dot.red').count());
-  assert.equal(await page.getByRole('button', { name: '+ Mesure' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Mesurer' }).count(), 0);
   await page.close();
 });
 
 test('(n) a measurement is coloured while typed and saved with its values', async () => {
   const { page, calls } = await open(dashApi('user', (req) => (req.action === 'addMeasurement' ? okData({ id: 'm1' }) : null)));
-  await page.getByRole('button', { name: '+ Mesure' }).click();
+  await page.getByRole('button', { name: 'Mesurer' }).click();
   await page.getByLabel('pH', { exact: true }).fill('7,9');
   await page.locator('#dot-ph.red').waitFor();
   await page.getByLabel('Chlore libre', { exact: true }).fill('2');
@@ -517,7 +517,7 @@ test('(x) measure: the AI reads the photo and pre-fills highlighted values, noth
     if (req.action === 'aiReadImage') return okData({ values: { ph: 7.9, phos: 3705 }, source: 'spintouch', taken_at: null, unreadable: ['Cuivre'], note: '' });
     return null;
   }));
-  await page.getByRole('button', { name: '+ Mesure' }).click();
+  await page.getByRole('button', { name: 'Mesurer' }).click();
   await page.locator('input[type=file]').first().setInputFiles(ICON);
   await page.getByRole('button', { name: /Lire les valeurs de la photo/ }).click();
   await page.getByText(/2 valeur\(s\) lue\(s\)/).waitFor();
@@ -712,7 +712,7 @@ test('(af) measure: a pasted screenshot (Ctrl+V or « Coller une image ») is at
   const api = dashApi('user', (req) => (req.action === 'getPoolDetails' ? okData({ ...details('user'), ...DASH, ai_enabled: true }) : null));
   const { page, calls } = await open(api);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
-  await page.getByRole('button', { name: '+ Mesure' }).click();
+  await page.getByRole('button', { name: 'Mesurer' }).click();
   const png = readFileSync(ICON).toString('base64');
   // 1. Ctrl+V / Cmd+V : événement de collage avec un fichier image.
   await page.evaluate(async (b64) => {
@@ -750,7 +750,7 @@ test('(ag) a measurement with only a photo and a date is saved; history shows th
     if (req.action === 'getAttachment') return okData({ mime: 'image/png', base64: png });
     return null;
   }));
-  await page.getByRole('button', { name: '+ Mesure' }).click();
+  await page.getByRole('button', { name: 'Mesurer' }).click();
   await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
   await page.getByText(/au moins une valeur ou joignez une photo/).waitFor();
   await page.getByLabel('Choisir une image').setInputFiles(ICON);
@@ -774,7 +774,7 @@ test('(sh) navigation: tab bar only inside a pool; switcher and « Toutes les pi
   let page = r.page;
   await page.locator('#tabbar:not([hidden])').waitFor();
   const tabs = page.locator('#tabbar');
-  assert.equal(await tabs.getByRole('button', { name: '+ Mesure' }).count(), 0);
+  assert.equal(await tabs.getByRole('button', { name: 'Mesurer' }).count(), 0);
   assert.equal(await page.locator('.pool-switch').count(), 0);
   await tabs.getByRole('button', { name: 'Plus' }).click();
   await page.getByRole('heading', { name: 'Plus', level: 1 }).waitFor();

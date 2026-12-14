@@ -63,7 +63,7 @@ export function bindPhotoPickers(root, onPick, onError) {
     const img = imageFromClipboardData(e.clipboardData);
     if (!img) return; // texte collé dans un champ : comportement normal
     e.preventDefault();
-    const near = e.target?.closest?.('form')?.querySelector('[data-paste]');
+    const near = e.target?.closest?.('[data-kind], form')?.querySelector('[data-paste]');
     pick((near && root.contains(near) ? near : first).dataset.paste, img);
   };
   root._pmPaste = onPaste;

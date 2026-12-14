@@ -64,12 +64,12 @@ export function smartCards(slots, app, poolId, d, canWrite) {
     const topDose = top?.dose ? doses.push(top.dose) - 1 : -1;
     mount(slots.now, top ? html`<section class="card now adv-${top.level}" aria-labelledby="now-h">
         <h2 id="now-h">${icon('alert', 20)} À faire maintenant</h2>
-        <p class="now-title">${top.title}</p><p class="muted">${String(top.text).split(/(?<=\.)\s/)[0]}</p>
+        <p class="now-title">${top.title}</p><p class="muted">${firstSentence(top.text)}</p>
         ${top.dose && top.dose.quantity ? html`<p class="now-dose">${doseText(top, pool)}</p>` : ''}
         ${top.dose && canWrite ? html`<button class="accent block" data-on="click:note" data-i="${topDose}">${icon('check', 20)} J'ai fait ce traitement</button>` : ''}
         <p class="small"><a href="#conseils">Détails${advice.length > 1 ? ` et ${advice.length - 1} autre(s) conseil(s)` : ''} plus bas</a></p>
       </section>` : html``);
-    mount(slots.wx, html`<section class="card" id="wx"><h2>${icon('sun', 20)} Météo</h2>
+    mount(slots.wx, html`<section class="card" id="meteo"><h2>${icon('sun', 20)} Météo</h2>
         ${!hasLoc ? html`<p class="muted">Localisation de la piscine non renseignée.${d.role === 'admin' ? html` <button class="small secondary" data-on="click:loc">La renseigner</button>` : ''}</p>`
           : state.wxError ? html`<p class="muted">${state.wxError}</p>`
           : !state.days ? html`<p class="skeleton">Chargement de la météo…</p>`
@@ -124,4 +124,11 @@ export function smartCards(slots, app, poolId, d, canWrite) {
       .catch(() => { state.wxError = 'Météo indisponible pour le moment.'; })
       .finally(() => draw());
   }
+}
+
+/** Première phrase d'un conseil (sans lookbehind, compatible iOS < 16.4). */
+export function firstSentence(text) {
+  const t = String(text ?? '');
+  const m = t.match(/^.*?\.(?=\s|$)/);
+  return m ? m[0] : t;
 }

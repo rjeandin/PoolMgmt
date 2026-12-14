@@ -1,7 +1,7 @@
 /* PoolMgmt – feuille de style (refonte 1.0.2).
    Toutes les tailles sont en rem : le réglage « Taille du texte » agit partout. */
 :root {
-  --water: #0a6fa8; --water-2: #18a3c8; --accent: #12b5a6; --accent-dark: #0b7f74;
+  --water: #0a6fa8; --water-2: #18a3c8; --link: #0a6fa8; --accent: #12b5a6; --accent-dark: #0b7f74;
   --bg: #eef5f9; --bg-2: #e2eef5; --card: #fff; --text: #14262f; --muted: #5a6f7c; --line: #d9e5ec;
   --soft: #e6f1f7; --soft-text: #0b5a87;
   --ok: #1a8f4c; --warn: #d9730d; --bad: #d23b2f; --info: #4f87b0;
@@ -17,7 +17,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0b1820; --bg-2: #10222d; --card: #132833; --text: #e4eef3; --muted: #93a9b5; --line: #24404f;
-    --soft: #183747; --soft-text: #8fd0f0;
+    --soft: #183747; --soft-text: #8fd0f0; --link: #6cc8ea;
     --ok: #3cc47a; --warn: #f0954a; --bad: #f06a5f; --info: #7fb3d8;
     --ok-bg: #12342a; --warn-bg: #3a2712; --bad-bg: #3d1a17;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 14px rgba(0, 0, 0, .25);
@@ -52,6 +52,7 @@ a { color: var(--water-2); }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
   display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding: 0 .25rem env(safe-area-inset-bottom);
+  background: var(--card);
   background: color-mix(in srgb, var(--card) 92%, transparent);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
@@ -61,15 +62,14 @@ a { color: var(--water-2); }
   background: none; color: var(--muted); border-radius: 12px; min-height: 0; height: var(--tabbar-h); padding: .35rem 0 .45rem;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .15rem; font-size: .72rem; font-weight: 600;
 }
-.tabbar button.active { color: var(--water); }
-@media (prefers-color-scheme: dark) { .tabbar button.active { color: var(--water-2); } }
+.tabbar button.active { color: var(--link); }
 .tabbar button.fab { justify-content: center; }
 .tabbar button.fab .fab-in {
   width: 3.4rem; height: 3.4rem; margin-top: -1.6rem; border-radius: 50%; display: grid; place-items: center; color: #fff;
   background: linear-gradient(135deg, var(--water-2), var(--accent)); box-shadow: 0 6px 16px rgba(18, 140, 170, .45);
   border: 4px solid var(--bg);
 }
-.tabbar button.fab span.lbl { color: var(--water); }
+.tabbar button.fab span.lbl { color: var(--link); }
 .tabbar button:active { transform: scale(.94); }
 
 /* ---------- Mise en page ---------- */
@@ -99,7 +99,7 @@ button, .button, a.button {
 button.secondary, .button.secondary, a.button.secondary, label.button.secondary { background: var(--soft); color: var(--soft-text); }
 button.accent { background: linear-gradient(135deg, var(--water-2), var(--accent)); }
 button.danger { background: var(--bad); }
-button.ghost { background: transparent; color: var(--water); padding: 0 .4rem; }
+button.ghost { background: transparent; color: var(--link); padding: 0 .4rem; }
 button.small, .button.small { padding: .3rem .7rem; min-height: 2.1rem; font-size: .86rem; border-radius: 10px; }
 button.block { width: 100%; }
 button:disabled { opacity: .5; }
@@ -148,7 +148,7 @@ details summary { cursor: pointer; margin: .8rem 0 .3rem; font-weight: 600; colo
   background: rgba(255,255,255,.12);
 }
 .hero.ok { background: linear-gradient(135deg, #0f8a5f, #19b2a2); }
-.hero.warn { background: linear-gradient(135deg, #d46a10, #eda52f); }
+.hero.warn { background: linear-gradient(135deg, #a84b06, #c0650a); }
 .hero.bad { background: linear-gradient(135deg, #c2332b, #e5604c); }
 .hero.none, .hero.unknown { background: linear-gradient(135deg, var(--water), var(--water-2)); }
 .hero .h-top { display: flex; align-items: center; gap: .6rem; position: relative; z-index: 1; }
@@ -234,7 +234,7 @@ ul.advice li.adv-orange { border-color: var(--warn); background: var(--warn-bg);
 .list-menu .lm-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .list-menu .lm-text small { color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list-menu .lm-chev { color: var(--muted); }
-button.back { background: none; color: var(--water); padding: 0; min-height: 2.2rem; font-weight: 600; margin: -.2rem 0 .2rem; }
+button.back { background: none; color: var(--link); padding: 0; min-height: 2.2rem; font-weight: 600; margin: -.2rem 0 .2rem; }
 
 /* ---------- Liste des piscines ---------- */
 .pool-card h2 { font-size: 1.15rem; }
@@ -300,3 +300,6 @@ html.busy::before { content: ''; position: fixed; top: 0; left: 0; right: 0; hei
 button.busy, .busy[type=submit] { opacity: .6; cursor: progress; pointer-events: none; }
 button.busy::after { content: ' …'; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Ancres : ne pas finir sous l'en-tête collant. */
+[id] { scroll-margin-top: 4.5rem; }

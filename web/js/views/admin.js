@@ -7,12 +7,13 @@ const STATE = { pending: 'en attente', approved: 'validé', refused: 'refusé', 
 export async function adminView(el, app, { tab = 'requests' } = {}) {
   if (!app.state.me.isOwner) return app.go('pools');
   const body = await TAB_RENDER[tab](app);
-  mount(el, html`<h1>Administration</h1>
+  mount(el, html`<button class="back" data-on="click:back">‹ ${app.state.poolId ? 'Retour à la piscine' : (app.state.me?.account?.state === 'approved' ? 'Mes piscines' : 'Retour')}</button><h1>Administration</h1>
     <div class="tabs">${Object.entries(TABS).map(([k, label]) => html`<button class="${k === tab ? 'active' : ''}" data-on="click:tab" data-tab="${k}">${label}</button>`)}</div>
     <p class="error" id="err"></p>${body}`);
   const reload = () => adminView(el, app, { tab });
   const act = (action, payload) => app.api.call(action, payload).then(reload, (e) => { showError(el, e.message); });
   bind(el, {
+    back: () => (app.state.poolId ? app.go('pool', { poolId: app.state.poolId }) : app.state.me?.account?.state === 'approved' ? app.go('pools') : app.boot()),
     tab: (e, n) => adminView(el, app, { tab: n.dataset.tab }),
     approve: (e, n) => act('approveAccount', { email: n.dataset.email }),
     refuse: (e, n) => confirm(`Refuser ${n.dataset.email} ?`) && act('refuseAccount', { email: n.dataset.email }),

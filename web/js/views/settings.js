@@ -46,8 +46,8 @@ export async function settingsView(el, app, { poolId, tab = '' }) {
   if (!sec) {
     mount(el, html`<h1>Paramètres</h1>
       ${admin ? '' : html`<p class="notice">Lecture seule : seuls les admins de la piscine modifient ces paramètres.</p>`}
-      <ul class="list-menu">${SECTIONS.filter((x) => admin || !x[5]).map(([k, ic, color, label, sum]) => html`<li><button data-on="click:tab" data-tab="${k}" aria-label="${label}">
-        <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small>${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}</ul>`);
+      <ul class="list-menu">${SECTIONS.filter((x) => admin || !x[5]).map(([k, ic, color, label, sum]) => html`<li><button data-on="click:tab" data-tab="${k}" aria-label="${label}" aria-describedby="lm-${k}">
+        <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small id="lm-${k}">${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}</ul>`);
     bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab) });
     return;
   }
@@ -231,7 +231,7 @@ const RENDER = {
       mount(box, html`<legend>Liste de contrôle (cochez ce qui est fait)</legend>${(CHECKLISTS[to] || []).map((item, i) => html`<label for="ck-${i}"><input type="checkbox" id="ck-${i}" value="${item}"> ${item}</label>`)}`);
     }
     drawChecklist();
-    if (ctx.admin) {
+    if (ctx.admin && show('data')) {
       ctx.app.api.call('poolYears', { poolId: ctx.poolId }).then((years) => {
         const sel = root.querySelector('#exp-year');
         if (!sel) return;
@@ -486,7 +486,7 @@ const RENDER = {
             if (input && v !== null && v !== '' && input.tagName !== 'SELECT') { input.value = typeof v === 'number' ? String(v).replace('.', ',') : v; input.classList.add('ai-filled'); }
           });
           mount(src, sourcesBlock(r));
-        } catch (x) { mount(src, ''); fail(ctx)(x); }
+        } catch (x) { mount(src, html``); fail(ctx)(x); }
       },
       async history(e, n) {
         const box = n.closest('section[data-kind]').querySelector('.history');
@@ -550,7 +550,7 @@ const RENDER = {
           set('#p-name', f.name); set('#p-brand', f.brand); set('#p-cat', f.category); set('#p-form', f.form);
           set('#p-ai', f.active_ingredient); set('#p-conc', f.concentration); set('#p-dose', f.ref_dose); set('#p-notes', f.notes);
           mount(src, sourcesBlock(r));
-        } catch (x) { mount(src, ''); fail(ctx)(x); }
+        } catch (x) { mount(src, html``); fail(ctx)(x); }
       },
       async del(e, n) {
         if (!confirm('Supprimer ce produit du catalogue ?')) return;

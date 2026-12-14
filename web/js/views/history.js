@@ -57,7 +57,7 @@ export async function historyView(el, app, { poolId, days = 30, param = '' }) {
     },
     async photo(e, n) {
       const slot = n.nextElementSibling;
-      if (slot.firstChild) { mount(slot, ''); n.setAttribute('aria-expanded', 'false'); return; }
+      if (slot.firstChild) { mount(slot, html``); n.setAttribute('aria-expanded', 'false'); return; }
       mount(slot, html`<img class="photo history-photo" alt="Photo de la mesure" data-attachment="${n.dataset.att}">`);
       n.setAttribute('aria-expanded', 'true');
       await loadImages(slot, app, poolId);

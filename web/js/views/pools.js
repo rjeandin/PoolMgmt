@@ -16,7 +16,7 @@ const WORST = { red: 'À corriger', orange: 'À surveiller', green: 'Eau correct
 
 /** Carte d'une piscine dans la liste ; o = résumé du serveur (null tant qu'il n'est pas arrivé). */
 function poolCard(p, o, last) {
-  return html`<div class="card link pool-card ${p.id === last ? 'highlight' : ''}" data-on="click:open" data-id="${p.id}">
+  return html`<div class="card link pool-card ${p.id === last ? 'highlight' : ''}" role="button" tabindex="0" aria-label="Ouvrir ${p.name}" data-on="click:open" data-id="${p.id}">
     <div class="row"><strong class="grow">${p.name}</strong> <span class="pill">${roleLabel(p.role)}</span></div>
     ${!o ? '' : html`
       <p class="ov-line">${o.worst ? html`<span class="dot ${o.worst}"></span> ${WORST[o.worst]}` : html`<span class="muted">Aucune mesure</span>`}
@@ -57,6 +57,9 @@ export function poolsView(el, app) {
       }
     }, () => { /* la liste simple reste affichée */ });
   }
+  el.querySelectorAll('.pool-card').forEach((c) => c.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); }
+  }));
   bind(el, {
     open: (e, node) => app.openPool(node.dataset.id),
     async create(e) {
@@ -100,7 +103,7 @@ export async function poolHomeView(el, app, { poolId }) {
       ${pos === null ? '' : html`<span class="gauge" style="--g0:${g0 ?? 0}%;--g1:${g1 ?? 100}%" aria-hidden="true"><i style="left:${pos}%"></i></span>`}
       <small class="muted">${age(l.taken_at)} · ${SOURCES[l.source] || l.source}</small></div>`;
   };
-  mount(el, html`<section class="hero ${st.level}" aria-live="polite">
+  mount(el, html`<section class="hero ${st.level}">
       <div class="h-top"><span class="h-icon">${icon(HERO_ICON[st.level], 26)}</span>
         <div><h1 class="h-pool">${p.name}</h1><div class="h-label">${st.label}</div></div></div>
       <p class="h-sub">${st.lastAt ? `Dernière mesure ${age(st.lastAt)}` : (canWrite ? 'Faites une première mesure avec le bouton ＋ en bas.' : 'Pas encore de mesure.')}

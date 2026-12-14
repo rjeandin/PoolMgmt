@@ -10,7 +10,7 @@ export function applyFontScale(scale) {
 export function aboutView(el, app) {
   const scale = Number(localStorage.getItem('pm.fontScale')) || 100;
   const approved = app.state.me?.account?.state === 'approved';
-  mount(el, html`<h1>Réglages et aide</h1>
+  mount(el, html`<button class="back" data-on="click:back">‹ ${app.state.poolId ? 'Retour à la piscine' : (app.state.me?.account?.state === 'approved' ? 'Mes piscines' : 'Retour')}</button><h1>Réglages et aide</h1>
     <section class="card"><h2>Taille du texte</h2>
       <p class="muted">Réglage propre à cet appareil.</p>
       <div class="row">${FONT_SCALES.map((s, i) => html`<button class="${s === scale ? '' : 'secondary'}" aria-pressed="${s === scale}" data-on="click:font" data-s="${s}">${['A−', 'A', 'A+', 'A++'][i]}</button>`)}</div>
@@ -43,6 +43,7 @@ export function aboutView(el, app) {
     });
   };
   bind(el, {
+    back: () => (app.state.poolId ? app.go('pool', { poolId: app.state.poolId }) : app.state.me?.account?.state === 'approved' ? app.go('pools') : app.boot()),
     font: (e, n) => { localStorage.setItem('pm.fontScale', n.dataset.s); applyFontScale(Number(n.dataset.s)); aboutView(el, app); },
     cal: () => showLink(false).catch((x) => showError(el, x.message)),
   });

@@ -136,7 +136,7 @@ function resultView(el, app, d, values, poolId) {
   }
   const fresh = Object.fromEntries(Object.entries(latest).filter(([k]) => typeof all[k] === 'number'));
   const st = waterStatus(fresh);
-  const advice = computeAdvice({ latest, bands: d.bands, regime: d.regime, volume: d.pool.volume_m3, products: d.products, days: null, season: d.pool.season_state });
+  const advice = computeAdvice({ latest, bands, regime: d.regime, volume: d.pool.volume_m3, products: d.products, days: null, season: d.pool.season_state });
   const dose = advice.find((a) => a.dose)?.dose || null;
   const shown = PARAMS.filter((p) => typeof all[p.key] === 'number');
   mount(el, html`<section class="hero ${Object.keys(fresh).length ? st.level : 'none'}">
@@ -150,6 +150,7 @@ function resultView(el, app, d, values, poolId) {
         <span class="t-label">${p.label}</span><span class="t-value">${fmt(all[p.key])} <small>${p.unit}</small></span></div>`;
     })}</div></section>` : ''}
     <section class="card"><h2>${icon('drop', 20)} Conseils</h2>
+      ${Object.keys(fresh).length ? '' : html`<p class="muted">D'après les dernières valeurs connues (cette mesure ne contient qu'une photo).</p>`}
       ${advice.length ? html`<ul class="advice">${advice.map((a) => html`<li class="adv-${a.level}"><strong>${a.title}</strong><p>${a.text}</p>
         ${a.dose && a.dose.quantity ? html`<p class="dose">Dose indicative : <strong>${String(a.dose.quantity).replace('.', ',')} ${a.dose.unit}</strong>${a.dose.product_name ? ` de ${a.dose.product_name}` : ''}</p>` : ''}</li>`)}</ul>`
         : html`<p>✅ Rien à corriger.</p>`}

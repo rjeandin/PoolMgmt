@@ -46,7 +46,11 @@ const app = {
     app.state.view = view;
     renderNav();
     window.scrollTo?.(0, 0);
-    try { await VIEWS[view](main, app, params); } catch (e) { app.fail(e); }
+    // Chaque écran a son propre conteneur : un écran lent qui répond après
+    // qu'on en a changé écrit dans un conteneur détaché, sans rien écraser.
+    const host = document.createElement('div');
+    main.replaceChildren(host);
+    try { await VIEWS[view](host, app, params); } catch (e) { if (host.isConnected) app.fail(e); }
   },
 
   openPool(poolId) {
@@ -64,6 +68,7 @@ const app = {
       return app.fail(e);
     }
     renderFooter();
+    renderNav(); // nom de la piscine à jour après un renommage
     if (!navigate) return;
     const me = app.state.me;
     if (!me.account || me.account.state !== 'approved') return app.go('access');
@@ -103,7 +108,8 @@ function renderNav() {
   } else mount(poolHead, withTabs ? html`<span class="pool-name">${pool.name}</span>` : html``);
   bind(poolHead, { pools: () => app.go('pools') });
   // Menu du haut : seulement quand il n'y a pas de barre d'onglets (liste des piscines, demande d'accès).
-  if (!me || !getToken() || withTabs) mount(nav, html``);
+  nav.hidden = !me || !getToken() || withTabs;
+  if (nav.hidden) mount(nav, html``);
   else {
     mount(nav, html`${me.isOwner && approved ? html`<button data-on="click:admin">Admin</button>` : ''}
       <button data-on="click:about" aria-label="Réglages et aide">${icon('gear', 18)}</button>
@@ -117,7 +123,7 @@ function renderNav() {
     ${active === key ? html`aria-current="page"` : ''}>${icon(ic, 24)}<span class="lbl">${label}</span></button>`;
   tabbar.style.gridTemplateColumns = `repeat(${canWrite ? 5 : 4}, 1fr)`;
   mount(tabbar, html`${tab('pool', 'home', 'Accueil')}${tab('journal', 'book', 'Journal')}
-    ${canWrite ? html`<button class="fab ${active === 'measure' ? 'active' : ''}" data-on="click:t" data-v="measure" aria-label="+ Mesure"><span class="fab-in">${icon('plus', 28)}</span><span class="lbl">Mesurer</span></button>` : ''}
+    ${canWrite ? html`<button class="fab ${active === 'measure' ? 'active' : ''}" data-on="click:t" data-v="measure" ${active === 'measure' ? html`aria-current="page"` : ''}><span class="fab-in">${icon('plus', 28)}</span><span class="lbl">Mesurer</span></button>` : ''}
     ${tab('history', 'chart', 'Historique')}${tab('more', 'more', 'Plus')}`);
   bind(tabbar, { t: (e, n) => app.go(n.dataset.v, { poolId: app.state.poolId }) });
 }

@@ -3,9 +3,9 @@ import { html, mount, bind } from '../dom.js';
 import { icon } from '../icons.js';
 import { APP_VERSION } from '../version.js';
 
-const item = (key, ic, color, label, sub) => html`<li><button data-on="click:go" data-v="${key}" aria-label="${label}">
+const item = (key, ic, color, label, sub) => html`<li><button data-on="click:go" data-v="${key}" aria-label="${label}" aria-describedby="${sub ? `lm-${key}` : ''}">
   <span class="lm-icon ${color}">${icon(ic, 20)}</span>
-  <span class="lm-text">${label}${sub ? html`<small>${sub}</small>` : ''}</span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`;
+  <span class="lm-text">${label}${sub ? html`<small id="lm-${key}">${sub}</small>` : ''}</span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`;
 
 export function moreView(el, app, { poolId }) {
   const me = app.state.me;
