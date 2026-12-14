@@ -7,6 +7,14 @@ function parseNumber(x) {
   return Number(x.replace(',', '.'));
 }
 
+/** Date d'une saisie : maintenant par défaut, passé autorisé (retard), futur refusé. */
+function entryDate(ctx, raw) {
+  var now = ctx.now();
+  var at = raw ? new Date(raw) : now;
+  check(!isNaN(at.getTime()) && at.getTime() <= now.getTime() + 300000 && at.getUTCFullYear() >= 2000, 'Date invalide (pas dans le futur)');
+  return at;
+}
+
 function cleanValues(raw) {
   check(raw && typeof raw === 'object' && !Array.isArray(raw), 'Valeurs invalides');
   var out = {};
@@ -34,9 +42,7 @@ function addMeasurement(ctx, poolId, payload) {
   requirePoolRole(ctx, poolId, 'user');
   var p = payload || {};
   check(MEASUREMENT_SOURCES.indexOf(p.source) >= 0, 'Source inconnue');
-  var now = ctx.now();
-  var at = p.taken_at ? new Date(p.taken_at) : now;
-  check(!isNaN(at.getTime()) && at.getTime() <= now.getTime() + 300000 && at.getUTCFullYear() >= 2000, 'Date de mesure invalide');
+  var at = entryDate(ctx, p.taken_at);
   var values = cleanValues(p.values);
   var note = String(p.note || '');
   check(note.length <= 500, 'Remarque : 500 caractères au plus');
@@ -67,28 +73,28 @@ function listMeasurements(ctx, poolId, payload) {
   var to = p.to ? new Date(p.to) : ctx.now();
   var from = p.from ? new Date(p.from) : new Date(to.getTime() - 30 * 86400000);
   check(!isNaN(from.getTime()) && !isNaN(to.getTime()) && from <= to, 'Période invalide');
-  var f = from.toISOString(), t = to.toISOString();
-  var out = [];
-  partitionYears(ctx, poolId, from.getUTCFullYear(), to.getUTCFullYear()).forEach(function (y) {
-    partitionStore(ctx, poolId, y, false).select('measurements', function (m) { return m.taken_at >= f && m.taken_at <= t; })
-      .forEach(function (m) { out.push(measurementView(m)); });
-  });
-  return out.sort(function (a, b) { return a.taken_at < b.taken_at ? 1 : -1; }).slice(0, 5000);
+  return partRange(ctx, poolId, 'measurements', 'taken_at', from.toISOString(), to.toISOString()).slice(0, 5000).map(measurementView);
 }
 
 function deleteMeasurement(ctx, poolId, id, takenAt) {
+  return deleteEntry(ctx, poolId, 'measurements', id, takenAt);
+}
+
+/** Suppression d'une saisie du journal : auteur dans les 24 h, ou admin. */
+function deleteEntry(ctx, poolId, table, id, at) {
+  check(['measurements', 'treatments', 'maintenance'].indexOf(table) >= 0, 'Type de saisie inconnu');
   var member = requirePoolRole(ctx, poolId, 'user');
-  var year = new Date(takenAt).getUTCFullYear();
+  var year = new Date(at).getUTCFullYear();
   var store = isFinite(year) ? partitionStore(ctx, poolId, year, false) : null;
-  var row = store && store.select('measurements', function (m) { return m.id === id && m.pool_id === poolId; })[0];
-  if (!row) throw new AppError('NOT_FOUND', 'Mesure introuvable');
+  var row = store && partSelect(store, table, function (m) { return m.id === id && m.pool_id === poolId; })[0];
+  if (!row) throw new AppError('NOT_FOUND', 'Saisie introuvable');
   var recent = ctx.now().getTime() - new Date(row.created_at).getTime() < 86400000;
   if (member.role !== 'admin' && !(row.created_by === ctx.actor && recent)) {
-    throw new AppError('FORBIDDEN', 'Seul l\'auteur (dans les 24 h) ou un admin peut supprimer cette mesure');
+    throw new AppError('FORBIDDEN', 'Seul l\'auteur (dans les 24 h) ou un admin peut supprimer cette saisie');
   }
-  store.update('measurements', id, touched(ctx, { deleted: true }));
-  recomputeLatest(ctx, poolId, Object.keys(parseJsonField(row.values) || {}));
-  audit(ctx, 'measurement.delete', poolId, id);
+  store.update(table, id, touched(ctx, { deleted: true }));
+  if (table === 'measurements') recomputeLatest(ctx, poolId, Object.keys(parseJsonField(row.values) || {}));
+  audit(ctx, table + '.delete', poolId, id);
   return true;
 }
 

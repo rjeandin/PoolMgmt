@@ -22,8 +22,11 @@ var TABLES = {
 /** Tables des classeurs annuels de chaque piscine (spec § 5.1). PARTITION_SCHEMA augmente quand elles changent. */
 var PARTITION_TABLES = {
   measurements: COMMON_COLUMNS.concat(['pool_id', 'taken_at', 'source', 'values', 'note', 'attachment_id']),
+  // PARTITION_SCHEMA 2
+  treatments: COMMON_COLUMNS.concat(['pool_id', 'done_at', 'product_id', 'product_name', 'quantity', 'unit', 'reason', 'note', 'obs_d1', 'obs_d2', 'attachment_id']),
+  maintenance: COMMON_COLUMNS.concat(['pool_id', 'done_at', 'type', 'note', 'attachment_id', 'task_id']),
 };
-var PARTITION_SCHEMA = 1;
+var PARTITION_SCHEMA = 2;
 
 var POOL_COLUMNS_V2 = ['shape', 'dimensions', 'photo_id'];
 

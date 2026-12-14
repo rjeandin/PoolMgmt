@@ -83,7 +83,7 @@ function buildContext() {
   return ctx;
 }
 
-var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true, listMeasurements: true };
+var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true, listMeasurements: true, listJournal: true };
 
 function schemaUpToDate() {
   return props().getProperty('SCHEMA_APPLIED') === String(SCHEMA_VERSION);
