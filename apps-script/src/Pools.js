@@ -14,6 +14,7 @@ function createPool(ctx, payload) {
   var pool = ctx.store.insert('pools', newRow(ctx, { name: name, volume_m3: volume, timezone: 'Europe/Paris', season_state: 'in_service' }));
   ctx.store.insert('members', newRow(ctx, { pool_id: pool.id, email: ctx.actor, role: 'admin', status: 'active', invited_by: ctx.actor }));
   seedProducts(ctx, ctx.store, pool.id);
+  seedTasks(ctx, ctx.store, pool.id);
   audit(ctx, 'pool.create', pool.id, name);
   return pool;
 }
@@ -72,6 +73,10 @@ function updatePool(ctx, poolId, payload) {
     check(isFinite(v) && v >= 1 && v <= 2000, 'Volume : de 1 à 2000 m³');
     patch.volume_m3 = Math.round(v * 10) / 10;
   }
+  if (p.season_state !== undefined) {
+    check(SEASON_STATES.indexOf(p.season_state) >= 0, 'État de saison inconnu');
+    patch.season_state = p.season_state;
+  }
   if (p.shape !== undefined) {
     check(SHAPES.indexOf(p.shape) >= 0, 'Forme inconnue');
     patch.shape = p.shape;
@@ -92,8 +97,8 @@ function getPoolDetails(ctx, poolId) {
   var p = getPool(ctx, poolId);
   var dash = latestWithColors(ctx, poolId);
   return {
-    latest: dash.latest, bands: dash.bands, regime: dash.regime, overrides: dash.overrides,
-    pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '' },
+    latest: dash.latest, bands: dash.bands, regime: dash.regime, overrides: dash.overrides, tasks: poolTasks(ctx, p),
+    pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, season_state: p.season_state || 'in_service', shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '' },
     role: member.role,
     equipment: currentEquipment(ctx, poolId),
     products: ctx.store.select('products', function (x) { return x.pool_id === poolId; }),

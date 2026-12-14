@@ -53,6 +53,8 @@ function addMeasurement(ctx, poolId, payload) {
     pool_id: poolId, taken_at: takenAt, source: p.source, values: JSON.stringify(values), note: note, attachment_id: p.attachment_id || '',
   }));
   updateLatest(ctx, poolId, row.id, takenAt, p.source, values);
+  advanceTasks(ctx, poolId, 'measure', at, '');
+  if (p.source === 'spintouch') advanceTasks(ctx, poolId, 'full_analysis', at, '');
   return measurementView(row);
 }
 

@@ -17,7 +17,10 @@ var TABLES = {
   partitions: COMMON_COLUMNS.concat(['pool_id', 'year', 'spreadsheet_id', 'schema']),
   targets: COMMON_COLUMNS.concat(['pool_id', 'param', 'green_min', 'green_max', 'orange_min', 'orange_max']),
   latest_values: COMMON_COLUMNS.concat(['pool_id', 'param', 'value', 'taken_at', 'measurement_id', 'source']),
+  // Schéma 4
+  tasks: COMMON_COLUMNS.concat(['pool_id', 'title', 'type', 'every_days', 'weekdays', 'season', 'last_done', 'next_due', 'email', 'enabled']),
 };
+var ACCOUNT_COLUMNS_V4 = ['calendar_token'];
 
 /** Tables des classeurs annuels de chaque piscine (spec § 5.1). PARTITION_SCHEMA augmente quand elles changent. */
 var PARTITION_TABLES = {
@@ -52,6 +55,16 @@ var MIGRATIONS = [
     to: 3,
     run: function (store) {
       ['partitions', 'targets', 'latest_values'].forEach(function (t) { store.ensureTable(t, TABLES[t]); });
+    },
+  },
+  {
+    to: 4,
+    run: function (store, ctx) {
+      store.ensureTable('tasks', TABLES.tasks);
+      store.ensureTable('accounts', TABLES.accounts.concat(ACCOUNT_COLUMNS_V4));
+      store.select('pools').forEach(function (p) {
+        if (!store.select('tasks', function (x) { return x.pool_id === p.id; }).length) seedTasks(ctx, store, p.id);
+      });
     },
   },
 ];

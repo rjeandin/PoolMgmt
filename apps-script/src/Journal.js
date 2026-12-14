@@ -88,7 +88,7 @@ function addMaintenance(ctx, poolId, payload) {
   var row = store.insert('maintenance', newRow(ctx, {
     pool_id: poolId, done_at: at.toISOString(), type: p.type, note: shortText(p.note, 500, 'Remarque'), attachment_id: p.attachment_id || '', task_id: p.task_id || '',
   }));
-  if (typeof advanceTasks === 'function') advanceTasks(ctx, poolId, p.type, at, p.task_id || '');
+  advanceTasks(ctx, poolId, p.type, at, p.task_id || '');
   return maintenanceView(row);
 }
 

@@ -1,8 +1,29 @@
 // Point d'entrée Apps Script (non chargé par les tests Node).
 // Propriétés du script : OWNER_EMAIL, OAUTH_CLIENT_ID, DATA_FOLDER_ID, APP_URL, SPREADSHEET_ID (écrite par setup).
 
-function doGet() {
+function doGet(e) {
+  var token = e && e.parameter && e.parameter.cal;
+  if (token) {
+    // Agenda : lecture seule, sans verrou ; le jeton secret identifie l'utilisateur.
+    var ics = null;
+    try { ics = calendarFeed(buildContext(), String(token)); } catch (err) { console.error(err && err.stack ? err.stack : err); }
+    return ContentService.createTextOutput(ics || 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//PoolMgmt//FR\r\nEND:VCALENDAR\r\n')
+      .setMimeType(ContentService.MimeType.ICAL);
+  }
   return json(handle({ action: 'version' }, {}, {}));
+}
+
+/** À lancer chaque jour par un déclencheur (Apps Script → Déclencheurs → dailyDigest, chaque jour). */
+function dailyDigest() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try {
+    var ctx = buildContext();
+    ctx.actor = 'system';
+    console.log('Résumé envoyé à ' + runDailyDigest(ctx) + ' personne(s)');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function doPost(e) {

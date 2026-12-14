@@ -21,5 +21,5 @@ test('a partition is created once per pool and year, then reused', () => {
 test('schema 3 adds partitions, targets and latest_values', () => {
   const w = world();
   ['partitions', 'targets', 'latest_values'].forEach((t) => assert.ok(w.store.hasTable(t), t));
-  assert.equal(w.store.getMeta('schema_version'), '3');
+  assert.ok(Number(w.store.getMeta('schema_version')) >= 3);
 });
