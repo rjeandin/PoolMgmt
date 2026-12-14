@@ -307,6 +307,13 @@ test('(n) a measurement is coloured while typed and saved with its values', asyn
   const m = calls.find((c) => c.action === 'addMeasurement').payload.measurement;
   assert.equal(m.source, 'manual');
   assert.deepEqual(m.values, { ph: 7.9, fc: 2, cya: 20 });
+  // Écran de résultat : état, conseils, puis le traitement à noter, pré-rempli.
+  await page.getByRole('heading', { name: 'Mesure enregistrée' }).waitFor();
+  assert.match(await page.locator('.hero').textContent(), /À corriger/);
+  assert.match(await page.locator('ul.advice').textContent(), /pH trop haut/);
+  await page.getByRole('button', { name: 'Noter un traitement' }).click();
+  await page.getByRole('heading', { name: /Nouveau traitement/ }).waitFor();
+  assert.equal(await page.locator('#t-unit').inputValue(), 'L');
   await page.close();
 });
 

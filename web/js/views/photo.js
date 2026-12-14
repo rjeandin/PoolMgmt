@@ -1,12 +1,13 @@
 import { html } from '../dom.js';
 import { resizeImage } from '../image.js';
+import { icon } from '../icons.js';
 
 /** Boutons « Prendre une photo » / « Choisir une image » / « Coller une image ». */
 export function photoPicker(name) {
   return html`<div class="row">
-    <label class="button">Prendre une photo<input type="file" accept="image/*" capture="environment" hidden data-photo="${name}"></label>
-    <label class="button secondary">Choisir une image<input type="file" accept="image/*" hidden data-photo="${name}"></label>
-    <button type="button" class="secondary" data-paste="${name}">Coller une image</button>
+    <label class="button">${icon('camera', 20)}Prendre une photo<input type="file" accept="image/*" capture="environment" hidden data-photo="${name}"></label>
+    <label class="button secondary">${icon('image', 20)}Choisir une image<input type="file" accept="image/*" hidden data-photo="${name}"></label>
+    <button type="button" class="secondary" data-paste="${name}">${icon('clipboard', 20)}Coller une image</button>
   </div>`;
 }
 

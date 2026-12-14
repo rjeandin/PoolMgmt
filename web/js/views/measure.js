@@ -3,6 +3,9 @@ import { parseNum } from '../volume.js';
 import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL } from '../params.js';
 import { photoPicker, bindPhotoPickers } from './photo.js';
 import { dateField, bindDateFields, readDate } from '../datefield.js';
+import { icon } from '../icons.js';
+import { waterStatus } from '../status.js';
+import { computeAdvice } from '../advice.js';
 
 
 const field = (p) => html`<div class="mfield">
@@ -14,24 +17,32 @@ const field = (p) => html`<div class="mfield">
 export async function measureView(el, app, { poolId }) {
   const d = await app.api.call('getPoolDetails', { poolId });
   const state = { attachment: null };
-  mount(el, html`<h1>Nouvelle mesure – ${d.pool.name}</h1>
-    <form class="card" data-on="submit:save">
-      ${dateField('m-at')}
-      <label for="m-source">Source</label>
-      <select id="m-source">${Object.entries(SOURCES).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select>
-      ${PARAMS.filter((p) => p.group === 'main').map(field)}
-      <details><summary>Plus de paramètres</summary>
-        ${PARAMS.filter((p) => p.group === 'more').map(field)}
-        <label for="m-aspect">Couleur et aspect de l'eau</label><input id="m-aspect" maxlength="200" placeholder="ex. légèrement verte, voile blanc">
-      </details>
-      <p id="derived" class="muted"></p>
-      <label for="m-note">Remarque</label><textarea id="m-note" rows="2" maxlength="500"></textarea>
-      <p>Photo de l'analyse (facultatif) : prenez une photo, choisissez une image, ou copiez une capture d'écran puis « Coller une image ».</p>
-      ${photoPicker('measure')}
-      <p id="att" class="muted"></p>
-      <div id="ai"></div>
+  mount(el, html`<h1>Nouvelle mesure</h1>
+    <form data-on="submit:save">
+      <section class="card photo-block"><h2>${icon('camera', 20)} Photo de l'analyse <small class="muted">(facultatif)</small></h2>
+        <p class="muted small">Photo du SpinTouch ou de la bandelette, image, ou capture d'écran copiée.${d.ai_enabled ? " L'IA peut ensuite lire les valeurs." : ''}</p>
+        ${photoPicker('measure')}
+        <div id="preview"></div>
+        <p id="att" class="muted"></p>
+        <div id="ai"></div>
+      </section>
+      <section class="card main-params"><h2>${icon('drop', 20)} Valeurs</h2>
+        ${PARAMS.filter((p) => p.group === 'main').map(field)}
+        <details><summary>Plus de paramètres</summary>
+          ${PARAMS.filter((p) => p.group === 'more').map(field)}
+          <label for="m-aspect">Couleur et aspect de l'eau</label><input id="m-aspect" maxlength="200" placeholder="ex. légèrement verte, voile blanc">
+        </details>
+        <p id="derived" class="muted"></p>
+      </section>
+      <section class="card"><h2>${icon('clipboard', 20)} Quand et comment</h2>
+        ${dateField('m-at')}
+        <label for="m-source">Source</label>
+        <select id="m-source">${Object.entries(SOURCES).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select>
+        <label for="m-note">Remarque</label><textarea id="m-note" rows="2" maxlength="500"></textarea>
+      </section>
       <p class="error" id="err"></p>
-      <div class="row"><button type="submit">Enregistrer la mesure</button><button type="button" class="secondary" data-on="click:cancel">Annuler</button></div>
+      <div class="sticky-save"><button type="submit" class="accent">Enregistrer la mesure</button></div>
+      <div class="row" style="justify-content:center;margin-top:.6rem"><button type="button" class="ghost" data-on="click:cancel">Annuler</button></div>
     </form>`);
 
   const read = () => {
@@ -58,11 +69,12 @@ export async function measureView(el, app, { poolId }) {
   };
   const attach = async (img) => {
     el.querySelector('#att').textContent = 'Envoi de la photo…';
+    mount(el.querySelector('#preview'), html`<img class="photo" alt="Photo jointe" src="data:${img.mime};base64,${img.base64}">`);
     const { id } = await app.api.call('uploadAttachment', { poolId, mime: img.mime, base64: img.base64, kind: 'measurement_photo' });
     state.attachment = id;
     el.querySelector('#att').textContent = 'Photo jointe ✓';
     if (d.ai_enabled) {
-      mount(el.querySelector('#ai'), html`<button type="button" class="secondary" data-on="click:aiRead">🤖 Lire les valeurs de la photo (IA)</button>`);
+      mount(el.querySelector('#ai'), html`<button type="button" class="accent block" data-on="click:aiRead">${icon('sparkle', 20)} Lire les valeurs de la photo (IA)</button>`);
       bind(el.querySelector('#ai'), { aiRead });
     }
   };
@@ -107,8 +119,45 @@ export async function measureView(el, app, { poolId }) {
       if (state.attachment) measurement.attachment_id = state.attachment;
       try {
         await app.api.call('addMeasurement', { poolId, measurement });
-        app.go('pool', { poolId });
+        resultView(el, app, d, values, poolId);
       } catch (x) { showError(el, x.message); }
     },
+  });
+}
+
+/** Après l'enregistrement : couleurs, conseils recalculés, et le traitement à noter. */
+function resultView(el, app, d, values, poolId) {
+  const at = new Date().toISOString();
+  const bands = bandsFor(d.bands, d.overrides || [], values.cya ?? d.latest?.cya?.value);
+  const all = { ...values, ...deriveValues(values) };
+  const latest = { ...(d.latest || {}) };
+  for (const [k, v] of Object.entries(all)) {
+    if (typeof v === 'number') latest[k] = { value: v, color: classify(v, bands[k]), taken_at: at, source: 'manual' };
+  }
+  const fresh = Object.fromEntries(Object.entries(latest).filter(([k]) => typeof all[k] === 'number'));
+  const st = waterStatus(fresh);
+  const advice = computeAdvice({ latest, bands: d.bands, regime: d.regime, volume: d.pool.volume_m3, products: d.products, days: null, season: d.pool.season_state });
+  const dose = advice.find((a) => a.dose)?.dose || null;
+  const shown = PARAMS.filter((p) => typeof all[p.key] === 'number');
+  mount(el, html`<section class="hero ${Object.keys(fresh).length ? st.level : 'none'}">
+      <div class="h-top"><span class="h-icon">${icon(st.level === 'ok' ? 'check' : 'drop', 26)}</span>
+        <div><h1 class="h-pool">Mesure enregistrée</h1><div class="h-label">${Object.keys(fresh).length ? st.label : 'Photo enregistrée'}</div></div></div>
+      <p class="h-sub">${d.pool.name}</p>
+    </section>
+    ${shown.length ? html`<section class="card"><div class="tiles">${shown.map((p) => {
+      const c = classify(all[p.key], bands[p.key]);
+      return html`<div class="tile"><span class="dot ${c || 'none'}" title="${COLOR_LABEL[c] || 'Informatif'}"></span>
+        <span class="t-label">${p.label}</span><span class="t-value">${fmt(all[p.key])} <small>${p.unit}</small></span></div>`;
+    })}</div></section>` : ''}
+    <section class="card"><h2>${icon('drop', 20)} Conseils</h2>
+      ${advice.length ? html`<ul class="advice">${advice.map((a) => html`<li class="adv-${a.level}"><strong>${a.title}</strong><p>${a.text}</p>
+        ${a.dose && a.dose.quantity ? html`<p class="dose">Dose indicative : <strong>${String(a.dose.quantity).replace('.', ',')} ${a.dose.unit}</strong>${a.dose.product_name ? ` de ${a.dose.product_name}` : ''}</p>` : ''}</li>`)}</ul>`
+        : html`<p>✅ Rien à corriger.</p>`}
+    </section>
+    ${dose ? html`<button class="accent block" data-on="click:treat">${icon('flask', 20)} Noter un traitement</button>` : ''}
+    <div class="row" style="margin-top:.6rem"><button class="secondary grow" data-on="click:home">${icon('home', 20)} Retour à l'accueil</button></div>`);
+  bind(el, {
+    treat: () => app.go('treatment', { poolId, prefill: dose }),
+    home: () => app.go('pool', { poolId }),
   });
 }
