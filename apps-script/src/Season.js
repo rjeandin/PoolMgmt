@@ -160,14 +160,16 @@ function weatherFor(day, forecast, normals, lat) {
 
 /** Projection depuis le dernier relevé ; dt/dr = écart appliqué aux jours après aujourd'hui (fourchette). */
 function project(start, today, forecast, normals, lat, model, threshold, dt, fr) {
-  var t = start.value, curve = [], reached = null;
+  // « Atteint » = l'eau repasse au-dessus du seuil après être descendue en dessous (pas l'eau encore tiède de l'automne).
+  var t = start.value, curve = [], reached = null, below = start.value < threshold;
   for (var i = 0, d = start.day; i < 200; i++, d = addDays(d, 1)) {
     var w = weatherFor(d, forecast, normals, lat);
     if (d >= today) w = { t: w.t + dt, r: w.r * fr };
     t = waterStep(t, w, model.k, model.s);
     var next = addDays(d, 1);
     curve.push({ day: next, value: Math.round(t * 10) / 10 });
-    if (reached === null && t >= threshold && next > today) reached = next;
+    if (t < threshold) below = true;
+    if (reached === null && below && t >= threshold && next > today) reached = next;
     if (reached !== null && next >= addDays(reached, 10)) break;
   }
   return { reached: reached, curve: curve };
@@ -186,7 +188,10 @@ function computeRestart(ctx, pool) {
   if (!readings.length) return Object.assign(base, { status: 'no_reading' });
   var last = readings[readings.length - 1];
   base.last = last;
-  if (last.value >= threshold) return Object.assign(base, { status: 'reached', date: last.day });
+  // Seuil atteint : dernier relevé au-dessus du seuil, après un relevé en dessous depuis le début de l'hivernage.
+  var since = pool.season_since ? localDay(new Date(pool.season_since), pool.timezone) : '';
+  var cold = readings.some(function (r) { return r.day >= since && r.day < last.day && r.value < threshold; });
+  if (last.value >= threshold && last.day >= since && cold) return Object.assign(base, { status: 'reached', date: last.day });
   var lat = Number(pool.latitude), lon = Number(pool.longitude);
   var forecast = pastAndForecast(ctx, lat, lon);
   var normals = seasonalNormals(ctx, lat, lon, today);

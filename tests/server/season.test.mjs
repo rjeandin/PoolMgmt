@@ -76,6 +76,7 @@ test('estimation : sans localisation, sans relevé, seuil déjà atteint', () =>
   assert.equal(w.g.restartEstimate(w.reader, w.p.id).status, 'no_location');
   w.g.updatePool(w.owner, w.p.id, { location: { address: 'Lyon', latitude: 45.76, longitude: 4.84 } });
   assert.equal(w.g.restartEstimate(w.reader, w.p.id).status, 'no_reading');
+  temp(w, w.user, w.p.id, '2026-12-01T09:00:00Z', 10.1);
   temp(w, w.user, w.p.id, '2026-12-13T09:00:00Z', 12.4);
   const r = w.g.restartEstimate(w.reader, w.p.id);
   assert.equal(r.status, 'reached');
@@ -126,7 +127,7 @@ test('estimation : archive indisponible → normales approchées ; recalage dès
 test('alertes : « X jours avant » puis « seuil atteint », une seule fois par hivernage', () => {
   const w = setup();
   meteo(w, () => 20, () => 10);
-  w.g.updatePool(w.owner, w.p.id, { location: { address: 'Lyon', latitude: 45.76, longitude: 4.84 }, season_state: 'winter', restart_alert_days: 30 });
+  w.g.updatePool(w.owner, w.p.id, { location: { address: 'Lyon', latitude: 45.76, longitude: 4.84 }, season_state: 'winter', season_date: '2026-12-01T09:00:00Z', restart_alert_days: 30 });
   temp(w, w.user, w.p.id, '2026-12-13T09:00:00Z', 10);
   assert.equal(w.g.runSeasonAlerts(w.as('system')), 1);
   const before = w.mails.filter((m) => /remise en service vers le/.test(m.subject));
@@ -137,9 +138,15 @@ test('alertes : « X jours avant » puis « seuil atteint », une seule fois par
   assert.equal(w.g.runSeasonAlerts(w.as('system')), 1);
   assert.ok(w.mails.some((m) => /12 °C atteints/.test(m.subject)));
   assert.equal(w.g.runSeasonAlerts(w.as('system')), 0);
-  // Pool en service : pas d'alerte ; nouvel hivernage : alertes réarmées
+  // Nouvel hivernage : alertes réarmées, mais l'eau encore à 12,5 °C ne compte pas comme « atteinte »
   w.g.updatePool(w.owner, w.p.id, { season_state: 'in_service' });
   w.g.updatePool(w.owner, w.p.id, { season_state: 'winter_active' });
+  assert.equal(w.g.getPoolDetails(w.owner, w.p.id).pool.season_state, 'winter_active');
+  assert.equal(w.g.runSeasonAlerts(w.as('system')), 0);
+  w.days(1);
+  temp(w, w.user, w.p.id, w.clock.t.toISOString(), 11);
+  w.days(1);
+  temp(w, w.user, w.p.id, w.clock.t.toISOString(), 12.3);
   assert.equal(w.g.runSeasonAlerts(w.as('system')), 1);
 });
 
@@ -150,4 +157,22 @@ test('alertes : une erreur météo n\'interrompt pas les autres piscines', () =>
   temp(w, w.user, w.p.id, '2026-12-13T09:00:00Z', 9);
   assert.equal(w.g.runSeasonAlerts(w.as('system')), 0);
   assert.throws(() => w.g.restartEstimate(w.user, w.p.id), codeIs('WEATHER_ERROR'));
+});
+
+test('entrée en hivernage avec une eau encore tiède : pas d\'alerte « atteint », date de printemps', () => {
+  const w = setup();
+  // Automne froid puis printemps (archive) : l'eau descend sous 12 °C avant de remonter.
+  meteo(w, (d) => (d.slice(5) >= '03-15' && d.slice(5) <= '09-30' ? 18 : 4), (d) => (d.slice(5) >= '03-15' && d.slice(5) <= '09-30' ? 14 : 2));
+  temp(w, w.user, w.p.id, '2026-12-13T09:00:00Z', 14);
+  w.g.updatePool(w.owner, w.p.id, { location: { address: 'Lyon', latitude: 45.76, longitude: 4.84 }, season_state: 'winter', restart_alert_days: 14 });
+  const r = w.g.restartEstimate(w.user, w.p.id);
+  assert.notEqual(r.status, 'reached');
+  assert.ok(r.status === 'not_soon' || r.date >= '2027-03-01', `${r.status} ${r.date}`);
+  assert.equal(w.g.runSeasonAlerts(w.as('system')), 0);
+  assert.ok(!w.mails.some((m) => /atteints|remise en service vers/.test(m.subject)));
+  // Relevé chaud antérieur à l'hivernage, puis froid, puis chaud : atteint
+  w.days(120);
+  temp(w, w.user, w.p.id, new Date(w.clock.t.getTime() - 20 * 86400000).toISOString(), 9);
+  temp(w, w.user, w.p.id, w.clock.t.toISOString(), 12.2);
+  assert.equal(w.g.restartEstimate(w.user, w.p.id).status, 'reached');
 });

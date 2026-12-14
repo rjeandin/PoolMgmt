@@ -34,7 +34,9 @@ function body(r, canWrite) {
 
 /** Affiche la carte dans root (déjà présent dans la page). */
 export async function seasonCard(root, app, poolId, d, canWrite) {
-  const t = d.latest?.temp?.taken_at || '';
+  // Signature : nouvelle estimation si un relevé, le seuil, la localisation ou l'équipement change.
+  const t = JSON.stringify([d.latest?.temp?.taken_at || '', d.pool?.restart_threshold, d.pool?.latitude, d.pool?.longitude,
+    d.equipment?.shelter?.subtype, d.equipment?.cover?.subtype]);
   const key = `pm.restart.${poolId}`;
   const draw = (inner) => {
     mount(root, html`<section class="card"><h2>Remise en service</h2>${inner}

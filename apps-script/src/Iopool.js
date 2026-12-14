@@ -94,7 +94,10 @@ function linkIopool(ctx, poolId, iopoolId) {
   if (!key) throw new AppError('VALIDATION', 'Enregistrez d\'abord la clé iopool');
   var found = iopoolList(ctx, key).filter(function (x) { return x.id === iopoolId; })[0];
   if (!found) throw new AppError('NOT_FOUND', 'Bassin iopool introuvable');
-  ctx.store.update('pools', poolId, touched(ctx, { iopool_id: found.id, iopool_title: found.title, iopool_mode: found.mode, iopool_status: '', iopool_last_at: '' }));
+  // Même bassin qu'avant : on garde l'horodatage de la dernière mesure importée (pas de doublon).
+  var prev = getPool(ctx, poolId);
+  var lastAt = prev.iopool_id === found.id ? String(prev.iopool_last_at || '') : '';
+  ctx.store.update('pools', poolId, touched(ctx, { iopool_id: found.id, iopool_title: found.title, iopool_mode: found.mode, iopool_status: '', iopool_last_at: lastAt }));
   audit(ctx, 'iopool.link', poolId, found.id);
   importIopool(ctx, getPool(ctx, poolId), found);
   return iopoolView(ctx, getPool(ctx, poolId));
@@ -114,15 +117,15 @@ function importIopool(ctx, pool, known) {
   }
   var patch = { iopool_mode: x.mode, iopool_status: 'ok' };
   var m = x.measure, created = false;
-  if (m && m.valid && m.at) {
-    var at = m.at.getTime() > ctx.now().getTime() ? ctx.now() : m.at;
-    var iso = at.toISOString();
+  // Horodatage dans le futur (horloge de la sonde) : ignoré, sinon la même mesure reviendrait chaque heure.
+  if (m && m.valid && m.at && m.at.getTime() <= ctx.now().getTime() + 300000) {
+    var iso = (m.at.getTime() > ctx.now().getTime() ? ctx.now() : m.at).toISOString();
     var values = {};
     [['temp', m.temp], ['ph', m.ph], ['orp', m.orp]].forEach(function (kv) {
       var p = PARAM_INDEX[kv[0]];
       if (kv[1] !== null && kv[1] >= p[3] && kv[1] <= p[4]) values[kv[0]] = Math.round(kv[1] * 100) / 100;
     });
-    if (Object.keys(values).length && (!pool.iopool_last_at || iso > String(pool.iopool_last_at))) {
+    if (Object.keys(values).length && (!pool.iopool_last_at || iso > String(pool.iopool_last_at)) && !iopoolAlreadyImported(ctx, pool.id, iso)) {
       insertMeasurement(ctx, pool.id, { source: 'iopool', taken_at: iso, values: values, note: '' });
       patch.iopool_last_at = iso;
       created = true;
@@ -130,6 +133,12 @@ function importIopool(ctx, pool, known) {
   }
   ctx.store.update('pools', pool.id, touched(ctx, patch));
   return created;
+}
+
+/** Mesure iopool déjà enregistrée à cet instant (ré-association après dissociation). */
+function iopoolAlreadyImported(ctx, poolId, iso) {
+  var store = partitionStore(ctx, poolId, new Date(iso).getUTCFullYear(), false);
+  return !!store && partSelect(store, 'measurements', function (m) { return m.pool_id === poolId && m.source === 'iopool' && String(m.taken_at) === iso; }).length > 0;
 }
 
 /** Import à la demande (utilisateur). */

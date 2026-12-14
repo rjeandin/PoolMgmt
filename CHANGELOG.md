@@ -21,6 +21,12 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 ### Sécurité
 - [server] La clé iopool est stockée dans les propriétés du script (`IOPOOL_KEY_<piscine>`), jamais renvoyée à la page.
 
+### Corrigé (relecture)
+- [server] Une piscine mise en hivernage avec une eau encore au-dessus du seuil (courant en octobre) déclenchait aussitôt l'e-mail « seuil atteint » et faisait perdre l'alerte du printemps. « Atteint » exige désormais un relevé passé sous le seuil depuis le début de l'hivernage.
+- [server] iopool : une mesure datée dans le futur n'est plus réimportée chaque heure ; ré-associer le même bassin ne crée plus de doublon.
+- [server] Supprimer une piscine efface aussi sa clé iopool ; une erreur du résumé quotidien n'empêche plus les alertes de saison.
+- [web] L'estimation est recalculée quand le seuil, la localisation ou l'équipement change.
+
 ### Remarque
 - Le format exact des réponses iopool n'a pas pu être vérifié (documentation inaccessible depuis l'environnement de développement) : la lecture est tolérante (`latestMeasure`, `measuredAt` en date ISO ou en secondes).
 

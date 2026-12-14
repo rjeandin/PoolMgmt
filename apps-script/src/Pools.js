@@ -187,6 +187,7 @@ function deletePool(ctx, poolId, confirmName) {
   ctx.store.select('members', function (m) { return m.pool_id === poolId; })
     .forEach(function (m) { ctx.store.update('members', m.id, touched(ctx, { deleted: true })); });
   ctx.store.update('pools', poolId, touched(ctx, { deleted: true }));
+  if (ctx.secrets) ctx.secrets.del(iopoolKeyName(poolId));
   audit(ctx, 'pool.delete', poolId, pool.name);
   return true;
 }

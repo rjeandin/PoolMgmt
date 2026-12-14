@@ -23,8 +23,8 @@ function dailyDigest() {
   try {
     var ctx = buildContext();
     ctx.actor = 'system';
-    console.log('Résumé envoyé à ' + runDailyDigest(ctx) + ' personne(s)');
-    console.log('Alertes de remise en service : ' + runSeasonAlerts(ctx) + ' piscine(s)');
+    try { console.log('Résumé envoyé à ' + runDailyDigest(ctx) + ' personne(s)'); } catch (e) { console.error(e && e.stack ? e.stack : e); }
+    try { console.log('Alertes de remise en service : ' + runSeasonAlerts(ctx) + ' piscine(s)'); } catch (e) { console.error(e && e.stack ? e.stack : e); }
   } finally {
     lock.releaseLock();
   }

@@ -68,12 +68,17 @@ test('association : import immédiat, source iopool, dédoublonnage par horodata
   const last = w.g.listMeasurements(w.reader, w.p.id, {}).find((m) => m.taken_at === '2026-12-15T08:00:00.000Z');
   assert.deepEqual({ ...last.values }, { temp: 24, ph: 7.3 });
   assert.equal(last.created_by, 'system');
-  // Mesure invalide : ignorée ; date future : ramenée à maintenant
+  // Mesure invalide ou datée dans le futur : ignorée (sinon réimportée chaque heure)
   w.io.measure = { temperature: 23, ph: 7.2, orp: 700, isValid: false, measuredAt: '2026-12-15T09:00:00Z' };
   assert.equal(w.g.runIopoolImport(w.as('system')), 0);
   w.io.measure = { temperature: 23, ph: 7.2, orp: 700, isValid: true, measuredAt: '2027-01-01T00:00:00Z' };
+  assert.equal(w.g.runIopoolImport(w.as('system')), 0);
+  assert.equal(w.g.runIopoolImport(w.as('system')), 0);
+  assert.equal(w.g.getPoolDetails(w.owner, w.p.id).iopool.last_at, '2026-12-15T08:00:00.000Z');
+  // Quelques secondes d'avance d'horloge : acceptée, ramenée à maintenant, une seule fois
+  w.io.measure = { temperature: 23, ph: 7.2, orp: 700, isValid: true, measuredAt: new Date(w.clock.t.getTime() + 60000).toISOString() };
   assert.equal(w.g.runIopoolImport(w.as('system')), 1);
-  assert.equal(w.g.getPoolDetails(w.owner, w.p.id).iopool.last_at, w.clock.t.toISOString());
+  assert.equal(w.g.runIopoolImport(w.as('system')), 0);
 });
 
 test('sonde muette ou en erreur : signalée sur la piscine et dans le résumé des admins', () => {
@@ -107,6 +112,10 @@ test('dissociation et suppression de la clé', () => {
   w.g.setIopoolKey(w.owner, w.p.id, KEY);
   w.g.linkIopool(w.owner, w.p.id, 'io-1');
   assert.equal(w.g.linkIopool(w.owner, w.p.id, null).linked, false);
+  // Ré-association : la même mesure n'est pas réimportée
+  w.g.linkIopool(w.owner, w.p.id, 'io-1');
+  assert.equal(w.g.listMeasurements(w.owner, w.p.id, {}).length, 1);
+  w.g.linkIopool(w.owner, w.p.id, null);
   assert.throws(() => w.g.iopoolSync(w.user, w.p.id), codeIs('VALIDATION'));
   w.g.linkIopool(w.owner, w.p.id, 'io-1');
   w.g.setIopoolKey(w.owner, w.p.id, null);
