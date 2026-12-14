@@ -42,6 +42,17 @@ var ACTIONS = {
 };
 
 /** deps = {verify(idToken) → {email, name}} */
+/** Retire les secrets (jeton d'agenda) de toute réponse ; seul getCalendarLink renvoie le jeton, sous un autre nom. */
+function scrubSecrets(v) {
+  if (Array.isArray(v)) return v.map(scrubSecrets);
+  if (v && typeof v === 'object' && !(v instanceof Date)) {
+    var out = {};
+    Object.keys(v).forEach(function (k) { if (k !== 'calendar_token') out[k] = scrubSecrets(v[k]); });
+    return out;
+  }
+  return v;
+}
+
 function handle(request, ctx, deps) {
   var req = request || {};
   try {
@@ -65,7 +76,7 @@ function handle(request, ctx, deps) {
     var fn = Object.prototype.hasOwnProperty.call(ACTIONS, req.action) ? ACTIONS[req.action] : null;
     if (!fn) throw new AppError('VALIDATION', 'Action inconnue');
     requireApproved(ctx);
-    return ok(fn(ctx, payload));
+    return ok(scrubSecrets(fn(ctx, payload)));
   } catch (e) {
     if (e && e.name === 'AppError') return { ok: false, error: { code: e.code, message: e.message }, serverVersion: APP_VERSION };
     console.error(e && e.stack ? e.stack : e);

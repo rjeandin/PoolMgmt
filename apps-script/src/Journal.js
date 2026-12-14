@@ -83,6 +83,7 @@ function addMaintenance(ctx, poolId, payload) {
   var p = payload || {};
   var at = entryDate(ctx, p.taken_at);
   check(MAINTENANCE_TYPES.indexOf(p.type) >= 0, 'Type d\'entretien inconnu');
+  check(String(p.task_id || '').length <= 40, 'Tâche invalide');
   if (p.attachment_id) findAttachment(ctx, poolId, p.attachment_id);
   var store = partitionStore(ctx, poolId, at.getUTCFullYear(), true);
   var row = store.insert('maintenance', newRow(ctx, {
@@ -96,9 +97,10 @@ function addMaintenance(ctx, poolId, payload) {
 function listJournal(ctx, poolId, payload) {
   requirePoolRole(ctx, poolId, 'reader');
   var p = payload || {};
-  var to = (p.to ? new Date(p.to) : ctx.now()).toISOString();
-  var from = (p.from ? new Date(p.from) : new Date(new Date(to).getTime() - 30 * 86400000)).toISOString();
-  check(from <= to, 'Période invalide');
+  var toD = p.to ? new Date(p.to) : ctx.now();
+  var fromD = p.from ? new Date(p.from) : new Date(toD.getTime() - 30 * 86400000);
+  check(!isNaN(toD.getTime()) && !isNaN(fromD.getTime()) && fromD <= toD, 'Période invalide');
+  var to = toD.toISOString(), from = fromD.toISOString();
   return {
     measurements: partRange(ctx, poolId, 'measurements', 'taken_at', from, to).slice(0, 2000).map(measurementView),
     treatments: partRange(ctx, poolId, 'treatments', 'done_at', from, to).slice(0, 2000).map(treatmentView),

@@ -76,6 +76,7 @@ function saveTask(ctx, poolId, payload) {
   var p = payload || {};
   var title = String(p.title || '').trim();
   check(title.length >= 1 && title.length <= 80, 'Intitulé : 1 à 80 caractères');
+  check(!/[\u0000-\u001f\u007f]/.test(title), 'Intitulé : caractères de contrôle interdits');
   check(MAINTENANCE_TYPES.concat(['measure']).indexOf(p.type) >= 0, 'Type inconnu');
   check(TASK_SEASONS.indexOf(p.season) >= 0, 'Saison inconnue');
   var weekdays = p.weekdays || [];
@@ -86,8 +87,14 @@ function saveTask(ctx, poolId, payload) {
   var fields = { title: title, type: p.type, every_days: every, weekdays: JSON.stringify(weekdays), season: p.season, email: p.email === true, enabled: p.enabled !== false };
   var existing = p.id ? ctx.store.select('tasks', function (t) { return t.id === p.id && t.pool_id === poolId; })[0] : null;
   if (p.id && !existing) throw new AppError('NOT_FOUND', 'Tâche introuvable');
-  var base = (existing && existing.last_done) || localDay(ctx.now(), pool.timezone);
-  fields.next_due = nextDue(fields, String(base));
+  // L'échéance ne change que si la périodicité change (cocher « e-mail » ne doit pas effacer un retard).
+  var samePeriod = existing && Number(existing.every_days) === every && JSON.stringify(parseJsonField(existing.weekdays) || []) === fields.weekdays;
+  if (samePeriod && existing.next_due) {
+    fields.next_due = String(existing.next_due);
+  } else {
+    var base = (existing && (existing.last_done || localDay(new Date(existing.created_at), pool.timezone))) || localDay(ctx.now(), pool.timezone);
+    fields.next_due = nextDue(fields, String(base));
+  }
   var row = existing ? ctx.store.update('tasks', existing.id, touched(ctx, fields)) : ctx.store.insert('tasks', newRow(ctx, Object.assign({ pool_id: poolId, last_done: '' }, fields)));
   audit(ctx, 'task.save', poolId, row.id);
   return taskView(row, localDay(ctx.now(), pool.timezone), pool.season_state);
@@ -109,7 +116,11 @@ function advanceTasks(ctx, poolId, type, at, taskId) {
   ctx.store.select('tasks', function (t) { return t.pool_id === poolId && (taskId ? t.id === taskId : t.type === type); })
     .forEach(function (t) {
       if (String(t.last_done || '') >= day) return;
-      ctx.store.update('tasks', t.id, touched(ctx, { last_done: day, next_due: nextDue(t, day) }));
+      // Jours de la semaine (robot) : fait la veille, le passage suivant reste celui d'après la date prévue.
+      var planned = String(t.next_due || '');
+      var weekly = (parseJsonField(t.weekdays) || []).length > 0;
+      var base = weekly && planned && day < planned ? planned : day;
+      ctx.store.update('tasks', t.id, touched(ctx, { last_done: day, next_due: nextDue(t, base) }));
     });
 }
 
@@ -121,6 +132,13 @@ function completeTask(ctx, poolId, id, payload) {
   if (t.type === 'measure') { advanceTasks(ctx, poolId, '', entryDate(ctx, p.taken_at), id); return true; }
   addMaintenance(ctx, poolId, { type: t.type, taken_at: p.taken_at, note: p.note || t.title, task_id: id });
   return true;
+}
+
+/** Retour en service : les tâches « en saison » repartent d'aujourd'hui (pas de retards hérités de l'hiver). */
+function rescheduleSeason(ctx, pool) {
+  var today = localDay(ctx.now(), pool.timezone);
+  ctx.store.select('tasks', function (t) { return t.pool_id === pool.id && t.season === 'in_service'; })
+    .forEach(function (t) { ctx.store.update('tasks', t.id, touched(ctx, { next_due: nextDue(t, today) })); });
 }
 
 /** Résumé quotidien : un e-mail par personne avec ses tâches en retard (tâches avec e-mail activé). */
@@ -162,7 +180,7 @@ function getCalendarLink(ctx, renew) {
   return { token: token };
 }
 
-function icsText(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function icsText(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n'); }
 var ICS_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
 /** Fichier iCalendar des tâches des piscines de l'utilisateur ; null si le jeton est inconnu. */

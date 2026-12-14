@@ -88,3 +88,47 @@ test('calendar feed: valid iCalendar for the token owner only', () => {
   assert.equal(g.calendarFeed(u, token), null);
   assert.equal(g.calendarFeed(u, ''), null);
 });
+
+test('editing a task keeps its due date unless the period changes', () => {
+  const { g, owner, p, task, clock } = setup();
+  clock.t = new Date('2026-06-30T10:00:00Z');
+  const t = task('filter_wash');
+  assert.equal(t.status, 'overdue');
+  g.saveTask(owner, p.id, { ...t, email: true });
+  assert.equal(task('filter_wash').status, 'overdue');
+  g.saveTask(owner, p.id, { ...t, every_days: 3 });
+  assert.equal(task('filter_wash').next_due, '2026-06-18');
+});
+
+test('a weekday task done the day before counts from the planned day', () => {
+  const { g, owner, u, p, clock } = setup();
+  const t = g.saveTask(owner, p.id, { title: 'Robot', type: 'robot', weekdays: [1], season: 'always', email: false, enabled: true });
+  assert.equal(t.next_due, '2026-06-22');
+  clock.t = new Date('2026-06-21T10:00:00Z');
+  g.completeTask(u, p.id, t.id, {});
+  assert.equal(g.listTasks(owner, p.id).find((x) => x.id === t.id).next_due, '2026-06-29');
+});
+
+test('back to service reschedules in-season tasks from today', () => {
+  const { g, owner, p, task, clock } = setup();
+  g.updatePool(owner, p.id, { season_state: 'winter' });
+  clock.t = new Date('2027-04-01T10:00:00Z');
+  g.updatePool(owner, p.id, { season_state: 'in_service' });
+  assert.equal(task('filter_wash').next_due, '2027-04-08');
+  assert.equal(task('filter_wash').status, 'ok');
+});
+
+test('calendar tokens never leave the server except through getCalendarLink', () => {
+  const { g, owner, u } = setup();
+  g.getCalendarLink(u, false);
+  const res = g.handle({ action: 'listAccounts', payload: {}, clientVersion: g.APP_VERSION, idToken: 'x' }, owner, { verify: () => ({ email: OWNER }) });
+  assert.equal(res.ok, true);
+  assert.ok(!JSON.stringify(res).includes('calendar_token'));
+});
+
+test('iCalendar text escapes semicolons and bare carriage returns; titles reject control characters', () => {
+  const { g, owner, u, p } = setup();
+  assert.equal(g.icsText('a;b\rc,d'), 'a\\;b\\nc\\,d');
+  assert.throws(() => g.saveTask(owner, p.id, { title: 'x\rURL:evil', type: 'brush', every_days: 7, season: 'always' }), codeIs('VALIDATION'));
+  assert.throws(() => g.listJournal(u, p.id, { from: 'nope' }), codeIs('VALIDATION'));
+});

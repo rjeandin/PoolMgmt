@@ -3,10 +3,13 @@
 
 function doGet(e) {
   var token = e && e.parameter && e.parameter.cal;
-  if (token) {
+  if (token !== undefined) {
     // Agenda : lecture seule, sans verrou ; le jeton secret identifie l'utilisateur.
+    // Jeton mal formé ou migration en attente : agenda vide, sans ouvrir le classeur.
     var ics = null;
-    try { ics = calendarFeed(buildContext(), String(token)); } catch (err) { console.error(err && err.stack ? err.stack : err); }
+    if (/^[a-f0-9]{32}$/.test(String(token)) && schemaUpToDate()) {
+      try { ics = calendarFeed(buildContext(), String(token)); } catch (err) { console.error(err && err.stack ? err.stack : err); }
+    }
     return ContentService.createTextOutput(ics || 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//PoolMgmt//FR\r\nEND:VCALENDAR\r\n')
       .setMimeType(ContentService.MimeType.ICAL);
   }

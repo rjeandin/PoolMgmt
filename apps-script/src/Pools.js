@@ -3,7 +3,7 @@ function createPool(ctx, payload) {
   var p = payload || {};
   var name = String(p.name || '').trim();
   var volume = Number(p.volume_m3);
-  check(name.length >= 1 && name.length <= 60, 'Nom : 1 à 60 caractères');
+  check(name.length >= 1 && name.length <= 60 && !/[\u0000-\u001f\u007f]/.test(name), 'Nom : 1 à 60 caractères, sans caractère de contrôle');
   check(isFinite(volume) && volume >= 1 && volume <= 2000, 'Volume : de 1 à 2000 m³');
   var account = requireApproved(ctx);
   if (!isOwner(ctx)) {
@@ -65,7 +65,7 @@ function updatePool(ctx, poolId, payload) {
   var patch = {};
   if (p.name !== undefined) {
     var name = String(p.name).trim();
-    check(name.length >= 1 && name.length <= 60, 'Nom : 1 à 60 caractères');
+    check(name.length >= 1 && name.length <= 60 && !/[\u0000-\u001f\u007f]/.test(name), 'Nom : 1 à 60 caractères, sans caractère de contrôle');
     patch.name = name;
   }
   if (p.volume_m3 !== undefined) {
@@ -73,8 +73,10 @@ function updatePool(ctx, poolId, payload) {
     check(isFinite(v) && v >= 1 && v <= 2000, 'Volume : de 1 à 2000 m³');
     patch.volume_m3 = Math.round(v * 10) / 10;
   }
+  var backToService = false;
   if (p.season_state !== undefined) {
     check(SEASON_STATES.indexOf(p.season_state) >= 0, 'État de saison inconnu');
+    backToService = p.season_state === 'in_service' && getPool(ctx, poolId).season_state === 'winter';
     patch.season_state = p.season_state;
   }
   if (p.shape !== undefined) {
@@ -88,6 +90,7 @@ function updatePool(ctx, poolId, payload) {
     patch.dimensions = json;
   }
   var pool = ctx.store.update('pools', poolId, touched(ctx, patch));
+  if (backToService) rescheduleSeason(ctx, pool);
   audit(ctx, 'pool.update', poolId, Object.keys(patch).join(','));
   return pool;
 }

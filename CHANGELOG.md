@@ -20,6 +20,16 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 - [server] Agenda iCalendar servi par `…/exec?cal=<jeton>`.
 - [schema] Schéma 4 : onglet `tasks`, colonne `calendar_token` dans `accounts`, tâches par défaut pour les piscines existantes. Classeurs annuels : onglets `treatments` et `maintenance` (ajoutés à la première écriture).
 
+### Sécurité
+- [server] Le jeton d'agenda de chaque utilisateur n'est plus jamais renvoyé dans les réponses (écran Admin compris), sauf à son titulaire via « Obtenir mon lien ».
+- [server] Agenda : un jeton mal formé ou une migration en attente renvoient un agenda vide sans ouvrir le classeur ; textes iCalendar correctement échappés ; caractères de contrôle refusés dans les noms de piscine et les intitulés de tâche.
+
+### Corrigé (relecture)
+- [server] Modifier une tâche (ex. cocher l'e-mail) ne déplace plus son échéance ni n'efface son retard ; seule une nouvelle périodicité la recalcule.
+- [server] Robot (jours de la semaine) fait la veille : le passage suivant reste celui d'après la date prévue.
+- [server] Retour de l'hivernage : les tâches « en saison » repartent d'aujourd'hui au lieu d'apparaître toutes en retard.
+- [server] Période invalide dans le journal : message clair au lieu d'« Erreur interne ».
+
 ## [0.3.0] – 2026-12-14
 
 ### Ajouté
