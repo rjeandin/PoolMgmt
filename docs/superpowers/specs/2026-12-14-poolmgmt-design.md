@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version du document | 0.2.0 |
+| Version du document | 0.3.0 |
 | Date | 2026-12-14 |
 | Statut | Brouillon à valider |
 | Dépôt | https://github.com/rjeandin/PoolMgmt (public) |
@@ -133,7 +133,13 @@ PoolMgmt/                       (dossier fourni)
   backups/                      (copie hebdomadaire du Sheet, 12 conservées)
 ```
 
-Un seul classeur maître, où chaque ligne porte un `pool_id`. Ce choix simplifie la vue multi-piscines et les migrations. Le constructeur peut changer cette organisation s'il en justifie le besoin.
+**Passage à l'échelle (exigence)** : beaucoup de mesures par an (iopool ≈ 9 000 lignes/an/piscine), plusieurs années, plusieurs piscines.
+- Le classeur maître ne contient que les **petites tables** : `_meta`, `accounts`, `pools`, `members`, `treatment_regimes`, `products`, `targets`, `tasks`, `season`, `audit`, `partitions`.
+- Les **tables volumineuses** (`measurements`, `measurement_values`, `treatments`, `maintenance`, `events`, `filtration`, `ai_usage`) sont **partitionnées par piscine et par année** : un classeur `PoolMgmt-<pool_id>-<AAAA>` dans `pools/<pool_id>/data/`, créé à la première écriture de l'année et enregistré dans la table `partitions` (pool_id, année, spreadsheet_id). Une lecture ne charge que les années de la période demandée. Une limite de 10 millions de cellules par classeur n'est jamais approchée.
+- Une table de synthèse `latest_values` (dernière valeur par piscine et paramètre) évite de relire l'historique pour le tableau de bord ; les agrégats journaliers des courbes longues sont calculés et mis en cache (`CacheService`).
+- La couche `Store` route chaque table vers le bon classeur ; le reste du code ignore le partitionnement.
+
+Hors partitions, Ce choix simplifie la vue multi-piscines et les migrations. Le constructeur peut changer cette organisation s'il en justifie le besoin.
 
 ### 5.2 Onglets du classeur maître
 
