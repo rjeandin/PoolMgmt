@@ -1,0 +1,129 @@
+// Mesures (spec § 6.2) : une ligne par séance dans le classeur annuel de la piscine, valeurs en JSON.
+var MEASUREMENT_SOURCES = ['manual', 'spintouch', 'iopool', 'strip', 'photo', 'other'];
+
+function parseNumber(x) {
+  if (typeof x === 'number') return x;
+  if (typeof x !== 'string' || !/^\s*-?\d+([.,]\d+)?\s*$/.test(x)) return NaN;
+  return Number(x.replace(',', '.'));
+}
+
+function cleanValues(raw) {
+  check(raw && typeof raw === 'object' && !Array.isArray(raw), 'Valeurs invalides');
+  var out = {};
+  Object.keys(raw).forEach(function (k) {
+    var v = raw[k];
+    if (v === '' || v === null || v === undefined) return;
+    if (k === 'aspect') { check(typeof v === 'string' && v.length <= 200, 'Aspect : 200 caractères au plus'); out.aspect = v; return; }
+    var p = PARAM_INDEX[k];
+    check(p && p[5] !== 'calc', 'Paramètre inconnu : ' + k);
+    var n = parseNumber(v);
+    check(isFinite(n) && n >= p[3] && n <= p[4], p[1] + ' : valeur entre ' + p[3] + ' et ' + p[4]);
+    out[k] = n;
+  });
+  check(Object.keys(out).length > 0, 'Saisissez au moins une valeur');
+  var d = deriveValues(out);
+  Object.keys(d).forEach(function (k) { out[k] = d[k]; });
+  return out;
+}
+
+function measurementView(row) {
+  return { id: row.id, taken_at: row.taken_at, source: row.source, values: parseJsonField(row.values) || {}, note: row.note || '', attachment_id: row.attachment_id || '', created_by: row.created_by };
+}
+
+function addMeasurement(ctx, poolId, payload) {
+  requirePoolRole(ctx, poolId, 'user');
+  var p = payload || {};
+  check(MEASUREMENT_SOURCES.indexOf(p.source) >= 0, 'Source inconnue');
+  var now = ctx.now();
+  var at = p.taken_at ? new Date(p.taken_at) : now;
+  check(!isNaN(at.getTime()) && at.getTime() <= now.getTime() + 300000 && at.getUTCFullYear() >= 2000, 'Date de mesure invalide');
+  var values = cleanValues(p.values);
+  var note = String(p.note || '');
+  check(note.length <= 500, 'Remarque : 500 caractères au plus');
+  if (p.attachment_id) findAttachment(ctx, poolId, p.attachment_id);
+  var takenAt = at.toISOString();
+  var store = partitionStore(ctx, poolId, at.getUTCFullYear(), true);
+  var row = store.insert('measurements', newRow(ctx, {
+    pool_id: poolId, taken_at: takenAt, source: p.source, values: JSON.stringify(values), note: note, attachment_id: p.attachment_id || '',
+  }));
+  updateLatest(ctx, poolId, row.id, takenAt, p.source, values);
+  return measurementView(row);
+}
+
+function updateLatest(ctx, poolId, measurementId, takenAt, source, values) {
+  var current = {};
+  ctx.store.select('latest_values', function (x) { return x.pool_id === poolId; }).forEach(function (x) { current[x.param] = x; });
+  Object.keys(values).forEach(function (k) {
+    var cur = current[k];
+    var fields = { value: values[k], taken_at: takenAt, measurement_id: measurementId, source: source };
+    if (!cur) ctx.store.insert('latest_values', newRow(ctx, Object.assign({ pool_id: poolId, param: k }, fields)));
+    else if (cur.taken_at <= takenAt) ctx.store.update('latest_values', cur.id, touched(ctx, fields));
+  });
+}
+
+function listMeasurements(ctx, poolId, payload) {
+  requirePoolRole(ctx, poolId, 'reader');
+  var p = payload || {};
+  var to = p.to ? new Date(p.to) : ctx.now();
+  var from = p.from ? new Date(p.from) : new Date(to.getTime() - 30 * 86400000);
+  check(!isNaN(from.getTime()) && !isNaN(to.getTime()) && from <= to, 'Période invalide');
+  var f = from.toISOString(), t = to.toISOString();
+  var out = [];
+  partitionYears(ctx, poolId, from.getUTCFullYear(), to.getUTCFullYear()).forEach(function (y) {
+    partitionStore(ctx, poolId, y, false).select('measurements', function (m) { return m.taken_at >= f && m.taken_at <= t; })
+      .forEach(function (m) { out.push(measurementView(m)); });
+  });
+  return out.sort(function (a, b) { return a.taken_at < b.taken_at ? 1 : -1; }).slice(0, 5000);
+}
+
+function deleteMeasurement(ctx, poolId, id, takenAt) {
+  var member = requirePoolRole(ctx, poolId, 'user');
+  var year = new Date(takenAt).getUTCFullYear();
+  var store = isFinite(year) ? partitionStore(ctx, poolId, year, false) : null;
+  var row = store && store.select('measurements', function (m) { return m.id === id && m.pool_id === poolId; })[0];
+  if (!row) throw new AppError('NOT_FOUND', 'Mesure introuvable');
+  var recent = ctx.now().getTime() - new Date(row.created_at).getTime() < 86400000;
+  if (member.role !== 'admin' && !(row.created_by === ctx.actor && recent)) {
+    throw new AppError('FORBIDDEN', 'Seul l\'auteur (dans les 24 h) ou un admin peut supprimer cette mesure');
+  }
+  store.update('measurements', id, touched(ctx, { deleted: true }));
+  recomputeLatest(ctx, poolId, Object.keys(parseJsonField(row.values) || {}));
+  audit(ctx, 'measurement.delete', poolId, id);
+  return true;
+}
+
+/** Recalcule les dernières valeurs des paramètres donnés à partir des deux dernières années. */
+function recomputeLatest(ctx, poolId, params) {
+  var y = ctx.now().getUTCFullYear();
+  var rows = [];
+  partitionYears(ctx, poolId, y - 1, y).forEach(function (yy) {
+    rows = rows.concat(partitionStore(ctx, poolId, yy, false).select('measurements', function (m) { return m.pool_id === poolId; }));
+  });
+  rows.sort(function (a, b) { return a.taken_at < b.taken_at ? 1 : -1; });
+  var latest = {};
+  ctx.store.select('latest_values', function (x) { return x.pool_id === poolId; }).forEach(function (x) { latest[x.param] = x; });
+  params.forEach(function (k) {
+    var hit = null, vals = null;
+    for (var i = 0; i < rows.length && !hit; i++) {
+      vals = parseJsonField(rows[i].values) || {};
+      if (vals[k] !== undefined) hit = rows[i];
+    }
+    var cur = latest[k];
+    if (!hit) { if (cur) ctx.store.update('latest_values', cur.id, touched(ctx, { deleted: true })); return; }
+    var fields = { value: vals[k], taken_at: hit.taken_at, measurement_id: hit.id, source: hit.source };
+    if (cur) ctx.store.update('latest_values', cur.id, touched(ctx, fields));
+    else ctx.store.insert('latest_values', newRow(ctx, Object.assign({ pool_id: poolId, param: k }, fields)));
+  });
+}
+
+/** Dernières valeurs avec leur couleur selon les plages en vigueur aujourd'hui. */
+function latestWithColors(ctx, poolId) {
+  var latest = {};
+  ctx.store.select('latest_values', function (x) { return x.pool_id === poolId; }).forEach(function (x) {
+    var v = x.param === 'aspect' ? String(x.value) : Number(x.value);
+    latest[x.param] = { value: v, taken_at: x.taken_at, source: x.source };
+  });
+  var eff = effectiveBands(ctx, poolId, nowIso(ctx), latest.cya ? latest.cya.value : 0);
+  Object.keys(latest).forEach(function (k) { latest[k].color = classify(latest[k].value, eff.bands[k]); });
+  return { latest: latest, bands: eff.bands, regime: eff.regime, overrides: eff.overrides };
+}

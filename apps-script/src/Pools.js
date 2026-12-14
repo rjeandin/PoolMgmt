@@ -90,7 +90,9 @@ function updatePool(ctx, poolId, payload) {
 function getPoolDetails(ctx, poolId) {
   var member = requirePoolRole(ctx, poolId, 'reader');
   var p = getPool(ctx, poolId);
+  var dash = latestWithColors(ctx, poolId);
   return {
+    latest: dash.latest, bands: dash.bands, regime: dash.regime, overrides: dash.overrides,
     pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '' },
     role: member.role,
     equipment: currentEquipment(ctx, poolId),
