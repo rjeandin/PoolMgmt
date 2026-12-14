@@ -1,0 +1,14 @@
+{
+  "name": "poolmgmt",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test 'tests/server/*.test.mjs' 'tests/web/*.test.mjs' 'tests/tooling/*.test.mjs'",
+    "test:e2e": "node --test 'tests/e2e/*.spec.mjs'",
+    "sync-version": "node scripts/sync-version.mjs",
+    "check-secrets": "node scripts/check-secrets.mjs",
+    "bundle:gas": "node scripts/bundle-gas.mjs",
+    "icons": "node scripts/build-icons.mjs"
+  }
+}

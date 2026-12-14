@@ -1,0 +1,8 @@
+node_modules/
+apps-script/.clasp.json
+.env
+*.env
+dist/
+exports/
+*.csv
+test-results/
