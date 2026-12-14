@@ -1,6 +1,7 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
+import { geocode } from '../weather.js';
 import { PARAMS, fmt } from '../params.js';
 import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
 
@@ -124,6 +125,27 @@ const RENDER = {
         <label for="season">État</label>
         <select id="season" data-on="change:season" ${ctx.admin ? '' : 'disabled'}>${Object.entries(SEASON_STATES).map(([k, l]) => html`<option value="${k}" ${k === (pool.season_state || 'in_service') ? 'selected' : ''}>${l}</option>`)}</select>
       </section>
+      <section class="card"><h2>Localisation</h2>
+        <p class="muted">Sert uniquement à la météo. La position est arrondie à environ 100 m.</p>
+        <p id="loc-now">${pool.latitude !== null && pool.latitude !== undefined ? html`📍 <strong>${pool.address || 'Position enregistrée'}</strong>` : html`<span class="muted">Non renseignée.</span>`}</p>
+        ${ctx.admin ? html`<form data-on="submit:find" class="row">
+            <input id="loc-q" class="grow" aria-label="Commune" placeholder="Commune ou code postal" maxlength="80">
+            <button type="submit" class="secondary">Rechercher</button></form>
+          <div id="loc-res"></div>
+          <div class="row"><button type="button" class="secondary" data-on="click:gps">Utiliser ma position actuelle</button>
+            ${pool.latitude !== null && pool.latitude !== undefined ? html`<button type="button" class="secondary" data-on="click:clearloc">Effacer</button>` : ''}</div>` : ''}
+      </section>
+      <section class="card"><h2>Filtration</h2>
+        <p class="muted">Heures creuses de votre contrat d'électricité (deux plages au plus) : la filtration y est placée en priorité.</p>
+        <form data-on="submit:filt">
+          ${[0, 1].map((i) => { const w = (pool.offpeak || [])[i] || {}; return html`<div class="row">
+            <div><label for="op-from-${i}">Heures creuses ${i + 1} : de</label><input type="time" id="op-from-${i}" value="${w.from || ''}" ${ctx.admin ? '' : 'disabled'}></div>
+            <div><label for="op-to-${i}">à</label><input type="time" id="op-to-${i}" value="${w.to || ''}" ${ctx.admin ? '' : 'disabled'}></div></div>`; })}
+          <label for="fmin">Durée minimale de filtration (heures par jour)</label>
+          <input id="fmin" inputmode="decimal" value="${pool.filtration_min_hours ?? 2}" ${ctx.admin ? '' : 'disabled'}>
+          ${ctx.admin ? html`<button type="submit">Enregistrer la filtration</button>` : ''}
+        </form>
+      </section>
       <section class="card"><h2>Photo de la piscine</h2>
         ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
         ${ctx.admin ? photoPicker('pool') : ''}
@@ -135,7 +157,35 @@ const RENDER = {
           <input id="confirm-name" name="confirmName" autocomplete="off" required>
           <button type="submit" class="danger">Supprimer définitivement</button>
         </form></section>` : ''}`);
+    const saveLoc = async (location) => {
+      try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, location }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+    };
+    let found = [];
     bind(root, {
+      async find() {
+        const q = root.querySelector('#loc-q').value.trim();
+        if (q.length < 2) return showError(ctx.el, 'Saisissez au moins deux lettres');
+        try { found = await geocode(q); } catch (x) { return fail(ctx)(x); }
+        mount(root.querySelector('#loc-res'), found.length
+          ? html`<ul class="plain">${found.map((r, i) => html`<li><button type="button" class="small secondary" data-on="click:pick" data-i="${i}">${r.label}</button></li>`)}</ul>`
+          : html`<p class="muted">Aucune commune trouvée.</p>`);
+        bind(root.querySelector('#loc-res'), { pick: (e, n) => saveLoc({ address: found[Number(n.dataset.i)].label, latitude: found[Number(n.dataset.i)].latitude, longitude: found[Number(n.dataset.i)].longitude }) });
+      },
+      gps() {
+        if (!navigator.geolocation) return showError(ctx.el, 'Position indisponible sur cet appareil');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => saveLoc({ address: '', latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+          () => showError(ctx.el, 'Position refusée ou indisponible'), { timeout: 15000 });
+      },
+      clearloc: () => saveLoc(null),
+      async filt() {
+        const offpeak = [0, 1].map((i) => ({ from: root.querySelector(`#op-from-${i}`).value, to: root.querySelector(`#op-to-${i}`).value }))
+          .filter((w) => w.from || w.to);
+        if (offpeak.some((w) => !w.from || !w.to)) return showError(ctx.el, 'Indiquez le début et la fin de chaque plage');
+        const min = parseNum(root.querySelector('#fmin').value);
+        if (!Number.isFinite(min)) return showError(ctx.el, 'Durée minimale : nombre attendu');
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, offpeak, filtration_min_hours: min }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      },
       async season(e) {
         try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, season_state: e.target.value }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
       },

@@ -32,6 +32,8 @@ var PARTITION_TABLES = {
 var PARTITION_SCHEMA = 2;
 
 var POOL_COLUMNS_V2 = ['shape', 'dimensions', 'photo_id'];
+// Schéma 5 : localisation (météo) et filtration
+var POOL_COLUMNS_V5 = ['address', 'latitude', 'longitude', 'offpeak', 'filtration_min_hours'];
 
 /** Migrations ordonnées et idempotentes. `to` = version de schéma atteinte. */
 var MIGRATIONS = [
@@ -65,6 +67,12 @@ var MIGRATIONS = [
       store.select('pools').forEach(function (p) {
         if (!store.select('tasks', function (x) { return x.pool_id === p.id; }).length) seedTasks(ctx, store, p.id);
       });
+    },
+  },
+  {
+    to: 5,
+    run: function (store) {
+      store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2, POOL_COLUMNS_V5));
     },
   },
 ];

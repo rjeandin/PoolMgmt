@@ -1,6 +1,7 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 import { EQUIPMENT_LABELS } from './settings.js';
 import { loadImages } from './photo.js';
+import { smartCards } from './smart.js';
 import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
 import { TASK_STATUS, frDay } from '../labels.js';
 
@@ -74,10 +75,10 @@ export async function poolHomeView(el, app, { poolId }) {
       })}</div>` : html`<p class="muted">Aucune mesure pour l'instant.${canWrite ? ' Appuyez sur « + Mesure ».' : ''}</p>`}
       ${latest.aspect ? html`<p>Aspect : ${latest.aspect.value}</p>` : ''}
     </section>
+    <div id="smart"></div>
     <section class="card"><p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span>
       ${pool.volume_m3 ? html` · Volume : <strong>${String(pool.volume_m3).replace('.', ',')} m³</strong>` : ''}</p>
       ${summary.length ? html`<ul>${summary.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted">Équipements non renseignés.</p>`}
-      <p class="muted">Conseils, météo et filtration arrivent dans une prochaine version.</p>
       <div class="row"><button class="secondary" data-on="click:settings">Paramètres</button><button class="secondary" data-on="click:members">Membres</button>
       ${app.state.me.pools.length > 1 ? html`<button class="secondary" data-on="click:back">Toutes les piscines</button>` : ''}</div>
     </section>`);
@@ -92,5 +93,6 @@ export async function poolHomeView(el, app, { poolId }) {
     members: () => app.go('members', { poolId }),
     back: () => app.go('pools'),
   });
+  if (d) smartCards(el.querySelector('#smart'), app, poolId, { ...d, role: p.role }, canWrite);
   loadImages(el, app, poolId);
 }

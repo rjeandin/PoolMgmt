@@ -93,3 +93,23 @@ test('dimensions must be a plain object', () => {
   const { g, p, owner } = setup();
   assert.throws(() => g.updatePool(owner, p.id, { dimensions: [1, 2] }), codeIs('VALIDATION'));
 });
+
+test('schéma 5 : localisation arrondie, heures creuses, filtration minimale', () => {
+  const { g, p, owner } = setup();
+  g.updatePool(owner, p.id, { location: { address: 'Lyon, France', latitude: 45.748457, longitude: 4.84671 },
+    offpeak: [{ from: '22:30', to: '06:30' }], filtration_min_hours: 3.3 });
+  const d = g.getPoolDetails(owner, p.id).pool;
+  assert.equal(d.address, 'Lyon, France');
+  assert.equal(d.latitude, 45.748);
+  assert.equal(d.longitude, 4.847);
+  assert.deepEqual([...d.offpeak].map((x) => ({ ...x })), [{ from: '22:30', to: '06:30' }]);
+  assert.equal(d.filtration_min_hours, 3.5);
+  assert.throws(() => g.updatePool(owner, p.id, { location: { latitude: 91, longitude: 0 } }), codeIs('VALIDATION'));
+  assert.throws(() => g.updatePool(owner, p.id, { offpeak: [{ from: '25:00', to: '06:00' }] }), codeIs('VALIDATION'));
+  assert.throws(() => g.updatePool(owner, p.id, { offpeak: [1, 2, 3] }), codeIs('VALIDATION'));
+  assert.throws(() => g.updatePool(owner, p.id, { filtration_min_hours: 30 }), codeIs('VALIDATION'));
+  g.updatePool(owner, p.id, { location: null });
+  const e = g.getPoolDetails(owner, p.id).pool;
+  assert.equal(e.latitude, null);
+  assert.equal(e.address, '');
+});

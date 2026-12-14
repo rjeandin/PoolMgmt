@@ -17,7 +17,7 @@ function bindAttachment(el, app, poolId, kind) {
   return () => id;
 }
 
-export async function treatmentView(el, app, { poolId }) {
+export async function treatmentView(el, app, { poolId, prefill = null }) {
   const d = await app.api.call('getPoolDetails', { poolId });
   const byCat = {};
   d.products.forEach((p) => (byCat[p.category] ||= []).push(p));
@@ -38,6 +38,14 @@ export async function treatmentView(el, app, { poolId }) {
       <div class="row"><button type="submit">Enregistrer le traitement</button><button type="button" class="secondary" data-on="click:cancel">Annuler</button></div>
     </form>`);
   bindDateFields(el);
+  if (prefill) {
+    // Pré-rempli depuis un conseil : produit, quantité, unité, motif (modifiables).
+    const pick = prefill.product_id || d.products.find((p) => !p.deleted && p.category === prefill.category)?.id || '';
+    el.querySelector('#t-product').value = pick;
+    if (prefill.quantity) el.querySelector('#t-qty').value = String(prefill.quantity).replace('.', ',');
+    if (UNITS.includes(prefill.unit)) el.querySelector('#t-unit').value = prefill.unit;
+    if (REASONS[prefill.reason]) el.querySelector('#t-reason').value = prefill.reason;
+  }
   const attachment = bindAttachment(el, app, poolId, 'other');
   const send = async (confirm) => {
     const qty = parseNum(el.querySelector('#t-qty').value);

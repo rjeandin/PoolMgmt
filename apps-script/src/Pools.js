@@ -53,6 +53,12 @@ function listAllPools(ctx) {
 
 var SHAPES = ['rect_flat', 'rect_slope', 'rect_zones', 'round', 'oval', 'freeform', 'l_shape'];
 
+function numOrNull(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
+}
+
 function parseJsonField(v) {
   if (v === '' || v == null) return null;
   if (typeof v === 'object') return v;
@@ -89,6 +95,34 @@ function updatePool(ctx, poolId, payload) {
     check(json.length <= 2000, 'Dimensions trop longues');
     patch.dimensions = json;
   }
+  if (p.location !== undefined) {
+    var loc = p.location;
+    if (loc === null) {
+      patch.address = ''; patch.latitude = ''; patch.longitude = '';
+    } else {
+      check(loc && typeof loc === 'object', 'Localisation invalide');
+      var lat = Number(loc.latitude), lon = Number(loc.longitude);
+      check(isFinite(lat) && lat >= -90 && lat <= 90 && isFinite(lon) && lon >= -180 && lon <= 180, 'Coordonnées invalides');
+      var addr = String(loc.address || '').trim();
+      check(addr.length <= 120 && !/[\u0000-\u001f\u007f]/.test(addr), 'Adresse : 120 caractères au plus');
+      // Précision ~100 m : suffisante pour la météo, sans situer la maison au mètre près.
+      patch.address = addr; patch.latitude = Math.round(lat * 1000) / 1000; patch.longitude = Math.round(lon * 1000) / 1000;
+    }
+  }
+  if (p.offpeak !== undefined) {
+    check(Array.isArray(p.offpeak) && p.offpeak.length <= 2, 'Heures creuses : deux plages au plus');
+    var hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    var windows = p.offpeak.map(function (w) {
+      check(w && hhmm.test(w.from) && hhmm.test(w.to) && w.from !== w.to, 'Heures creuses : format HH:MM, début différent de la fin');
+      return { from: w.from, to: w.to };
+    });
+    patch.offpeak = JSON.stringify(windows);
+  }
+  if (p.filtration_min_hours !== undefined) {
+    var mh = Number(p.filtration_min_hours);
+    check(isFinite(mh) && mh >= 0 && mh <= 24, 'Filtration minimale : de 0 à 24 h');
+    patch.filtration_min_hours = Math.round(mh * 2) / 2;
+  }
   var pool = ctx.store.update('pools', poolId, touched(ctx, patch));
   if (backToService) rescheduleSeason(ctx, pool);
   audit(ctx, 'pool.update', poolId, Object.keys(patch).join(','));
@@ -101,7 +135,9 @@ function getPoolDetails(ctx, poolId) {
   var dash = latestWithColors(ctx, poolId);
   return {
     latest: dash.latest, bands: dash.bands, regime: dash.regime, overrides: dash.overrides, tasks: poolTasks(ctx, p),
-    pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, season_state: p.season_state || 'in_service', shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '' },
+    pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, season_state: p.season_state || 'in_service', shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '',
+      address: p.address || '', latitude: numOrNull(p.latitude), longitude: numOrNull(p.longitude),
+      offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours) },
     role: member.role,
     equipment: currentEquipment(ctx, poolId),
     products: ctx.store.select('products', function (x) { return x.pool_id === poolId; }),

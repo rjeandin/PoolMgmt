@@ -6,6 +6,17 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.5.0] – 2026-12-14
+
+### Ajouté
+- [web] Carte « Météo » sur l'accueil : aujourd'hui et les 3 jours suivants (Open-Meteo, gratuit et sans clé, interrogé par la page ; mis en cache 1 h).
+- [web] Localisation de la piscine (Paramètres → Général) : recherche de la commune ou position actuelle du téléphone. Elle ne sert qu'à la météo et est arrondie à ~100 m.
+- [web] Carte « Conseils » : règles fixes, les valeurs à corriger d'abord. pH, TAC, chlore libre selon le stabilisant, chloramines, redox, stabilisant, phosphates, équilibre de Langelier, dureté, turbidité, chaleur et orages prévus, mesure ancienne. Doses indicatives calculées sur le volume, avec le produit du catalogue ; « Noter ce traitement » pré-remplit la saisie.
+- [web] Carte « Filtration » : durée conseillée (température de l'eau ÷ 2, ajustée selon la chaleur, les orages, la baignade, l'abri et l'état de l'eau), placée d'abord dans les heures creuses, deux plages au plus. Case « Baignade intense aujourd'hui ».
+- [web] Heures creuses (deux plages) et durée minimale de filtration dans Paramètres → Général.
+- [server] `updatePool` accepte `location`, `offpeak`, `filtration_min_hours` (contrôlés) ; `getPoolDetails` les renvoie.
+- [schema] Schéma 5 : colonnes de localisation et de filtration dans `pools`.
+
 ## [0.4.0] – 2026-12-14
 
 ### Ajouté

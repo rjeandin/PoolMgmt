@@ -392,3 +392,63 @@ test('(t) text size and calendar link in settings', async () => {
   assert.match(v, /\?cal=a{32}$/);
   await page.close();
 });
+
+const FORECAST = {
+  current: { temperature_2m: 25, weather_code: 0 },
+  daily: { time: ['2026-07-01', '2026-07-02', '2026-07-03', '2026-07-04'], weather_code: [0, 95, 2, 3], temperature_2m_max: [31, 29, 27, 25],
+    temperature_2m_min: [18, 17, 16, 15], precipitation_sum: [0, 25, 0, 0], precipitation_probability_max: [0, 5, 90, 10], uv_index_max: [8, 7, 4, 5], wind_speed_10m_max: [10, 12, 30, 9] },
+};
+
+test('(u) home: weather, pH advice with dose, filtration in off-peak hours; « Noter ce traitement » pre-fills', async () => {
+  const { page, calls } = await open(dashApi('user', (req) => (req.action === 'getPoolDetails'
+    ? okData({ ...details('user', { latitude: 45.748, longitude: 4.847, address: 'Lyon, France', offpeak: [{ from: '22:30', to: '06:30' }], filtration_min_hours: 2, season_state: 'in_service' }), ...DASH })
+    : null)));
+  let wx = 0;
+  await page.route('https://api.open-meteo.com/**', (r) => { wx++; r.fulfill({ contentType: 'application/json', body: JSON.stringify(FORECAST) }); });
+  await page.reload();
+  await page.locator('.wx-day').first().waitFor();
+  assert.equal(await page.locator('.wx-day').count(), 4);
+  const ph = page.locator('ul.advice li', { hasText: 'pH trop haut' });
+  await ph.waitFor();
+  assert.ok(await ph.evaluate((n) => n.classList.contains('adv-red')));
+  // 100 mL × 4,8 × 4 = 1,9 L
+  assert.match(await ph.textContent(), /1,9 L/);
+  assert.ok(await page.locator('ul.advice li', { hasText: 'Orage' }).count());
+  // 26/2 = 13 + chaleur 31 °C (+2) + orage demain (+2) → 17 h
+  const card = page.locator('section.card', { has: page.getByRole('heading', { name: 'Filtration', exact: true }) });
+  assert.match(await card.textContent(), /17 h \/ jour/);
+  assert.match(await card.textContent(), /22:30 – 06:30/);
+  await card.getByLabel("Baignade intense aujourd'hui").check();
+  await page.waitForFunction(() => /19 h \/ jour/.test(document.body.textContent));
+  await ph.getByRole('button', { name: 'Noter ce traitement' }).click();
+  await page.getByRole('heading', { name: /Nouveau traitement/ }).waitFor();
+  assert.equal(await page.locator('#t-product').inputValue(), 'pr1');
+  assert.equal(await page.locator('#t-qty').inputValue(), '1,9');
+  assert.equal(await page.locator('#t-unit').inputValue(), 'L');
+  assert.equal(await page.locator('#t-reason').inputValue(), 'catch_up');
+  assert.ok(wx >= 1);
+  assert.ok(calls.length);
+  await page.close();
+});
+
+test('(v) settings: find the commune, then save off-peak hours', async () => {
+  const { page, calls } = await open(settingsApi('admin'));
+  await page.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json',
+    body: JSON.stringify({ results: [{ name: 'Lyon', postcodes: ['69001'], admin1: 'Auvergne-Rhône-Alpes', country: 'France', latitude: 45.748457, longitude: 4.84671 }] }) }));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByLabel('Commune').fill('Lyon');
+  await page.getByRole('button', { name: 'Rechercher' }).click();
+  await page.getByRole('button', { name: /Lyon, 69001/ }).click();
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'updatePool' && c.payload.location); i++) await page.waitForTimeout(100);
+  assert.deepEqual(calls.find((c) => c.action === 'updatePool' && c.payload.location).payload.location,
+    { address: 'Lyon, 69001, Auvergne-Rhône-Alpes, France', latitude: 45.7485, longitude: 4.8467 });
+  await page.waitForFunction(() => !document.querySelector('#loc-res li'));
+  await page.getByLabel('Heures creuses 1 : de').fill('22:30');
+  await page.locator('#op-to-0').fill('06:30');
+  await page.getByLabel('Durée minimale de filtration (heures par jour)').fill('3');
+  await page.getByRole('button', { name: 'Enregistrer la filtration' }).click();
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'updatePool' && c.payload.offpeak); i++) await page.waitForTimeout(100);
+  const u = calls.find((c) => c.action === 'updatePool' && c.payload.offpeak).payload;
+  assert.deepEqual([u.offpeak, u.filtration_min_hours], [[{ from: '22:30', to: '06:30' }], 3]);
+  await page.close();
+});
