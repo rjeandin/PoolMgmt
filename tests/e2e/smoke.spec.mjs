@@ -536,3 +536,78 @@ test('(z) products: AI lookup pre-fills the form and lists http sources only', a
   assert.equal(s.payload.product.name, 'Chlorilong Summer');
   await page.close();
 });
+
+const RESTART = { status: 'estimated', threshold: 12, season_state: 'winter', date: '2027-03-18', early: '2027-03-10', late: '2027-03-29', plus_minus: 10,
+  readings: [{ day: '2026-12-01', value: 10.2 }, { day: '2026-12-10', value: 8.8 }], last: { day: '2026-12-10', value: 8.8 },
+  curve: [{ day: '2026-12-11', value: 8.7 }, { day: '2027-03-18', value: 12.1 }], config: { shelter: 'high', cover: 'bubble_opaque', depth: 1.3 },
+  model: { calibrated: false, rmse: null, n: 1 }, normals: 'archive' };
+
+test('(aa) winter home: restart card with date, range and curve; iopool line', async () => {
+  const { page, calls } = await open(dashApi('user', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('user', { season_state: 'winter', restart_alert_days: 14, restart_threshold: 12 }), ...DASH,
+      iopool: { has_key: true, linked: true, title: 'Piscine <b>', last_at: '2026-10-01T08:00:00Z', mode: 'WINTER', status: 'ok', stale: false } });
+    if (req.action === 'restartEstimate') return okData(RESTART);
+    if (req.action === 'iopoolSync') return okData({ imported: false });
+    return null;
+  }));
+  const card = page.locator('section.card', { has: page.getByRole('heading', { name: 'Remise en service' }) });
+  await card.locator('.restart-date').waitFor();
+  assert.match(await card.textContent(), /18 mars/);
+  assert.match(await card.textContent(), /± 10 jours/);
+  assert.match(await card.textContent(), /abri haut, bâche à bulles opaque/);
+  assert.equal(await card.locator('svg polyline.proj').count(), 1);
+  assert.match(await card.textContent(), /14 jours avant/);
+  assert.ok(await page.getByText('Hivernage passif').count());
+  // iopool : titre échappé, sonde en hivernage, import à la demande
+  assert.match(await page.locator('.iopool').textContent(), /Piscine <b>.*sonde en hivernage/s);
+  await page.getByRole('button', { name: 'Importer maintenant' }).click();
+  await waitCall(page, calls, 'iopoolSync');
+  await page.getByText('Pas de nouvelle mesure iopool.').waitFor();
+  // Une seule estimation par visite (cache de session)
+  await page.reload();
+  await card.locator('.restart-date').waitFor();
+  assert.equal(calls.filter((c) => c.action === 'restartEstimate').length, 1);
+  await page.close();
+});
+
+test('(ab) settings: season change with checklist, restart settings, iopool key and pool choice', async () => {
+  let linked = false;
+  const { page, calls } = await open(settingsApi('admin', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('admin', { season_state: 'in_service', restart_threshold: 12, restart_alert_days: 14 }),
+      iopool: { has_key: linked, linked, title: linked ? 'Piscine' : '', last_at: '', mode: '', status: '', stale: false } });
+    if (req.action === 'setIopoolKey') { linked = false; return okData({ pools: [{ id: 'io-1', title: 'Piscine', mode: 'STANDARD', latest: { temp: 24.3 } }] }); }
+    if (req.action === 'linkIopool') { linked = true; return okData({ linked: true }); }
+    return null;
+  }));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByLabel('Nouvel état').selectOption('winter');
+  await page.getByLabel(/Purge du bloc de filtration/).check();
+  await page.getByLabel(/Pose de la bâche/).check();
+  await page.getByLabel('Remarque (facultatif)').fill('Bâche GeoBubble');
+  const before = calls.filter((c) => c.action === 'getPoolDetails').length;
+  await page.getByRole('button', { name: "Changer l'état" }).click();
+  const [u] = await waitCall(page, calls, 'updatePool');
+  for (let i = 0; i < 40 && calls.filter((c) => c.action === 'getPoolDetails').length <= before; i++) await page.waitForTimeout(100);
+  await page.waitForTimeout(300);
+  assert.equal(u.payload.season_state, 'winter');
+  assert.equal(u.payload.season_note, 'Fait : Purge du bloc de filtration et des canalisations, Pose de la bâche (bulles côté eau). Bâche GeoBubble');
+  assert.equal(u.payload.season_date, undefined);
+  await page.getByLabel('Seuil de température (°C)').fill('13,5');
+  await page.getByLabel(/Alerte par e-mail/).fill('21');
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await page.waitForFunction(() => true);
+  for (let i = 0; i < 40 && !calls.some((c) => c.action === 'updatePool' && c.payload.restart_threshold); i++) await page.waitForTimeout(100);
+  const r = calls.find((c) => c.action === 'updatePool' && c.payload.restart_threshold);
+  assert.deepEqual([r.payload.restart_threshold, r.payload.restart_alert_days], [13.5, 21]);
+  // iopool : la clé part au serveur, le champ est vidé, on choisit le bassin
+  await page.getByLabel('Clé API iopool').fill('io-secret-key-123');
+  await page.getByRole('button', { name: 'Enregistrer la clé' }).click();
+  const [k] = await waitCall(page, calls, 'setIopoolKey');
+  assert.equal(k.payload.key, 'io-secret-key-123');
+  await page.getByRole('button', { name: /Piscine · 24,3 °C/ }).click();
+  const [l] = await waitCall(page, calls, 'linkIopool');
+  assert.equal(l.payload.id, 'io-1');
+  await page.getByText('Bassin associé').waitFor();
+  assert.ok(!(await page.content()).includes('io-secret-key-123'));
+  await page.close();
+});

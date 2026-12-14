@@ -40,6 +40,11 @@ function measurementView(row) {
 
 function addMeasurement(ctx, poolId, payload) {
   requirePoolRole(ctx, poolId, 'user');
+  return insertMeasurement(ctx, poolId, payload);
+}
+
+/** Enregistrement d'une mesure, droits déjà vérifiés (saisie) ou import automatique (iopool). */
+function insertMeasurement(ctx, poolId, payload) {
   var p = payload || {};
   check(MEASUREMENT_SOURCES.indexOf(p.source) >= 0, 'Source inconnue');
   var at = entryDate(ctx, p.taken_at);

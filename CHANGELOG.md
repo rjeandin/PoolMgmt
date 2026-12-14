@@ -6,6 +6,24 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.7.0] – 2026-12-14
+
+### Ajouté
+- [web] **Quatre états de saison** : En service, Hivernage actif (filtration réduite), Hivernage passif (filtration coupée), Remise en route. Le changement se fait dans Paramètres → Général, avec une date et une **liste de contrôle** propre à chaque état (purge du bloc, bâche, choc de remise en route…). Il est noté au journal d'entretien (« Changement de saison »).
+- [web] **Carte « Remise en service »** sur l'accueil pendant l'hivernage et la remise en route : date estimée où l'eau atteindra le seuil (12 °C par défaut), fourchette, courbe des relevés et de la projection.
+- [server] **Estimation** par un bilan thermique simple : chaque jour, l'eau se rapproche de la température de l'air et gagne de la chaleur avec l'ensoleillement, selon l'abri, la bâche et la profondeur. Météo Open-Meteo : 92 jours passés et 16 jours de prévisions, puis moyenne des trois dernières années (normales approchées si l'archive est indisponible). Le modèle se **recale sur les relevés** de la piscine dès trois relevés (moindres carrés).
+- [server] **E-mails de remise en service** (déclencheur quotidien existant) : un e-mail X jours avant la date estimée (14 par défaut, réglable), puis un e-mail le jour où un relevé dépasse le seuil, avec la liste de remise en route. Une fois par hivernage.
+- [web] [server] **Sonde iopool** : l'admin enregistre la clé API de son compte iopool (Paramètres → Général), choisit le bassin, et la dernière mesure (température, pH, redox) est importée comme mesure de source « iopool ». Import à la demande (« Importer maintenant ») et toutes les heures avec le nouveau déclencheur `hourlyIopool`. Une mesure n'est importée qu'une fois (horodatage) ; les mesures non valides ou hors plage sont ignorées.
+- [server] Sonde muette plus de 3 jours en saison, ou erreur iopool : signalé sur l'accueil et dans le résumé quotidien des admins.
+- [web] Filtration en hivernage actif : environ température ÷ 3 (2 h au moins), 8 h au moins quand il gèle ; rappel du filtrage continu à la remise en route.
+- [schema] Schéma 7 : colonnes `season_since`, `restart_threshold`, `restart_alert_days`, `restart_alerts`, `iopool_id`, `iopool_title`, `iopool_last_at`, `iopool_mode`, `iopool_status` dans `pools`.
+
+### Sécurité
+- [server] La clé iopool est stockée dans les propriétés du script (`IOPOOL_KEY_<piscine>`), jamais renvoyée à la page.
+
+### Remarque
+- Le format exact des réponses iopool n'a pas pu être vérifié (documentation inaccessible depuis l'environnement de développement) : la lecture est tolérante (`latestMeasure`, `measuredAt` en date ISO ou en secondes).
+
 ## [0.6.0] – 2026-12-14
 
 ### Ajouté

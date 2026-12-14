@@ -79,11 +79,31 @@ function updatePool(ctx, poolId, payload) {
     check(isFinite(v) && v >= 1 && v <= 2000, 'Volume : de 1 à 2000 m³');
     patch.volume_m3 = Math.round(v * 10) / 10;
   }
-  var backToService = false;
+  var backToService = false, seasonEntry = null;
   if (p.season_state !== undefined) {
     check(SEASON_STATES.indexOf(p.season_state) >= 0, 'État de saison inconnu');
-    backToService = p.season_state === 'in_service' && getPool(ctx, poolId).season_state === 'winter';
-    patch.season_state = p.season_state;
+    var prev = getPool(ctx, poolId).season_state || 'in_service';
+    var note = String(p.season_note || '');
+    check(note.length <= 400, 'Liste de contrôle : 400 caractères au plus');
+    if (p.season_state !== prev) {
+      var at = entryDate(ctx, p.season_date);
+      backToService = isWinterState(prev) && !isWinterState(p.season_state);
+      patch.season_state = p.season_state;
+      patch.season_since = at.toISOString();
+      // Entrée en hivernage : les alertes de remise en service repartent de zéro.
+      if (isWinterState(p.season_state) && !isWinterState(prev)) patch.restart_alerts = '';
+      seasonEntry = { type: 'season', taken_at: at.toISOString(), note: 'Saison : ' + SEASON_LABELS[prev] + ' → ' + SEASON_LABELS[p.season_state] + (note ? '. ' + note : '') };
+    }
+  }
+  if (p.restart_threshold !== undefined) {
+    var th = Number(p.restart_threshold);
+    check(isFinite(th) && th >= 5 && th <= 30, 'Seuil de remise en service : de 5 à 30 °C');
+    patch.restart_threshold = Math.round(th * 2) / 2;
+  }
+  if (p.restart_alert_days !== undefined) {
+    var ad = Number(p.restart_alert_days);
+    check(ad === Math.floor(ad) && ad >= 0 && ad <= 120, 'Délai d\'alerte : de 0 à 120 jours');
+    patch.restart_alert_days = ad;
   }
   if (p.shape !== undefined) {
     check(SHAPES.indexOf(p.shape) >= 0, 'Forme inconnue');
@@ -132,6 +152,7 @@ function updatePool(ctx, poolId, payload) {
   }
   var pool = ctx.store.update('pools', poolId, touched(ctx, patch));
   if (backToService) rescheduleSeason(ctx, pool);
+  if (seasonEntry) addMaintenance(ctx, poolId, seasonEntry);
   audit(ctx, 'pool.update', poolId, Object.keys(patch).join(','));
   return pool;
 }
@@ -144,7 +165,9 @@ function getPoolDetails(ctx, poolId) {
     latest: dash.latest, bands: dash.bands, regime: dash.regime, overrides: dash.overrides, tasks: poolTasks(ctx, p),
     pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, season_state: p.season_state || 'in_service', shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '',
       address: p.address || '', latitude: numOrNull(p.latitude), longitude: numOrNull(p.longitude),
-      offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours) },
+      offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours),
+      season_since: String(p.season_since || ''), restart_threshold: restartThreshold(p), restart_alert_days: restartAlertDays(p) },
+    iopool: iopoolView(ctx, p),
     role: member.role,
     ai_enabled: !!(ctx.secrets && aiEnabled(ctx)),
     equipment: currentEquipment(ctx, poolId),

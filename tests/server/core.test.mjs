@@ -15,7 +15,7 @@ test('isCompatible: same major is compatible from 1.0 on', () => {
 });
 
 test('SCHEMA_VERSION is 6 and APP_VERSION is semver', () => {
-  assert.equal(g.SCHEMA_VERSION, 6);
+  assert.equal(g.SCHEMA_VERSION, 7);
   assert.match(g.APP_VERSION, /^\d+\.\d+\.\d+$/);
 });
 

@@ -41,7 +41,7 @@ const fmtN = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
  * @param o.volume   m³
  * @param o.products produits de la piscine
  * @param o.days     prévisions météo (facultatif)
- * @param o.season   'in_service' | 'winter'
+ * @param o.season   'in_service' | 'winter_active' | 'winter' (passif) | 'restart'
  * @param o.now      ms (tests)
  * @returns [{ level: 'red'|'orange'|'info', param, title, text, dose? }] — rouges d'abord.
  */
@@ -53,7 +53,7 @@ export function computeAdvice(o) {
   const out = [];
   const push = (level, param, title, text, d, continuous) => out.push({ level, param, title, text, ...(d ? { dose: d } : {}), ...(continuous && level === 'red' ? { continuous: true } : {}) });
   const oxygen = o.regime === 'active_oxygen_liquid';
-  const winter = o.season === 'winter';
+  const winter = o.season === 'winter' || o.season === 'winter_active';
   const now = o.now ?? Date.now();
 
   if (!V) push('info', 'volume', 'Volume du bassin inconnu', 'Renseignez le volume (Paramètres → Volume) pour obtenir les quantités de produit.');

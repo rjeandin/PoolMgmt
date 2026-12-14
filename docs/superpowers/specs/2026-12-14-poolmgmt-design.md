@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version du document | 0.5.0 |
+| Version du document | 0.6.0 |
 | Date | 2026-12-14 |
 | Statut | Brouillon à valider |
 | Dépôt | https://github.com/rjeandin/PoolMgmt (public) |
@@ -252,6 +252,7 @@ La liste est extensible depuis `targets` sans changer le code.
     - Il **se recale automatiquement** sur les relevés réels de la piscine, par moindres carrés sur les derniers relevés, dès qu'il y en a au moins trois.
   - **Sortie** : « 12 °C atteint vers le JJ/MM (fourchette ± N jours) ». Le seuil est réglable (12 °C par défaut). Une courbe montre les relevés passés et la projection.
   - **E-mail d'alerte** : envoyé **X jours ou semaines** avant la date estimée (réglable par l'admin), puis le jour où un relevé dépasse le seuil. Il contient la liste de remise en route.
+  - **Réalisé en v0.7.0** : états codés `in_service`, `winter_active`, `winter` (hivernage passif, nom conservé pour les données existantes) et `restart`. Coefficients par défaut par abri et bâche, divisés par la profondeur moyenne ; recalage par grille (facteurs sur l'échange et le gain solaire) sur les écarts entre relevés successifs ; fourchette = projections avec l'air à ±1,5 °C et le soleil à ±15 %. Calcul côté serveur, partagé par l'accueil et le résumé quotidien.
   - **Rappel de relevé** pendant l'hivernage : une tâche « relever la température de l'eau » tous les N jours (réglable). Plus elle est fréquente, plus l'estimation est juste.
 
 ### 6.9 Paramètres (admin)
@@ -331,6 +332,7 @@ Voir § 6.6. Ni clé ni coût.
 - **Réglage par piscine** : la clé est saisie par l'admin et stockée côté serveur, puis il associe le bassin iopool.
 - **Déclencheur horaire** : récupère la dernière mesure (pH, ORP, température) et crée une mesure de source `iopool` **si elle est nouvelle** (dédoublonnage par horodatage).
 - **Pas de mise en pause manuelle nécessaire** : quand la sonde est en hivernage, l'API ne renvoie rien de nouveau et rien n'est créé. Si les données n'ont pas changé depuis plus de N jours en saison, l'application le signale.
+- **Réalisé en v0.7.0** : lecture tolérante (`latestMeasure.temperature/ph/orp/isValid/measuredAt`, date ISO ou en secondes), mesures non valides ou hors plage ignorées, sonde muette signalée après 3 jours en saison (sauf si iopool indique `WINTER`). Clé dans `IOPOOL_KEY_<piscine>`. Déclencheur `hourlyIopool`.
 - **Si l'API change ou échoue**, on journalise l'erreur et on prévient l'admin par le récapitulatif. Les autres fonctions continuent de marcher.
 
 ### 8.3 Fournisseurs d'IA

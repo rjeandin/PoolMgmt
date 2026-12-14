@@ -7,7 +7,7 @@ const len = (w) => ((toMin(w.to) - toMin(w.from) + 1440) % 1440) || 1440;
 /**
  * @param o.waterTemp  température de l'eau (°C) ou null
  * @param o.days       prévisions (weather.js) ; o.days[0] = aujourd'hui
- * @param o.season     'in_service' | 'winter'
+ * @param o.season     'in_service' | 'winter_active' | 'winter' (passif) | 'restart'
  * @param o.minHours   minimum par jour (2 par défaut)
  * @param o.offpeak    [{from:'22:30', to:'06:30'}] (deux au plus)
  * @param o.bathing    baignade intense aujourd'hui
@@ -18,6 +18,15 @@ export function computeFiltration(o) {
   const reasons = [];
   if (o.season === 'winter') return { hours: 0, reasons: ['Hivernage passif : filtration arrêtée'], slots: [] };
   const today = o.days?.[0] || null;
+  if (o.season === 'winter_active') {
+    // Hivernage actif : environ température ÷ 3, la nuit ; davantage quand il gèle.
+    const w = typeof o.waterTemp === 'number' ? o.waterTemp : 9;
+    let h = Math.max(2, Math.round((w / 3) * 2) / 2);
+    reasons.push(`Hivernage actif : eau à ${String(w).replace('.', ',')} °C ÷ 3 (2 h au moins)`);
+    const frost = (o.days || []).slice(0, 2).some((d) => d.tmin !== null && d.tmin !== undefined && d.tmin <= -3);
+    if (frost) { h = Math.max(h, 8); reasons.push('Gel annoncé : faites tourner la filtration la nuit (mode hors-gel), 8 h au moins'); }
+    return { hours: h, reasons, slots: placeSlots(h, o.offpeak || []) };
+  }
   let temp = typeof o.waterTemp === 'number' ? o.waterTemp : null;
   if (temp === null && today && today.tmax !== null && today.tmin !== null) {
     temp = Math.round(((today.tmax + today.tmin) / 2) * 10) / 10;
@@ -36,6 +45,7 @@ export function computeFiltration(o) {
   const min = Number.isFinite(o.minHours) ? o.minHours : 2;
   if (hours < min) { hours = min; reasons.push(`Minimum réglé : ${min} h`); }
   if (o.continuous) { hours = 24; reasons.push(`${o.continuous} : filtration continue 24 h à 48 h`); }
+  if (o.season === 'restart' && !o.continuous) reasons.push('Remise en route : 24 à 48 h en continu après le traitement choc, puis ce rythme');
   hours = Math.min(24, Math.round(hours * 2) / 2);
   return { hours, reasons, slots: placeSlots(hours, o.offpeak || []) };
 }

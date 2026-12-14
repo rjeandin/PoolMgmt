@@ -39,3 +39,13 @@ test('placeSlots : deux fenêtres creuses, pas de troisième plage', () => {
   assert.deepEqual(s[1], { from: '12:00', to: '19:00' });
   assert.deepEqual(placeSlots(4, []), [{ from: '13:00', to: '17:00' }]);
 });
+
+test('hivernage actif : température ÷ 3, 2 h au moins, plus par gel', () => {
+  assert.equal(computeFiltration({ season: 'winter_active', waterTemp: 9 }).hours, 3);
+  assert.equal(computeFiltration({ season: 'winter_active', waterTemp: 4 }).hours, 2);
+  const g = computeFiltration({ season: 'winter_active', waterTemp: 6, days: [{ tmax: 1, tmin: -6, code: 71, rain: 0 }] });
+  assert.equal(g.hours, 8);
+  assert.ok(g.reasons.some((r) => /Gel annoncé/.test(r)));
+  const r = computeFiltration({ season: 'restart', waterTemp: 13 });
+  assert.ok(r.reasons.some((x) => /Remise en route/.test(x)));
+});

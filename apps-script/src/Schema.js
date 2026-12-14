@@ -36,6 +36,8 @@ var PARTITION_SCHEMA = 2;
 var POOL_COLUMNS_V2 = ['shape', 'dimensions', 'photo_id'];
 // Schéma 5 : localisation (météo) et filtration
 var POOL_COLUMNS_V5 = ['address', 'latitude', 'longitude', 'offpeak', 'filtration_min_hours'];
+// Schéma 7 : saisons (date, seuil et alerte de remise en service) et iopool
+var POOL_COLUMNS_V7 = ['season_since', 'restart_threshold', 'restart_alert_days', 'restart_alerts', 'iopool_id', 'iopool_title', 'iopool_last_at', 'iopool_mode', 'iopool_status'];
 
 /** Migrations ordonnées et idempotentes. `to` = version de schéma atteinte. */
 var MIGRATIONS = [
@@ -81,6 +83,12 @@ var MIGRATIONS = [
     to: 6,
     run: function (store) {
       store.ensureTable('ai_usage', TABLES.ai_usage);
+    },
+  },
+  {
+    to: 7,
+    run: function (store) {
+      store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2, POOL_COLUMNS_V5, POOL_COLUMNS_V7));
     },
   },
 ];

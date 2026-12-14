@@ -3,7 +3,8 @@ import { EQUIPMENT_LABELS } from './settings.js';
 import { loadImages } from './photo.js';
 import { smartCards } from './smart.js';
 import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
-import { TASK_STATUS, frDay } from '../labels.js';
+import { TASK_STATUS, SEASON_STATES, isWinter, frDay } from '../labels.js';
+import { seasonCard, showSeasonCard, iopoolLine } from './season.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -54,7 +55,7 @@ export async function poolHomeView(el, app, { poolId }) {
   const canWrite = p.role !== 'reader';
   mount(el, html`<h1>${p.name}</h1>
     ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : ''}
-    ${pool.season_state === 'winter' ? html`<p class="pill">❄️ Hivernage</p>` : ''}
+    ${pool.season_state && pool.season_state !== 'in_service' ? html`<p class="pill">${isWinter(pool.season_state) ? '❄️' : '🌱'} ${SEASON_STATES[pool.season_state]}</p>` : ''}
     <p class="error" id="err"></p>
     <div class="row big-actions">
       ${canWrite ? html`<button data-on="click:measure">+ Mesure</button><button data-on="click:go" data-view="treatment">+ Traitement</button><button data-on="click:go" data-view="maintenance">+ Entretien</button>` : ''}
@@ -74,7 +75,9 @@ export async function poolHomeView(el, app, { poolId }) {
           <small class="muted">${age(l.taken_at)} · ${SOURCES[l.source] || l.source}</small></div>`;
       })}</div>` : html`<p class="muted">Aucune mesure pour l'instant.${canWrite ? ' Appuyez sur « + Mesure ».' : ''}</p>`}
       ${latest.aspect ? html`<p>Aspect : ${latest.aspect.value}</p>` : ''}
+      ${iopoolLine(d?.iopool, canWrite)}
     </section>
+    <div id="season"></div>
     <div id="smart"></div>
     <section class="card"><p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span>
       ${pool.volume_m3 ? html` · Volume : <strong>${String(pool.volume_m3).replace('.', ',')} m³</strong>` : ''}</p>
@@ -88,11 +91,19 @@ export async function poolHomeView(el, app, { poolId }) {
     async done(e, n) {
       try { await app.api.call('completeTask', { poolId, id: n.dataset.id }); await poolHomeView(el, app, { poolId }); } catch (x) { showError(el, x.message); }
     },
+    async iosync() {
+      try {
+        const r = await app.api.call('iopoolSync', { poolId });
+        if (!r.imported) showError(el, 'Pas de nouvelle mesure iopool.');
+        else await poolHomeView(el, app, { poolId });
+      } catch (x) { showError(el, x.message); }
+    },
     history: () => app.go('history', { poolId }),
     settings: () => app.go('settings', { poolId }),
     members: () => app.go('members', { poolId }),
     back: () => app.go('pools'),
   });
+  if (d && showSeasonCard(pool.season_state)) seasonCard(el.querySelector('#season'), app, poolId, d, canWrite);
   if (d) smartCards(el.querySelector('#smart'), app, poolId, { ...d, role: p.role }, canWrite);
   loadImages(el, app, poolId);
 }

@@ -1,6 +1,8 @@
 // Tâches périodiques, saison, résumé quotidien par e-mail, agenda iCalendar (spec §§ 6.4, 6.11).
 var TASK_SEASONS = ['in_service', 'winter', 'always'];
-var SEASON_STATES = ['in_service', 'winter'];
+// 'winter' = hivernage passif (filtration coupée), nom gardé pour les données existantes.
+var SEASON_STATES = ['in_service', 'winter_active', 'winter', 'restart'];
+function isWinterState(s) { return s === 'winter' || s === 'winter_active'; }
 var DEFAULT_TASKS = [
   ['Lavage du filtre', 'filter_wash', 7, 'in_service'],
   ['Nettoyage des paniers', 'baskets', 7, 'in_service'],
@@ -44,7 +46,7 @@ function seedTasks(ctx, store, poolId) {
 
 function taskStatus(t, today, seasonState) {
   var bool = function (x) { return x === true || x === 'true' || x === 'TRUE'; };
-  var winter = seasonState === 'winter';
+  var winter = isWinterState(seasonState);
   if (!bool(t.enabled) || (t.season === 'in_service' && winter) || (t.season === 'winter' && !winter)) return 'suspended';
   if (t.next_due < today) return 'overdue';
   if (t.next_due <= addDays(today, 2)) return 'due';
@@ -141,28 +143,36 @@ function rescheduleSeason(ctx, pool) {
     .forEach(function (t) { ctx.store.update('tasks', t.id, touched(ctx, { next_due: nextDue(t, today) })); });
 }
 
-/** Résumé quotidien : un e-mail par personne avec ses tâches en retard (tâches avec e-mail activé). */
+/** Résumé quotidien : un e-mail par personne avec ses tâches en retard (tâches avec e-mail activé) et, pour les admins, l'état d'iopool. */
 function runDailyDigest(ctx) {
   var perPerson = {};
   ctx.store.select('pools').forEach(function (pool) {
     var late = poolTasks(ctx, pool).filter(function (t) { return t.status === 'overdue' && t.email; });
-    if (!late.length) return;
+    var io = iopoolView(ctx, pool);
+    var notices = [];
+    if (io.linked && io.status && io.status !== 'ok') notices.push('iopool : ' + io.status);
+    else if (io.stale) notices.push('iopool : aucune nouvelle mesure depuis ' + (io.last_at ? 'le ' + frDay(localDay(new Date(io.last_at), pool.timezone)) : 'l\'association') + ' (sonde en panne ou hors réseau ?)');
+    if (!late.length && !notices.length) return;
     ctx.store.select('members', function (m) { return m.pool_id === pool.id && m.status === 'active' && m.role !== 'reader'; }).forEach(function (m) {
       var acc = ctx.store.select('accounts', function (a) { return a.email === m.email && a.state === 'approved'; })[0];
       if (!acc) return;
-      (perPerson[m.email] = perPerson[m.email] || []).push({ pool: pool.name, tasks: late });
+      var mine = m.role === 'admin' ? notices : [];
+      if (!late.length && !mine.length) return;
+      (perPerson[m.email] = perPerson[m.email] || []).push({ pool: pool.name, tasks: late, notices: mine });
     });
   });
   var sent = 0;
   Object.keys(perPerson).forEach(function (email) {
-    var lines = ['Bonjour,', '', 'Tâches en retard :', ''];
+    var hasLate = perPerson[email].some(function (x) { return x.tasks.length; });
+    var lines = ['Bonjour,', ''];
     perPerson[email].forEach(function (x) {
       lines.push(x.pool + ' :');
-      x.tasks.forEach(function (t) { lines.push('  - ' + t.title + ' (prévue le ' + t.next_due + ')'); });
+      x.tasks.forEach(function (t) { lines.push('  - En retard : ' + t.title + ' (prévue le ' + t.next_due + ')'); });
+      x.notices.forEach(function (n) { lines.push('  - ' + n); });
       lines.push('');
     });
     lines.push('Ouvrir PoolMgmt : ' + (ctx.config.appUrl || ''));
-    ctx.mailer.send({ to: email, subject: 'PoolMgmt – tâches en retard', body: lines.join('\n') });
+    ctx.mailer.send({ to: email, subject: hasLate ? 'PoolMgmt – tâches en retard' : 'PoolMgmt – à vérifier', body: lines.join('\n') });
     sent++;
   });
   return sent;

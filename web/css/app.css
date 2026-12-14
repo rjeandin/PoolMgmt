@@ -118,3 +118,8 @@ ul.plain li { margin: .3rem 0; }
 .expert h3 { margin: .8rem 0 .2rem; font-size: 1.02em; }
 .expert p { margin: .2rem 0; }
 .small { font-size: .85em; }
+svg.chart polyline.proj { stroke-dasharray: 4 3; stroke: #6b7c8a; }
+svg.chart .thr { stroke: var(--ok); stroke-width: 1; stroke-dasharray: 2 2; }
+.restart-date { font-size: 1.3rem; font-weight: 600; margin: .2rem 0; }
+.checklist label { display: flex; gap: .5rem; align-items: flex-start; font-weight: normal; margin: .25rem 0; }
+.checklist input { width: auto; margin-top: .2rem; }

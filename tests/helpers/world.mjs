@@ -15,7 +15,7 @@ export function world(start = '2026-12-14T10:00:00Z') {
   const http = { calls: [], handler: () => ({ status: 500, text: '' }) };
   const base = {
     secrets: { get: (k) => (secrets.has(k) ? secrets.get(k) : null), set: (k, v) => secrets.set(k, String(v)), del: (k) => secrets.delete(k) },
-    http: { fetch: (url, o) => { http.calls.push({ url, ...o, body: JSON.parse(o.payload) }); return http.handler(url, o); } },
+    http: { fetch: (url, o = {}) => { http.calls.push({ url, ...o, body: o.payload ? JSON.parse(o.payload) : null }); return http.handler(url, o); } },
     withLock: (fn) => fn(),
     store,
     now: () => new Date(clock.t),

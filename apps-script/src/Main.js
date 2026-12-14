@@ -24,6 +24,20 @@ function dailyDigest() {
     var ctx = buildContext();
     ctx.actor = 'system';
     console.log('Résumé envoyé à ' + runDailyDigest(ctx) + ' personne(s)');
+    console.log('Alertes de remise en service : ' + runSeasonAlerts(ctx) + ' piscine(s)');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** À lancer chaque heure par un déclencheur (Apps Script → Déclencheurs → hourlyIopool, toutes les heures). */
+function hourlyIopool() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try {
+    var ctx = buildContext();
+    ctx.actor = 'system';
+    console.log('iopool : ' + runIopoolImport(ctx) + ' mesure(s) importée(s)');
   } finally {
     lock.releaseLock();
   }
@@ -96,9 +110,18 @@ function buildContext() {
     },
     http: {
       fetch: function (url, o) {
-        var r = UrlFetchApp.fetch(url, { method: o.method, contentType: o.contentType, headers: o.headers, payload: o.payload, muteHttpExceptions: true });
+        var opt = { method: o.method || 'get', muteHttpExceptions: true };
+        if (o.contentType) opt.contentType = o.contentType;
+        if (o.headers) opt.headers = o.headers;
+        if (o.payload !== undefined) opt.payload = o.payload;
+        var r = UrlFetchApp.fetch(url, opt);
         return { status: r.getResponseCode(), text: r.getContentText() };
       },
+    },
+    // Cache de la météo (6 h au plus, limite d'Apps Script).
+    cache: {
+      get: function (k) { return CacheService.getScriptCache().get(k); },
+      put: function (k, v, s) { CacheService.getScriptCache().put(k, v, Math.min(s, 21600)); },
     },
     // Verrou court pour les compteurs IA (les appels IA, longs, ne prennent pas le verrou global).
     withLock: function (fn) {
@@ -128,7 +151,7 @@ function buildContext() {
 
 // Sans verrou global : les lectures pures, et les appels IA (longs) qui prennent un verrou court pour leurs compteurs.
 var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true, listMeasurements: true, listJournal: true,
-  aiReadImage: true, aiExpert: true, aiLookup: true, aiTest: true };
+  aiReadImage: true, aiExpert: true, aiLookup: true, aiTest: true, restartEstimate: true, listIopoolPools: true };
 
 function schemaUpToDate() {
   return props().getProperty('SCHEMA_APPLIED') === String(SCHEMA_VERSION);

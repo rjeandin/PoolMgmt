@@ -2,7 +2,7 @@
 var TREATMENT_UNITS = ['mL', 'L', 'g', 'kg', 'galet', 'dose'];
 var TREATMENT_REASONS = ['maintenance', 'catch_up', 'shock', 'preventive', 'wintering', 'restart'];
 var MAINTENANCE_TYPES = ['filter_wash', 'baskets', 'vacuum', 'brush', 'robot', 'top_up', 'shelter_open', 'shelter_close',
-  'cover_on', 'cover_off', 'probe_check', 'probe_calibration', 'container_change', 'full_analysis', 'purge', 'other'];
+  'cover_on', 'cover_off', 'probe_check', 'probe_calibration', 'container_change', 'full_analysis', 'purge', 'season', 'other'];
 var CHLORINE_CATS = ['chlorine_shock', 'chlorine_slow'];
 var OXYGEN_CATS = ['active_oxygen', 'active_oxygen_activator'];
 

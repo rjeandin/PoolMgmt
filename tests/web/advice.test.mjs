@@ -92,3 +92,8 @@ test('pH− poudre seule : dose en poudre ; plage de chlore sans maximum orange 
   // 1,8 × 48 × (1,5 − 0,5) = 86,4 g → 90 g (arrondi à 10 g)
   assert.deepEqual([fc.dose.quantity, fc.dose.unit], [90, 'g']);
 });
+
+test('hivernage actif : mêmes règles qu\'en hivernage passif', () => {
+  const w = computeAdvice({ ...base, season: 'winter_active', latest: L({ ph: [7.6, 'orange'] }) });
+  assert.ok(!w.some((x) => x.param === 'ph'));
+});

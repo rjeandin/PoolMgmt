@@ -3,7 +3,7 @@ import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
 import { geocode } from '../weather.js';
 import { PARAMS, fmt } from '../params.js';
-import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
+import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, CHECKLISTS, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
 
 const TABS = { general: 'Général', volume: 'Volume', equipment: 'Équipements', products: 'Produits', targets: 'Plages', tasks: 'Tâches' };
 
@@ -120,15 +120,34 @@ const RENDER = {
 
   async general(root, ctx) {
     const { pool } = ctx.d;
+    const io = ctx.d.iopool || {};
+    const cur = pool.season_state || 'in_service';
+    const suggested = { in_service: 'winter', winter_active: 'restart', winter: 'restart', restart: 'in_service' }[cur];
+    const todayIso = new Date().toLocaleDateString('sv-SE');
     mount(root, html`<section class="card">
       <form data-on="submit:save">
         <label for="pname">Nom</label><input id="pname" name="name" maxlength="60" required value="${pool.name}" ${ctx.admin ? '' : 'disabled'}>
         ${ctx.admin ? html`<button type="submit">Enregistrer le nom</button>` : ''}
       </form></section>
       <section class="card"><h2>Saison</h2>
+        <p>État actuel : <strong>${SEASON_STATES[cur]}</strong>${pool.season_since ? ` depuis le ${new Date(pool.season_since).toLocaleDateString('fr-FR')}` : ''}.</p>
         <p class="muted">En hivernage, les tâches « en saison » sont suspendues et les tâches d'hivernage (relevé de température) prennent le relais.</p>
-        <label for="season">État</label>
-        <select id="season" data-on="change:season" ${ctx.admin ? '' : 'disabled'}>${Object.entries(SEASON_STATES).map(([k, l]) => html`<option value="${k}" ${k === (pool.season_state || 'in_service') ? 'selected' : ''}>${l}</option>`)}</select>
+        ${ctx.admin ? html`<form data-on="submit:season">
+          <label for="season-to">Nouvel état</label>
+          <select id="season-to" data-on="change:seasonto">${Object.entries(SEASON_STATES).filter(([k]) => k !== cur).map(([k, l]) => html`<option value="${k}" ${k === suggested ? 'selected' : ''}>${l}</option>`)}</select>
+          <label for="season-date">Date du changement</label><input type="date" id="season-date" value="${todayIso}" max="${todayIso}">
+          <fieldset class="checklist" id="season-list"></fieldset>
+          <label for="season-note">Remarque (facultatif)</label><input id="season-note" maxlength="150">
+          <button type="submit">Changer l'état</button>
+        </form>` : ''}
+      </section>
+      <section class="card"><h2>Remise en service</h2>
+        <p class="muted">Pendant l'hivernage, l'accueil estime la date où l'eau atteindra ce seuil, d'après vos relevés de température et la météo.</p>
+        <form data-on="submit:restart">
+          <label for="rs-th">Seuil de température (°C)</label><input id="rs-th" inputmode="decimal" value="${String(pool.restart_threshold ?? 12).replace('.', ',')}" ${ctx.admin ? '' : 'disabled'}>
+          <label for="rs-days">Alerte par e-mail, jours avant la date estimée (0 = aucune)</label><input id="rs-days" inputmode="numeric" value="${pool.restart_alert_days ?? 14}" ${ctx.admin ? '' : 'disabled'}>
+          ${ctx.admin ? html`<button type="submit">Enregistrer</button>` : ''}
+        </form>
       </section>
       <section class="card"><h2>Localisation</h2>
         <p class="muted">Sert uniquement à la météo. La position est arrondie à environ 100 m.</p>
@@ -151,6 +170,19 @@ const RENDER = {
           ${ctx.admin ? html`<button type="submit">Enregistrer la filtration</button>` : ''}
         </form>
       </section>
+      ${ctx.admin ? html`<section class="card"><h2>Sonde iopool</h2>
+        <p>${io.linked ? html`Bassin associé : <strong>${io.title}</strong>${io.last_at ? ` · dernière mesure ${new Date(io.last_at).toLocaleString('fr-FR')}` : ''}${io.status && io.status !== 'ok' ? html`<br><span class="error">${io.status}</span>` : ''}`
+          : io.has_key ? 'Clé enregistrée, aucun bassin associé.' : html`<span class="muted">Non configurée.</span>`}</p>
+        <p class="muted">La clé se trouve dans l'application iopool (Réglages, en bas). Elle reste sur le serveur et n'est jamais réaffichée. Import automatique toutes les heures si le déclencheur <code>hourlyIopool</code> est installé.</p>
+        <form data-on="submit:iokey" class="row">
+          <input id="io-key" class="grow" type="password" autocomplete="off" aria-label="Clé API iopool" placeholder="${io.has_key ? 'Nouvelle clé (facultatif)' : 'Clé API iopool'}" maxlength="200">
+          <button type="submit" class="secondary">Enregistrer la clé</button></form>
+        <div id="io-list"></div>
+        <div class="row">
+          ${io.has_key ? html`<button type="button" class="secondary" data-on="click:iolist">Choisir le bassin</button>` : ''}
+          ${io.linked ? html`<button type="button" class="secondary" data-on="click:iosync">Importer maintenant</button><button type="button" class="secondary" data-on="click:iounlink">Dissocier</button>` : ''}
+          ${io.has_key ? html`<button type="button" class="secondary" data-on="click:iodel">Supprimer la clé</button>` : ''}
+        </div></section>` : ''}
       <section class="card"><h2>Photo de la piscine</h2>
         ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
         ${ctx.admin ? photoPicker('pool') : ''}
@@ -162,6 +194,21 @@ const RENDER = {
           <input id="confirm-name" name="confirmName" autocomplete="off" required>
           <button type="submit" class="danger">Supprimer définitivement</button>
         </form></section>` : ''}`);
+    function drawChecklist() {
+      const box = root.querySelector('#season-list');
+      if (!box) return;
+      const to = root.querySelector('#season-to').value;
+      mount(box, html`<legend>Liste de contrôle (cochez ce qui est fait)</legend>${(CHECKLISTS[to] || []).map((item, i) => html`<label for="ck-${i}"><input type="checkbox" id="ck-${i}" value="${item}"> ${item}</label>`)}`);
+    }
+    drawChecklist();
+    function showIopool(list) {
+      const box = root.querySelector('#io-list');
+      mount(box, list.length ? html`<p>Bassins iopool de ce compte :</p><ul class="plain">${list.map((x) => html`<li><button type="button" class="small secondary" data-on="click:iopick" data-id="${x.id}">${x.title}${x.latest && x.latest.temp !== null ? ` · ${String(x.latest.temp).replace('.', ',')} °C` : ''}${x.mode ? ` · ${x.mode}` : ''}</button></li>`)}</ul>`
+        : html`<p class="muted">Aucun bassin sur ce compte iopool.</p>`);
+      bind(box, { async iopick(e, n) {
+        try { await ctx.app.api.call('linkIopool', { poolId: ctx.poolId, id: n.dataset.id }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      } });
+    }
     const saveLoc = async (location) => {
       try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, location }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
     };
@@ -191,8 +238,38 @@ const RENDER = {
         if (!Number.isFinite(min)) return showError(ctx.el, 'Durée minimale : nombre attendu');
         try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, offpeak, filtration_min_hours: min }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
       },
-      async season(e) {
-        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, season_state: e.target.value }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      seasonto: drawChecklist,
+      async season() {
+        const to = root.querySelector('#season-to').value;
+        const day = root.querySelector('#season-date').value;
+        const done = [...root.querySelectorAll('#season-list input:checked')].map((i) => i.value);
+        const note = root.querySelector('#season-note').value.trim();
+        const season_note = [done.length ? `Fait : ${done.join(', ')}` : '', note].filter(Boolean).join('. ').slice(0, 400);
+        const season_date = day && day !== todayIso ? new Date(`${day}T12:00:00`).toISOString() : undefined;
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, season_state: to, season_date, season_note }); await ctx.app.boot(ctx.poolId, false); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      },
+      async restart() {
+        const th = parseNum(root.querySelector('#rs-th').value), days = parseNum(root.querySelector('#rs-days').value);
+        if (!Number.isFinite(th) || !Number.isFinite(days)) return showError(ctx.el, 'Nombre attendu');
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, restart_threshold: th, restart_alert_days: days }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      },
+      async iokey() {
+        const key = root.querySelector('#io-key').value.trim();
+        if (!key) return showError(ctx.el, 'Saisissez la clé iopool');
+        try { const r = await ctx.app.api.call('setIopoolKey', { poolId: ctx.poolId, key }); root.querySelector('#io-key').value = ''; showIopool(r.pools); } catch (x) { fail(ctx)(x); }
+      },
+      async iolist() {
+        try { showIopool((await ctx.app.api.call('listIopoolPools', { poolId: ctx.poolId })).pools); } catch (x) { fail(ctx)(x); }
+      },
+      async iosync() {
+        try { const r = await ctx.app.api.call('iopoolSync', { poolId: ctx.poolId }); if (!r.imported) showError(ctx.el, 'Pas de nouvelle mesure iopool.'); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      },
+      async iounlink() {
+        try { await ctx.app.api.call('linkIopool', { poolId: ctx.poolId, id: null }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      },
+      async iodel() {
+        if (!confirm('Supprimer la clé iopool ? Les mesures déjà importées sont conservées.')) return;
+        try { await ctx.app.api.call('setIopoolKey', { poolId: ctx.poolId, key: null }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
       },
       async del(e) {
         const confirmName = formData(e.target).confirmName;

@@ -46,6 +46,11 @@ var ACTIONS = {
   aiReadImage: function (ctx, p) { return aiReadImage(ctx, p.poolId, p.id); },
   aiExpert: function (ctx, p) { return aiExpert(ctx, p.poolId, p); },
   aiLookup: function (ctx, p) { return aiLookup(ctx, p.poolId, p); },
+  restartEstimate: function (ctx, p) { return restartEstimate(ctx, p.poolId); },
+  setIopoolKey: function (ctx, p) { return setIopoolKey(ctx, p.poolId, p.key === null ? null : p.key); },
+  listIopoolPools: function (ctx, p) { return listIopoolPools(ctx, p.poolId); },
+  linkIopool: function (ctx, p) { return linkIopool(ctx, p.poolId, p.id === null ? null : p.id); },
+  iopoolSync: function (ctx, p) { return iopoolSync(ctx, p.poolId); },
 };
 
 /** deps = {verify(idToken) → {email, name}} */
