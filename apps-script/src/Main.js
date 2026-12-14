@@ -8,7 +8,8 @@ function doGet() {
 function doPost(e) {
   var req;
   try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { req = {}; }
-  var needsLock = req.action !== 'version' && req.action !== 'me';
+  // « me » écrit aussi (dernière connexion, compte du propriétaire) : verrou pour toute action sauf version.
+  var needsLock = req.action !== 'version';
   var lock = LockService.getScriptLock();
   if (needsLock && !lock.tryLock(10000)) {
     return json({ ok: false, error: { code: 'INTERNAL', message: 'Serveur occupé, réessayez' }, serverVersion: APP_VERSION });

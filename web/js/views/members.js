@@ -1,4 +1,4 @@
-import { html, mount, bind, formData } from '../dom.js';
+import { html, mount, bind, formData, showError } from '../dom.js';
 import { roleLabel } from './pools.js';
 
 const ROLES = ['admin', 'user', 'reader'];
@@ -26,7 +26,7 @@ export async function membersView(el, app, { poolId }) {
         <button type="submit">Inviter</button>
       </form></section>` : ''}
     <button class="secondary" data-on="click:back">Retour</button>`);
-  const err = (e) => { el.querySelector('#err').textContent = e.message; };
+  const err = (e) => { showError(el, e.message); };
   const reload = () => membersView(el, app, { poolId });
   bind(el, {
     back: () => app.go('pool', { poolId }),

@@ -1,4 +1,4 @@
-import { html, mount, bind, formData } from '../dom.js';
+import { html, mount, bind, formData, showError } from '../dom.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -25,7 +25,7 @@ export function poolsView(el, app) {
       try {
         const p = await app.api.call('createPool', { name: f.name.trim(), volume_m3: Number(f.volume_m3) });
         await app.boot(p.id);
-      } catch (err) { el.querySelector('#err').textContent = err.message; }
+      } catch (err) { showError(el, err.message); }
     },
   });
 }

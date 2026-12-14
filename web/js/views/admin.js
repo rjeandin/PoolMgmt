@@ -1,4 +1,4 @@
-import { html, mount, bind, formData } from '../dom.js';
+import { html, mount, bind, formData, showError } from '../dom.js';
 
 const TABS = { requests: 'Demandes', accounts: 'Comptes', invite: 'Inviter', pools: 'Piscines' };
 const STATE = { pending: 'en attente', approved: 'validé', refused: 'refusé', suspended: 'suspendu' };
@@ -10,7 +10,7 @@ export async function adminView(el, app, { tab = 'requests' } = {}) {
     <div class="tabs">${Object.entries(TABS).map(([k, label]) => html`<button class="${k === tab ? 'active' : ''}" data-on="click:tab" data-tab="${k}">${label}</button>`)}</div>
     <p class="error" id="err"></p>${body}`);
   const reload = () => adminView(el, app, { tab });
-  const act = (action, payload) => app.api.call(action, payload).then(reload, (e) => { el.querySelector('#err').textContent = e.message; });
+  const act = (action, payload) => app.api.call(action, payload).then(reload, (e) => { showError(el, e.message); });
   bind(el, {
     tab: (e, n) => adminView(el, app, { tab: n.dataset.tab }),
     approve: (e, n) => act('approveAccount', { email: n.dataset.email }),

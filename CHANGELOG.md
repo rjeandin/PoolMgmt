@@ -19,3 +19,5 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 - Jeton Google vérifié côté serveur à chaque requête (audience, émetteur, expiration, e-mail vérifié) ; état du compte et rôle relus à chaque requête.
 - Aucune clé dans le dépôt public : contrôle automatique (`check-secrets`) en local et en CI.
 - Textes affichés échappés (protection contre l'injection de HTML).
+- Valeurs écrites dans Google Sheets forcées en texte (aucune formule ni conversion), mise à jour cellule par cellule (pas d'écrasement entre requêtes simultanées), contenu HTML de confiance réservé aux gabarits internes.
+- Une demande d'accès répétée n'envoie qu'un seul e-mail au propriétaire.

@@ -1,4 +1,12 @@
 // Imitation minimale de SpreadsheetApp.Spreadsheet pour les tests de SheetStore.
+// Comme Google Sheets : ' force le texte, = devient une formule, les nombres sont convertis.
+function sheetsParse(x) {
+  if (typeof x !== 'string') return x;
+  if (x.startsWith("'")) return x.slice(1);
+  if (x.startsWith('=')) return '#FORMULE#';
+  if (/^-?\d+(\.\d+)?$/.test(x)) return Number(x);
+  return x;
+}
 class FakeRange {
   constructor(sheet, r, c, nr, nc) { Object.assign(this, { sheet, r, c, nr, nc }); }
   getValues() {
@@ -13,7 +21,7 @@ class FakeRange {
     if (values.length !== this.nr || values.some((v) => v.length !== this.nc)) throw new Error('dimension mismatch');
     values.forEach((v, i) => {
       const row = (this.sheet.data[this.r - 1 + i] ||= []);
-      v.forEach((x, j) => { row[this.c - 1 + j] = x; });
+      v.forEach((x, j) => { row[this.c - 1 + j] = sheetsParse(x); });
     });
     return this;
   }

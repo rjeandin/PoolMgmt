@@ -49,11 +49,13 @@ function requestAccess(ctx, payload) {
     var retry = new Date(new Date(a.refused_at).getTime() + REFUSAL_COOLDOWN_DAYS * 86400000);
     if (ctx.now() < retry) throw new AppError('ACCOUNT_REFUSED', 'Demande refusée. Nouvelle demande possible à partir du ' + retry.toISOString().slice(0, 10));
   }
-  var fields = { display_name: name, request_message: message, state: 'pending', origin: 'request' };
+  var alreadyPending = !!a && a.state === 'pending';
+  var fields = { display_name: name, request_message: message, state: 'pending', origin: a && a.state === 'pending' ? a.origin : 'request' };
   a = a ? ctx.store.update('accounts', a.id, touched(ctx, fields))
         : ctx.store.insert('accounts', newRow(ctx, Object.assign({ email: ctx.actor, max_pools: DEFAULT_MAX_POOLS }, fields)));
   audit(ctx, 'account.request', ctx.actor);
-  mailOwner(ctx, 'PoolMgmt – demande d\'accès de ' + ctx.actor,
+  // Un seul e-mail par demande : pas de nouvel envoi tant qu'elle reste en attente (quota MailApp).
+  if (!alreadyPending) mailOwner(ctx, 'PoolMgmt – demande d\'accès de ' + ctx.actor,
     name + ' (' + ctx.actor + ') demande l\'accès à PoolMgmt.' + (message ? '\nMessage : ' + message : '') + '\nPour accepter ou refuser, ouvrez l\'administration :');
   return a;
 }

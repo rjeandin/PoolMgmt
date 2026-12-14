@@ -46,16 +46,19 @@ var SheetStore = class SheetStore {
     return (this.cache[name] = { header: header, rows: rows });
   }
 
+  /**
+   * Toute chaîne est écrite précédée d'une apostrophe : Google Sheets la garde alors comme texte
+   * (pas de formule « = », pas de conversion en nombre ou en date) et ne renvoie pas l'apostrophe.
+   */
   static encode(v) {
     if (v === undefined || v === null) return '';
-    if (typeof v === 'object' && !(v instanceof Date)) return JSON.stringify(v);
+    if (typeof v === 'object' && !(v instanceof Date)) v = JSON.stringify(v);
+    if (typeof v === 'string' && v !== '') return "'" + v;
     return v;
   }
 
+  /** Aucun décodage : une valeur lue reste telle quelle (pas de JSON implicite). */
   static decode(v) {
-    if (typeof v === 'string' && (v[0] === '{' || v[0] === '[')) {
-      try { return JSON.parse(v); } catch (e) { return v; }
-    }
     return v;
   }
 
@@ -81,9 +84,14 @@ var SheetStore = class SheetStore {
     var found = t.rows.find(function (r) { return r.obj.id === id; });
     if (!found) throw new AppError('NOT_FOUND', 'Introuvable');
     var obj = Object.assign({}, found.obj);
-    Object.keys(patch).forEach(function (k) { if (t.header.indexOf(k) >= 0) obj[k] = patch[k]; });
-    var line = t.header.map(function (c) { return SheetStore.encode(obj[c]); });
-    this._sheet(name).getRange(found.rowIndex, 1, 1, line.length).setValues([line]);
+    var sh = this._sheet(name);
+    // N'écrit que les cellules modifiées : une autre requête a pu changer les autres entre-temps.
+    Object.keys(patch).forEach(function (k) {
+      var col = t.header.indexOf(k);
+      if (col < 0) return;
+      obj[k] = patch[k];
+      sh.getRange(found.rowIndex, col + 1, 1, 1).setValues([[SheetStore.encode(patch[k])]]);
+    });
     delete this.cache[name];
     return obj;
   }
@@ -97,8 +105,9 @@ var SheetStore = class SheetStore {
     var t = this._load('_meta');
     var r = t.rows.find(function (x) { return x.obj.key === key; });
     var sh = this._sheet('_meta');
-    if (r) sh.getRange(r.rowIndex, 1, 1, 2).setValues([[key, value]]);
-    else sh.getRange(sh.getLastRow() + 1, 1, 1, 2).setValues([[key, value]]);
+    var line = [SheetStore.encode(key), SheetStore.encode(value)];
+    if (r) sh.getRange(r.rowIndex, 1, 1, 2).setValues([line]);
+    else sh.getRange(sh.getLastRow() + 1, 1, 1, 2).setValues([line]);
     delete this.cache['_meta'];
   }
 };

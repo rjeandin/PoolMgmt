@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { world, OWNER, codeIs } from '../helpers/world.mjs';
 
 function setup() {
-  const w = world();
-  return w;
+  return world();
 }
 
 test('owner first login creates an approved owner account', () => {
@@ -120,4 +119,13 @@ test('every account change is audited', () => {
   g.suspendAccount(as(OWNER), 'x@gmail.com');
   const actions = store.select('audit').map((r) => r.action);
   assert.deepEqual([...actions], ['account.request', 'account.approve', 'account.suspend']);
+});
+
+test('repeated requestAccess while pending mails the owner only once', () => {
+  const { g, as, mails } = world();
+  g.requestAccess(as('x@gmail.com'), { displayName: 'X' });
+  g.requestAccess(as('x@gmail.com'), { displayName: 'X2' });
+  g.requestAccess(as('x@gmail.com'), { displayName: 'X3' });
+  assert.equal(mails.length, 1);
+  assert.equal(g.getAccount(as(OWNER), 'x@gmail.com').display_name, 'X3');
 });

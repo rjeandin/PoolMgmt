@@ -138,3 +138,21 @@ test('member screen: admin invites with a role', async () => {
   assert.deepEqual(calls.find((c) => c.action === 'inviteMember').payload, { poolId: 'p1', email: 'b@gmail.com', role: 'reader' });
   await page.close();
 });
+
+test('a token expiring during an action returns to login, then reopens the pool', async () => {
+  let expired = false;
+  const { page } = await open((req) => {
+    if (req.action === 'me') return okData(me({ pools: [{ id: 'p1', name: 'Un', role: 'admin' }, { id: 'p2', name: 'Deux', role: 'admin' }] }));
+    if (req.action === 'inviteMember' && !expired) { expired = true; return { ok: false, error: { code: 'UNAUTHENTICATED', message: 'Connexion requise (jeton expiré)' } }; }
+    return okData([]);
+  });
+  await page.getByText('Deux').click();
+  await page.getByRole('button', { name: 'Membres' }).click();
+  await page.getByLabel('Adresse Gmail').fill('b@gmail.com');
+  await page.getByRole('button', { name: 'Inviter' }).click();
+  await page.locator('#google-login').waitFor();
+  assert.equal(await page.locator('#nav button').count(), 0);
+  await page.locator('#google-login').click();
+  await page.getByRole('heading', { name: 'Deux' }).waitFor();
+  await page.close();
+});

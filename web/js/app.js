@@ -16,15 +16,21 @@ const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: po
 
 const app = {
   state: { me: null },
-  authOptions: { clientId: GOOGLE_CLIENT_ID, onToken: () => app.boot() },
+  authOptions: { clientId: GOOGLE_CLIENT_ID, onToken: () => { app.state.loggingIn = false; app.boot(app.state.poolId); } },
   api: createApi({
     url: API_URL,
     getToken,
-    onAuthError: () => { clearToken(); app.state.me = null; },
+    // Session expirée pendant n'importe quelle action : retour à la connexion, puis à la piscine courante.
+    onAuthError: () => {
+      clearToken();
+      app.state.me = null;
+      if (!app.state.loggingIn) { app.state.loggingIn = true; app.go('login'); }
+    },
     onUpdateRequired: showUpdateBanner,
   }),
 
   async go(view, params = {}) {
+    if (params.poolId) app.state.poolId = params.poolId;
     renderNav();
     try { await VIEWS[view](main, app, params); } catch (e) { app.fail(e); }
   },
@@ -40,7 +46,7 @@ const app = {
     try {
       app.state.me = await app.api.call('me');
     } catch (e) {
-      if (e.code === 'UNAUTHENTICATED') return app.go('login');
+      if (e.code === 'UNAUTHENTICATED') return;
       return app.fail(e);
     }
     renderFooter();
@@ -54,7 +60,7 @@ const app = {
   },
 
   fail(e) {
-    if (e?.code === 'UNAUTHENTICATED') return app.go('login');
+    if (e?.code === 'UNAUTHENTICATED') return;
     mount(main, html`<section class="card"><p class="error">${e?.message || 'Erreur'}</p>
       <button data-on="click:retry">Réessayer</button></section>`);
     bind(main, { retry: () => app.boot() });

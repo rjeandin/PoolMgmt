@@ -1,4 +1,4 @@
-import { html, mount, bind, formData } from '../dom.js';
+import { html, mount, bind, formData, showError } from '../dom.js';
 
 const MESSAGES = {
   pending: 'Votre demande est en attente de validation par le propriétaire. Vous recevrez l\'accès dès qu\'elle sera acceptée.',
@@ -31,7 +31,7 @@ export function accessView(el, app) {
       try {
         await app.api.call('requestAccess', { displayName: f.displayName.trim(), message: f.message.trim() });
         await app.boot();
-      } catch (err) { el.querySelector('#err').textContent = err.message; }
+      } catch (err) { showError(el, err.message); }
     },
   });
 }
