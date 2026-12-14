@@ -19,6 +19,9 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 ### Sécurité
 - [server] Les clés IA restent dans les propriétés du script ; elles ne sont jamais renvoyées à la page. Les valeurs lues par l'IA sont bornées comme une saisie manuelle ; les sources citées sont limitées aux liens http(s).
 
+### Corrigé (relecture)
+- [server] Un échec d'envoi de l'e-mail d'alerte ne masque plus le message « quota IA atteint » ; les jetons consommés par un appel interrompu en cours de recherche sont comptés dans le budget.
+
 ## [0.5.0] – 2026-12-14
 
 ### Ajouté

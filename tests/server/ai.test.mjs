@@ -144,3 +144,19 @@ test('test de configuration et usage du mois', () => {
   assert.equal(u.month.length, 1);
   assert.throws(() => w.g.aiUsage(w.user), codeIs('FORBIDDEN'));
 });
+
+test('relecture : échec d\'e-mail au quota sans effet, coût partiel compté', () => {
+  const w = setup('claude');
+  w.g.saveAiSettings(w.owner, { cap_user: 0 });
+  // e-mail en panne : le message de quota arrive quand même
+  const ctx = { ...w.user, mailer: { send: () => { throw new Error('quota mail'); } } };
+  assert.throws(() => w.g.aiExpert(ctx, w.p.id, {}), codeIs('QUOTA'));
+  w.g.saveAiSettings(w.owner, { cap_user: 10 });
+  let n = 0;
+  w.http.handler = () => (n++ === 0 ? claude([{ type: 'text', text: '' }], 'pause_turn', { server_tool_use: { web_search_requests: 1 } }) : { status: 500, text: '' });
+  assert.throws(() => w.g.aiLookup(w.owner, w.p.id, { kind: 'product', query: 'Phos-Out' }), codeIs('AI_ERROR'));
+  const u = w.store.select('ai_usage').at(-1);
+  assert.equal(Number(u.tokens_in), 1000);
+  assert.equal(Number(u.searches), 1);
+  assert.ok(Number(u.cost_eur) > 0);
+});

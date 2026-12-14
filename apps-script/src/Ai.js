@@ -97,9 +97,10 @@ function aiReserve(ctx, poolId) {
     if (why) {
       if (!c.alerted) {
         c.alerted = true;
-        ctx.mailer.send({ to: ctx.config.ownerEmail, subject: 'PoolMgmt : quota IA du jour atteint',
+        // Un échec d'envoi (quota d'e-mails) ne doit pas masquer le message de quota.
+        try { ctx.mailer.send({ to: ctx.config.ownerEmail, subject: 'PoolMgmt : quota IA du jour atteint',
           body: 'Le ' + why + ' est atteint pour aujourd\'hui (' + c.total + ' appels, ' + c.eur.toFixed(2) + ' €).\n' +
-            'Les conseils de base restent disponibles. Réglages : écran Admin de ' + ctx.config.appUrl });
+            'Les conseils de base restent disponibles. Réglages : écran Admin de ' + ctx.config.appUrl }); } catch (mailErr) { /* ignoré */ }
       }
       ctx.secrets.set('AI_COUNTERS', JSON.stringify(c));
       throw new AppError('QUOTA', 'Quota IA du jour atteint (' + why + ') : les conseils de base restent disponibles.');
@@ -161,7 +162,8 @@ function aiCall(ctx, poolId, kind, req) {
   try {
     r = provider === 'claude' ? callClaude(ctx, key, model, req) : callGemini(ctx, key, model, req);
   } catch (e) {
-    aiRecord(ctx, poolId, kind, provider, model, null, e && e.code === 'AI_ERROR' ? e.message.slice(0, 80) : 'error');
+    // Jetons déjà consommés avant l'erreur (recherche web en plusieurs tours) : comptés quand même.
+    aiRecord(ctx, poolId, kind, provider, model, e && e.partial ? e.partial : null, e && e.code === 'AI_ERROR' ? e.message.slice(0, 80) : 'error');
     if (e && e.name === 'AppError') throw e;
     throw new AppError('AI_ERROR', 'Le service IA ne répond pas. Réessayez plus tard.');
   }
@@ -220,7 +222,11 @@ function callClaude(ctx, key, model, req) {
   var out = { text: '', tokensIn: 0, tokensOut: 0, searches: 0, sources: [] };
   // pause_turn : la recherche web peut demander de relancer la même conversation (3 fois au plus).
   for (var turn = 0; turn < 3; turn++) {
-    var j = aiPost(ctx, 'https://api.anthropic.com/v1/messages', headers, body);
+    var j;
+    try { j = aiPost(ctx, 'https://api.anthropic.com/v1/messages', headers, body); } catch (err) {
+      if (turn > 0 && err) err.partial = out;
+      throw err;
+    }
     var u = j.usage || {};
     out.tokensIn += Number(u.input_tokens || 0) + Number(u.cache_read_input_tokens || 0) + Number(u.cache_creation_input_tokens || 0);
     out.tokensOut += Number(u.output_tokens || 0);
