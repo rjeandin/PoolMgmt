@@ -5,6 +5,8 @@ import { smartCards } from './smart.js';
 import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
 import { TASK_STATUS, SEASON_STATES, isWinter, frDay } from '../labels.js';
 import { seasonCard, showSeasonCard, iopoolLine } from './season.js';
+import { icon } from '../icons.js';
+import { waterStatus, gaugePos } from '../status.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -71,7 +73,7 @@ export async function poolHomeView(el, app, { poolId }) {
   const p = app.state.me.pools.find((x) => x.id === poolId);
   if (!p) return app.go('pools');
   // Affichage immédiat du nom, les détails arrivent ensuite.
-  mount(el, html`<h1>${p.name}</h1><section class="card"><p class="skeleton">Chargement…</p></section>`);
+  mount(el, html`<section class="hero none"><h1 class="h-pool">${p.name}</h1><div class="h-label skeleton">…</div><p class="h-sub">Chargement…</p></section>`);
   let d = null;
   try { d = await app.api.call('getPoolDetails', { poolId }); } catch (e) { if (e.code === 'UNAUTHENTICATED') return; }
   const pool = d?.pool || {};
@@ -84,38 +86,51 @@ export async function poolHomeView(el, app, { poolId }) {
   const tasks = (d?.tasks || []).filter((t) => t.status !== 'suspended').slice(0, 5);
   const shown = PARAMS.filter((x) => latest[x.key]);
   const canWrite = p.role !== 'reader';
-  mount(el, html`<h1>${p.name}</h1>
-    ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : ''}
-    ${pool.season_state && pool.season_state !== 'in_service' ? html`<p class="pill">${isWinter(pool.season_state) ? '❄️' : '🌱'} ${SEASON_STATES[pool.season_state]}</p>` : ''}
+  const st = waterStatus(latest);
+  const winter = isWinter(pool.season_state);
+  const HERO_ICON = { ok: 'check', warn: 'alert', bad: 'alert', none: 'drop', unknown: 'drop' };
+  const tile = (x) => {
+    const l = latest[x.key];
+    const band = d?.bands?.[x.key];
+    const pos = gaugePos(l.value, band);
+    const g0 = gaugePos(band?.g?.[0] ?? null, band), g1 = gaugePos(band?.g?.[1] ?? null, band);
+    return html`<div class="tile"><span class="dot ${l.color || 'none'}" title="${COLOR_LABEL[l.color] || 'Informatif'}"></span>
+      <span class="t-label">${x.label}</span>
+      <span class="t-value">${fmt(l.value)} <small>${x.unit}</small></span>
+      ${pos === null ? '' : html`<span class="gauge" style="--g0:${g0 ?? 0}%;--g1:${g1 ?? 100}%" aria-hidden="true"><i style="left:${pos}%"></i></span>`}
+      <small class="muted">${age(l.taken_at)} · ${SOURCES[l.source] || l.source}</small></div>`;
+  };
+  mount(el, html`<section class="hero ${st.level}" aria-live="polite">
+      <div class="h-top"><span class="h-icon">${icon(HERO_ICON[st.level], 26)}</span>
+        <div><h1 class="h-pool">${p.name}</h1><div class="h-label">${st.label}</div></div></div>
+      <p class="h-sub">${st.lastAt ? `Dernière mesure ${age(st.lastAt)}` : (canWrite ? 'Faites une première mesure avec le bouton ＋ en bas.' : 'Pas encore de mesure.')}
+        ${pool.season_state && pool.season_state !== 'in_service' ? html` <span class="pill">${winter ? '❄️' : '🌱'} ${SEASON_STATES[pool.season_state].replace(/ \(.*\)$/, '')}</span>` : ''}</p>
+    </section>
     <p class="error" id="err"></p>
-    <div class="row big-actions">
-      ${canWrite ? html`<button data-on="click:measure">+ Mesure</button><button data-on="click:go" data-view="treatment">+ Traitement</button><button data-on="click:go" data-view="maintenance">+ Entretien</button>` : ''}
-      <button class="secondary" data-on="click:go" data-view="journal">Journal</button>
-      <button class="secondary" data-on="click:history">Historique</button>
-    </div>
-    ${tasks.length ? html`<section class="card"><h2>Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
-      <span class="grow"><strong>${t.title}</strong><br><small>${TASK_STATUS[t.status]} · ${frDay(t.next_due)}</small></span>
-      ${canWrite ? html`<button class="small" aria-label="Fait : ${t.title}" data-on="click:done" data-id="${t.id}">Fait</button>` : ''}
-    </li>`)}</ul></section>` : ''}
-    <section class="card"><h2>Dernières valeurs</h2>
-      ${shown.length ? html`<div class="tiles">${shown.map((x) => {
-        const l = latest[x.key];
-        return html`<div class="tile"><span class="dot ${l.color || 'none'}" title="${COLOR_LABEL[l.color] || 'Informatif'}"></span>
-          <span class="t-label">${x.label}</span>
-          <span class="t-value">${fmt(l.value)} <small>${x.unit}</small></span>
-          <small class="muted">${age(l.taken_at)} · ${SOURCES[l.source] || l.source}</small></div>`;
-      })}</div>` : html`<p class="muted">Aucune mesure pour l'instant.${canWrite ? ' Appuyez sur « + Mesure ».' : ''}</p>`}
+    <div id="now"></div>
+    ${winter ? html`<div id="season"></div>` : ''}
+    <section class="card"><h2>${icon('drop', 20)} Valeurs</h2>
+      ${shown.length ? html`<div class="tiles">${shown.map(tile)}</div>` : html`<p class="muted">Aucune mesure pour l'instant.</p>`}
       ${latest.aspect ? html`<p>Aspect : ${latest.aspect.value}</p>` : ''}
       ${iopoolLine(d?.iopool, canWrite)}
     </section>
-    <div id="season"></div>
-    <div id="smart"></div>
-    <section class="card"><p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span>
+    ${tasks.length ? html`<section class="card"><h2>${icon('task', 20)} Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
+      <span class="grow"><strong>${t.title}</strong><br><small>${TASK_STATUS[t.status]} · ${frDay(t.next_due)}</small></span>
+      ${canWrite ? html`<button class="tick" aria-label="Fait : ${t.title}" title="Marquer comme fait" data-on="click:done" data-id="${t.id}">${icon('check', 20)}</button>` : ''}
+    </li>`)}</ul></section>` : ''}
+    ${winter ? '' : html`<div id="season"></div>`}
+    <div id="wx"></div>
+    <div id="filt"></div>
+    <div id="advice"></div>
+    ${canWrite ? html`<div class="quick">
+      <button data-on="click:go" data-view="treatment">${icon('flask', 20)} + Traitement</button>
+      <button data-on="click:go" data-view="maintenance">${icon('wrench', 20)} + Entretien</button></div>` : ''}
+    <details class="card"><summary>Fiche du bassin</summary>
+      ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : ''}
+      <p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span>
       ${pool.volume_m3 ? html` · Volume : <strong>${String(pool.volume_m3).replace('.', ',')} m³</strong>` : ''}</p>
       ${summary.length ? html`<ul>${summary.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted">Équipements non renseignés.</p>`}
-      <div class="row"><button class="secondary" data-on="click:settings">Paramètres</button><button class="secondary" data-on="click:members">Membres</button>
-      ${app.state.me.pools.length > 1 ? html`<button class="secondary" data-on="click:back">Toutes les piscines</button>` : ''}</div>
-    </section>`);
+    </details>`);
   bind(el, {
     measure: () => app.go('measure', { poolId }),
     go: (e, n) => app.go(n.dataset.view, { poolId }),
@@ -135,6 +150,7 @@ export async function poolHomeView(el, app, { poolId }) {
     back: () => app.go('pools'),
   });
   if (d && showSeasonCard(pool.season_state)) seasonCard(el.querySelector('#season'), app, poolId, d, canWrite);
-  if (d) smartCards(el.querySelector('#smart'), app, poolId, { ...d, role: p.role }, canWrite);
+  if (d) smartCards({ now: el.querySelector('#now'), wx: el.querySelector('#wx'), advice: el.querySelector('#advice'), filt: el.querySelector('#filt') },
+    app, poolId, { ...d, role: p.role }, canWrite);
   loadImages(el, app, poolId);
 }

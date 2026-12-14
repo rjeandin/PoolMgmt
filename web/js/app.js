@@ -3,6 +3,8 @@ import { APP_VERSION } from './version.js';
 import { createApi } from './api.js';
 import { getToken, clearToken, signOut } from './auth.js';
 import { html, mount, bind } from './dom.js';
+import { icon } from './icons.js';
+import { moreView } from './views/more.js';
 import { loginView } from './views/login.js';
 import { accessView } from './views/access.js';
 import { poolsView, poolHomeView } from './views/pools.js';
@@ -17,7 +19,9 @@ import { journalView, treatmentView, maintenanceView } from './views/journal.js'
 applyFontScale(Number(localStorage.getItem('pm.fontScale')) || 100);
 const main = document.getElementById('app');
 const nav = document.getElementById('nav');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView };
+const tabbar = document.getElementById('tabbar');
+const poolHead = document.getElementById('pool-head');
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView };
 
 const app = {
   state: { me: null },
@@ -39,7 +43,9 @@ const app = {
 
   async go(view, params = {}) {
     if (params.poolId) app.state.poolId = params.poolId;
+    app.state.view = view;
     renderNav();
+    window.scrollTo?.(0, 0);
     try { await VIEWS[view](main, app, params); } catch (e) { app.fail(e); }
   },
 
@@ -75,20 +81,45 @@ const app = {
   },
 };
 
+// Onglet actif selon l'écran affiché.
+const TAB_OF = { pool: 'pool', journal: 'journal', treatment: 'journal', maintenance: 'journal', measure: 'measure', history: 'history',
+  more: 'more', settings: 'more', members: 'more', admin: 'more', about: 'more' };
+const NO_TABBAR = ['login', 'access', 'pools'];
+
+app.logout = async () => { await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); };
+
+/** En-tête (piscine courante) et barre d'onglets du bas ; menu du haut seulement hors piscine. */
 function renderNav() {
   const me = app.state.me;
-  if (!me || !getToken()) { nav.innerHTML = ''; return; }
-  const approved = me.account?.state === 'approved';
-  mount(nav, html`${approved ? html`<button data-on="click:pools">Piscines</button>` : ''}
-    ${me.isOwner ? html`<button data-on="click:admin">Admin</button>` : ''}
-    <button data-on="click:about" aria-label="Réglages et aide">⚙︎</button>
-    <button data-on="click:logout" aria-label="Déconnexion">Quitter</button>`);
-  bind(nav, {
-    pools: () => app.go('pools'),
-    admin: () => app.go('admin'),
-    about: () => app.go('about'),
-    async logout() { await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); },
-  });
+  const view = app.state.view;
+  const approved = !!me && !!getToken() && me.account?.state === 'approved';
+  const pool = approved ? me.pools.find((p) => p.id === app.state.poolId) : null;
+  const withTabs = !!pool && !NO_TABBAR.includes(view);
+  document.body.classList.toggle('has-tabbar', withTabs);
+  tabbar.hidden = !withTabs;
+  // En-tête : nom de la piscine, bouton pour changer s'il y en a plusieurs.
+  if (withTabs && me.pools.length > 1) {
+    mount(poolHead, html`<button class="pool-switch" data-on="click:pools" aria-label="Changer de piscine (actuelle : ${pool.name})">${pool.name} ▾</button>`);
+  } else mount(poolHead, withTabs ? html`<span class="pool-name">${pool.name}</span>` : html``);
+  bind(poolHead, { pools: () => app.go('pools') });
+  // Menu du haut : seulement quand il n'y a pas de barre d'onglets (liste des piscines, demande d'accès).
+  if (!me || !getToken() || withTabs) mount(nav, html``);
+  else {
+    mount(nav, html`${me.isOwner && approved ? html`<button data-on="click:admin">Admin</button>` : ''}
+      <button data-on="click:about" aria-label="Réglages et aide">${icon('gear', 18)}</button>
+      <button data-on="click:logout" aria-label="Déconnexion">${icon('logout', 18)}</button>`);
+    bind(nav, { admin: () => app.go('admin'), about: () => app.go('about'), logout: app.logout });
+  }
+  if (!withTabs) { mount(tabbar, html``); return; }
+  const active = TAB_OF[view];
+  const canWrite = pool.role !== 'reader';
+  const tab = (key, ic, label, extra = '') => html`<button class="${active === key ? 'active' : ''} ${extra}" data-on="click:t" data-v="${key}"
+    ${active === key ? html`aria-current="page"` : ''}>${icon(ic, 24)}<span class="lbl">${label}</span></button>`;
+  tabbar.style.gridTemplateColumns = `repeat(${canWrite ? 5 : 4}, 1fr)`;
+  mount(tabbar, html`${tab('pool', 'home', 'Accueil')}${tab('journal', 'book', 'Journal')}
+    ${canWrite ? html`<button class="fab ${active === 'measure' ? 'active' : ''}" data-on="click:t" data-v="measure" aria-label="+ Mesure"><span class="fab-in">${icon('plus', 28)}</span><span class="lbl">Mesurer</span></button>` : ''}
+    ${tab('history', 'chart', 'Historique')}${tab('more', 'more', 'Plus')}`);
+  bind(tabbar, { t: (e, n) => app.go(n.dataset.v, { poolId: app.state.poolId }) });
 }
 
 /** a > b en SemVer ? */

@@ -150,9 +150,10 @@ details summary { cursor: pointer; margin: .8rem 0 .3rem; font-weight: 600; colo
 .hero.ok { background: linear-gradient(135deg, #0f8a5f, #19b2a2); }
 .hero.warn { background: linear-gradient(135deg, #d46a10, #eda52f); }
 .hero.bad { background: linear-gradient(135deg, #c2332b, #e5604c); }
-.hero.none { background: linear-gradient(135deg, var(--water), var(--water-2)); }
+.hero.none, .hero.unknown { background: linear-gradient(135deg, var(--water), var(--water-2)); }
 .hero .h-top { display: flex; align-items: center; gap: .6rem; position: relative; z-index: 1; }
 .hero .h-icon { width: 2.8rem; height: 2.8rem; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.2); flex: none; }
+.hero .h-pool { font-size: .95rem; font-weight: 600; margin: 0; opacity: .92; letter-spacing: 0; }
 .hero .h-label { font-size: 1.45rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
 .hero .h-sub { font-size: .9rem; opacity: .92; position: relative; z-index: 1; margin: .45rem 0 0; }
 .hero .pill { background: rgba(255,255,255,.22); color: #fff; }
@@ -178,7 +179,7 @@ details summary { cursor: pointer; margin: .8rem 0 .3rem; font-weight: 600; colo
 .t-value { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
 .t-value small { font-size: .85rem; font-weight: 600; color: var(--muted); }
 .gauge { position: relative; height: .45rem; border-radius: 999px; margin: .35rem 0 .2rem;
-  background: linear-gradient(90deg, var(--bad) 0 10%, var(--warn) 10% 25%, var(--ok) 25% 75%, var(--warn) 75% 90%, var(--bad) 90%); opacity: .85; }
+  background: linear-gradient(90deg, var(--warn) 0 var(--g0, 25%), var(--ok) var(--g0, 25%) var(--g1, 75%), var(--warn) var(--g1, 75%)); opacity: .85; }
 .gauge i { position: absolute; top: 50%; width: .9rem; height: .9rem; margin: -.45rem 0 0 -.45rem; border-radius: 50%; background: var(--card); border: 3px solid var(--text); }
 
 /* Tâches */

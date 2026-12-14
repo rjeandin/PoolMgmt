@@ -10,16 +10,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="PoolMgmt">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0b6fa4">
   <link rel="stylesheet" href="css/app.css">
   <script src="https://accounts.google.com/gsi/client" async></script>
 </head>
 <body>
-  <header class="top"><img src="icons/icon.svg" alt="" width="28" height="28"><span>PoolMgmt</span><nav id="nav"></nav></header>
+  <header class="top"><img src="icons/icon.svg" alt="" width="30" height="30"><span class="brand">PoolMgmt</span><span id="pool-head" class="grow"></span><nav id="nav" aria-label="Menu"></nav></header>
   <div id="banner" hidden></div>
   <main id="app"><p class="muted">Chargement…</p></main>
   <footer id="version"></footer>
+  <nav id="tabbar" class="tabbar" aria-label="Navigation de la piscine" hidden></nav>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

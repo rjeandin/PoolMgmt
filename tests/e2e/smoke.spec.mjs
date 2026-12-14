@@ -53,6 +53,13 @@ async function open(api, { loggedIn = true } = {}) {
   return { page, calls };
 }
 const okData = (data) => ({ ok: true, data });
+/** Ouvre un élément de l'écran « Plus » (ou du menu du haut hors piscine). */
+async function viaMore(page, name) {
+  const plus = page.locator('#tabbar:not([hidden])').getByRole('button', { name: 'Plus' });
+  await page.waitForFunction(() => document.querySelector('#app')?.textContent.trim() && !document.querySelector('#app .skeleton'), null, { timeout: 4000 }).catch(() => {});
+  if (await plus.count()) await plus.click();
+  await page.getByRole('button', { name, exact: true }).first().click();
+}
 const me = (over) => ({ email: 'a@gmail.com', name: 'Alice', isOwner: false, account: { state: 'approved', display_name: 'Alice' }, pools: [], ...over });
 
 test('(a) unknown account sees the access request form and can send it', async () => {
@@ -87,7 +94,7 @@ test('(c) owner accepts a pending request', async () => {
     if (req.action === 'listAccounts') return okData([{ email: 'x@gmail.com', display_name: 'X', state: 'pending', request_message: 'svp' }]);
     return okData({});
   });
-  await page.getByRole('button', { name: 'Admin' }).click();
+  await viaMore(page, 'Admin');
   await page.getByText('x@gmail.com').waitFor();
   await page.getByRole('button', { name: 'Accepter' }).click();
   await page.waitForFunction(() => true);
@@ -133,7 +140,7 @@ test('member screen: admin invites with a role', async () => {
     return okData({});
   });
   await page.getByRole('heading', { name: 'Seule' }).waitFor();
-  await page.getByRole('button', { name: 'Membres' }).click();
+  await viaMore(page, 'Membres');
   await page.getByLabel('Adresse Gmail').fill('b@gmail.com');
   await page.getByLabel('Rôle', { exact: true }).selectOption('reader');
   await page.getByRole('button', { name: 'Inviter' }).click();
@@ -150,7 +157,7 @@ test('a token expiring during an action returns to login, then reopens the pool'
     return okData([]);
   });
   await page.getByText('Deux').click();
-  await page.getByRole('button', { name: 'Membres' }).click();
+  await viaMore(page, 'Membres');
   await page.getByLabel('Adresse Gmail').fill('b@gmail.com');
   await page.getByRole('button', { name: 'Inviter' }).click();
   await page.locator('#google-login').waitFor();
@@ -183,7 +190,7 @@ function settingsApi(role, extra = () => null) {
 
 test('(g) volume calculator: rectangle 10 × 5 × 1,5 = 75 m³ and saved', async () => {
   const { page, calls } = await open(settingsApi('admin'));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByRole('button', { name: 'Volume' }).click();
   await page.getByLabel('Forme').selectOption('rect_flat');
   await page.getByLabel('Longueur (m)').fill('10');
@@ -200,7 +207,7 @@ test('(g) volume calculator: rectangle 10 × 5 × 1,5 = 75 m³ and saved', async
 
 test('(h) a reader sees settings without any save button', async () => {
   const { page } = await open(settingsApi('reader'));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   for (const tab of ['Général', 'Volume', 'Équipements', 'Produits']) {
     await page.getByRole('button', { name: tab, exact: true }).click();
     await page.waitForTimeout(100);
@@ -211,7 +218,7 @@ test('(h) a reader sees settings without any save button', async () => {
 
 test('(i) choosing an image uploads a JPEG and sets the pool photo', async () => {
   const { page, calls } = await open(settingsApi('admin'));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByLabel('Choisir une image').setInputFiles(ICON);
   await page.waitForFunction(() => true);
   for (let i = 0; i < 30 && !calls.some((c) => c.action === 'setPoolPhoto'); i++) await page.waitForTimeout(100);
@@ -224,7 +231,7 @@ test('(i) choosing an image uploads a JPEG and sets the pool photo', async () =>
 
 test('(j) choosing an opaque bubble cover saves the equipment', async () => {
   const { page, calls } = await open(settingsApi('admin'));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByRole('button', { name: 'Équipements' }).click();
   await page.getByLabel('Couverture', { exact: true }).selectOption('bubble_opaque');
   await page.getByRole('button', { name: 'Enregistrer Couverture' }).click();
@@ -242,7 +249,7 @@ test('(k) an admin deletes a pool after typing its name', async () => {
     if (req.action === 'deletePool') { deleted = true; return okData(true); }
     return null;
   }));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByLabel(/Pour confirmer/).fill('Seule');
   await page.getByRole('button', { name: 'Supprimer définitivement' }).click();
   await page.getByRole('heading', { name: /piscines/i }).waitFor();
@@ -256,7 +263,7 @@ test('(l) a button shows busy and ignores a second click while the server works'
     if (req.action === 'updatePool') { n++; return new Promise((r) => setTimeout(() => r(okData({})), 600)); }
     return null;
   }));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   const b = page.getByRole('button', { name: 'Enregistrer le nom' });
   await b.click();
   await page.locator('button.busy').waitFor();
@@ -324,7 +331,7 @@ test('(o) history lists measurements, draws the pH curve and exports CSV', async
 
 test('(p) an admin changes the pH band', async () => {
   const { page, calls } = await open(dashApi('admin'));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByRole('button', { name: 'Plages' }).click();
   await page.getByLabel('pH vert minimum').fill('7,2');
   await page.getByRole('button', { name: 'Enregistrer pH', exact: true }).click();
@@ -383,7 +390,7 @@ test('(s) an overdue task is shown and can be marked done', async () => {
 
 test('(t) text size and calendar link in settings', async () => {
   const { page } = await open(dashApi('user', (req) => (req.action === 'getCalendarLink' ? okData({ token: 'a'.repeat(32) }) : null)));
-  await page.getByRole('button', { name: 'Réglages et aide' }).click();
+  await viaMore(page, 'Réglages et aide');
   await page.getByRole('button', { name: 'A+', exact: true }).click();
   assert.equal(await page.evaluate(() => document.documentElement.style.fontSize), '115%');
   assert.equal(await page.evaluate(() => localStorage.getItem('pm.fontScale')), '115');
@@ -416,10 +423,17 @@ test('(u) home: weather, pH advice with dose, filtration in off-peak hours; « N
   assert.ok(await page.locator('ul.advice li', { hasText: 'Orage' }).count());
   // 26/2 = 13 + chaleur 31 °C (+2) + orage demain (+2) → 17 h
   const card = page.locator('section.card', { has: page.getByRole('heading', { name: 'Filtration', exact: true }) });
-  assert.match(await card.textContent(), /17 h \/ jour/);
+  assert.match(await card.textContent(), /17 h par jour/);
+  assert.equal(await card.locator('.ftl .run').count(), 3); // 10:30–19:30, puis 22:30–minuit et minuit–06:30
+  assert.equal(await card.locator('.ftl .cheap').count(), 2);
+  // Accueil : bandeau d'état et « À faire maintenant » avec la dose.
+  assert.match(await page.locator('.hero').textContent(), /À corriger/);
+  const now = page.locator('section.now');
+  assert.match(await now.textContent(), /pH trop haut[\s\S]*1,9 L/);
+  assert.ok(await now.getByRole('button', { name: "J'ai fait ce traitement" }).count());
   assert.match(await card.textContent(), /22:30 – 06:30/);
   await card.getByLabel("Baignade intense aujourd'hui").check();
-  await page.waitForFunction(() => /19 h \/ jour/.test(document.body.textContent));
+  await page.waitForFunction(() => /19 h par jour/.test(document.body.textContent));
   await ph.getByRole('button', { name: 'Noter ce traitement' }).click();
   await page.getByRole('heading', { name: /Nouveau traitement/ }).waitFor();
   assert.equal(await page.locator('#t-product').inputValue(), 'pr1');
@@ -435,7 +449,7 @@ test('(v) settings: find the commune, then save off-peak hours', async () => {
   const { page, calls } = await open(settingsApi('admin'));
   await page.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json',
     body: JSON.stringify({ results: [{ name: 'Lyon', postcodes: ['69001'], admin1: 'Auvergne-Rhône-Alpes', country: 'France', latitude: 45.748457, longitude: 4.84671 }] }) }));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByLabel('Commune').fill('Lyon');
   await page.getByRole('button', { name: 'Rechercher' }).click();
   await page.getByRole('button', { name: /Lyon, 69001/ }).click();
@@ -465,7 +479,7 @@ test('(w) admin: AI settings are saved, the key is sent but never shown', async 
     if (req.action === 'aiTest') return okData({ ok: true, reply: 'OK', provider: 'gemini', model: 'gemini-flash-latest', tokens_in: 10, tokens_out: 1 });
     return okData([]);
   });
-  await page.getByRole('button', { name: 'Admin' }).click();
+  await viaMore(page, 'Admin');
   await page.getByRole('button', { name: 'IA', exact: true }).click();
   await page.getByText('3 appel(s)').waitFor();
   await page.getByLabel('Clé Gemini').fill('AIza-secret-123456');
@@ -522,7 +536,7 @@ test('(z) products: AI lookup pre-fills the form and lists http sources only', a
       found: true, sources: [{ url: 'https://www.bayrol.fr/x', title: 'Bayrol' }, { url: 'javascript:alert(1)', title: 'piège' }] });
     return null;
   }));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByRole('button', { name: 'Produits' }).click();
   await page.getByLabel('Nom commercial ou référence').fill('Bayrol Chlorilong Summer');
   await page.getByRole('button', { name: /Chercher/ }).click();
@@ -579,7 +593,7 @@ test('(ab) settings: season change with checklist, restart settings, iopool key 
     if (req.action === 'linkIopool') { linked = true; return okData({ linked: true }); }
     return null;
   }));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.getByLabel('Nouvel état').selectOption('winter');
   await page.getByLabel(/Purge du bloc de filtration/).check();
   await page.getByLabel(/Pose de la bâche/).check();
@@ -645,7 +659,7 @@ test('(ad) settings: export a year as three CSV files, formulas neutralised', as
       maintenance: [{ done_at: '2026-02-01T10:00:00Z', type: 'filter_wash', note: '' }] });
     return null;
   }));
-  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await viaMore(page, 'Paramètres');
   await page.locator('#exp-year option[value="2026"]').waitFor({ state: 'attached' });
   assert.equal(await page.locator('#exp-year').inputValue(), '2026');
   const files = [];
@@ -667,7 +681,7 @@ test('(ae) admin: backup now', async () => {
     if (req.action === 'backupNow') return okData({ folder: 'Hebdo 2026-12-14', files: 3, removed: 1 });
     return okData({});
   });
-  await page.getByRole('button', { name: 'Admin' }).click();
+  await viaMore(page, 'Admin');
   await page.getByRole('button', { name: 'Sauvegardes' }).click();
   await page.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
   await page.getByText(/Hebdo 2026-12-14.*3 classeur/).waitFor();
