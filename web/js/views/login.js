@@ -7,6 +7,7 @@ export function loginView(el, app) {
     <p>Suivi de piscine : mesures, traitements, entretien.</p>
     <p class="muted">Connectez-vous avec votre compte Google. L'accès est ouvert après validation par le propriétaire.</p>
     <div id="gsi-button"></div>
+    <p class="muted"><a href="confidentialite.html">Règles de confidentialité</a></p>
   </section>`);
   renderLoginButton(el.querySelector('#gsi-button'), app.authOptions).catch((e) => app.fail(e));
 }

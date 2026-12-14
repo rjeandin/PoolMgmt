@@ -6,6 +6,11 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.1.1] – 2026-12-14
+
+### Ajouté
+- [web] Page « Règles de confidentialité » (`confidentialite.html`), exigée par Google pour publier l'écran de connexion ; liens depuis la connexion et « À propos ».
+
 ## [0.1.0] – 2026-12-14
 
 ### Ajouté

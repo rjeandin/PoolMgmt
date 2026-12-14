@@ -6,6 +6,9 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+const V = readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
@@ -42,8 +45,8 @@ async function open(api, { loggedIn = true } = {}) {
   await page.route(API, async (r) => {
     const req = JSON.parse(r.request().postData());
     calls.push(req);
-    const res = req.action === 'version' ? { ok: true, data: { version: '0.1.0', schema: 1 } } : await api(req);
-    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ serverVersion: '0.1.0', ...res }) });
+    const res = req.action === 'version' ? { ok: true, data: { version: V, schema: 1 } } : await api(req);
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ serverVersion: V, ...res }) });
   });
   if (loggedIn) await page.addInitScript(() => sessionStorage.setItem('pm.idToken', 'tok'));
   await page.goto(base);
@@ -115,8 +118,8 @@ test('(d2) after re-login, the previous pool is reopened', async () => {
 
 test('(e) footer shows page and server versions; (f) iOS icon is declared', async () => {
   const { page } = await open(() => okData(me()));
-  await page.waitForFunction(() => document.querySelector('#version').textContent.includes('Serveur v0.1.0'));
-  assert.match(await page.locator('#version').textContent(), /Page v0\.1\.0/);
+  await page.waitForFunction((v) => document.querySelector('#version').textContent.includes('Serveur v' + v), V);
+  assert.match(await page.locator('#version').textContent(), new RegExp('Page v' + V.replace(/\./g, '\\.')));
   assert.equal(await page.locator('#banner').isVisible(), false);
   assert.equal(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'), 'icons/apple-touch-icon.png');
   await page.close();
