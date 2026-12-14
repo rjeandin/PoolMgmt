@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version du document | 0.4.0 |
+| Version du document | 0.5.0 |
 | Date | 2026-12-14 |
 | Statut | Brouillon à valider |
 | Dépôt | https://github.com/rjeandin/PoolMgmt (public) |
@@ -138,6 +138,7 @@ PoolMgmt/                       (dossier fourni)
 - Les **tables volumineuses** (`measurements`, `measurement_values`, `treatments`, `maintenance`, `events`, `filtration`, `ai_usage`) sont **partitionnées par piscine et par année** : un classeur `PoolMgmt-<pool_id>-<AAAA>` dans `pools/<pool_id>/data/`, créé à la première écriture de l'année et enregistré dans la table `partitions` (pool_id, année, spreadsheet_id). Une lecture ne charge que les années de la période demandée. Une limite de 10 millions de cellules par classeur n'est jamais approchée.
 - Une table de synthèse `latest_values` (dernière valeur par piscine et paramètre) évite de relire l'historique pour le tableau de bord ; les agrégats journaliers des courbes longues sont calculés et mis en cache (`CacheService`).
 - La couche `Store` route chaque table vers le bon classeur ; le reste du code ignore le partitionnement.
+- **Choix de construction (v0.3)** : une mesure est stockée sur **une seule ligne** de `measurements`, ses valeurs dans une colonne JSON (`{"ph":7.3,"fc":1.2,…}`) plutôt qu'une ligne par paramètre dans `measurement_values`. Raison : une lecture et une écriture par séance au lieu de N, deux fois moins d'appels à Google Sheets, et toujours aucun changement de schéma pour ajouter un paramètre. L'export CSV remet une colonne par paramètre.
 
 Hors partitions, Ce choix simplifie la vue multi-piscines et les migrations. Le constructeur peut changer cette organisation s'il en justifie le besoin.
 
@@ -312,6 +313,7 @@ Les plages dépendent du **traitement en vigueur à la date de la mesure** (`tre
    - rend un diagnostic, les causes probables, un plan d'action daté et les points de vigilance ;
    - **ne contredit pas les bornes de sécurité** des règles déterministes : en cas de désaccord, l'application signale l'écart au lieu de choisir.
    - Le prompt système est **versionné dans le dépôt** (`apps-script/prompts/`).
+3. **Fiche automatique d'un produit ou d'un équipement** (ajout v0.5.0 du cahier, livré en v0.6) : l'admin saisit un nom commercial (« Bayrol Chlorilong Summer », « Zodiac Alpha iQ »…) ; l'IA fait une **recherche sur internet** (recherche Google intégrée à Gemini, ou recherche web de Claude) et propose les champs (principe actif, concentration, forme, dose de la notice, incompatibilités ; pour un équipement : puissance, durée de cycle, contenance…). La fiche s'ouvre pré-remplie avec la **source** citée ; rien n'est enregistré sans validation. Chaque recherche compte dans le plafond journalier.
 
 ### 7.3 Catalogue de départ
 

@@ -13,7 +13,17 @@ var TABLES = {
   equipment: COMMON_COLUMNS.concat(['pool_id', 'kind', 'subtype', 'details', 'valid_from', 'valid_to', 'photo_id']),
   products: COMMON_COLUMNS.concat(['pool_id', 'name', 'brand', 'category', 'form', 'active_ingredient', 'concentration', 'ref_dose', 'notes']),
   attachments: COMMON_COLUMNS.concat(['pool_id', 'file_id', 'mime', 'size', 'kind', 'linked_table', 'linked_id']),
+  // Schéma 3
+  partitions: COMMON_COLUMNS.concat(['pool_id', 'year', 'spreadsheet_id', 'schema']),
+  targets: COMMON_COLUMNS.concat(['pool_id', 'param', 'green_min', 'green_max', 'orange_min', 'orange_max']),
+  latest_values: COMMON_COLUMNS.concat(['pool_id', 'param', 'value', 'taken_at', 'measurement_id', 'source']),
 };
+
+/** Tables des classeurs annuels de chaque piscine (spec § 5.1). PARTITION_SCHEMA augmente quand elles changent. */
+var PARTITION_TABLES = {
+  measurements: COMMON_COLUMNS.concat(['pool_id', 'taken_at', 'source', 'values', 'note', 'attachment_id']),
+};
+var PARTITION_SCHEMA = 1;
 
 var POOL_COLUMNS_V2 = ['shape', 'dimensions', 'photo_id'];
 
@@ -33,6 +43,12 @@ var MIGRATIONS = [
       store.select('pools').forEach(function (p) {
         if (!store.select('products', function (x) { return x.pool_id === p.id; }).length) seedProducts(ctx, store, p.id);
       });
+    },
+  },
+  {
+    to: 3,
+    run: function (store) {
+      ['partitions', 'targets', 'latest_values'].forEach(function (t) { store.ensureTable(t, TABLES[t]); });
     },
   },
 ];

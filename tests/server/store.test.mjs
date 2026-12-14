@@ -72,10 +72,10 @@ for (const [kind, make] of Object.entries(kinds)) {
     let backups = 0;
     const ctx = { backup: () => backups++, now: () => new Date('2026-12-14T10:00:00Z') };
     const r = g.migrate(s, ctx);
-    assert.deepEqual({ from: r.from, to: r.to, ran: [...r.ran] }, { from: 0, to: 2, ran: [1, 2] });
+    assert.deepEqual({ from: r.from, to: r.to, ran: [...r.ran] }, { from: 0, to: 3, ran: [1, 2, 3] });
     assert.equal(backups, 1);
     for (const t of ['_meta', 'accounts', 'pools', 'members', 'audit']) assert.ok(s.hasTable(t), t);
-    assert.equal(s.getMeta('schema_version'), '2');
+    assert.equal(s.getMeta('schema_version'), '3');
     const again = g.migrate(s, ctx);
     assert.deepEqual([...again.ran], []);
     assert.equal(backups, 1);
@@ -119,7 +119,7 @@ test('migration 2 upgrades a v1 store and seeds the catalogue of existing pools'
   s.setMeta('schema_version', '1');
   s.insert('pools', { id: 'p1', name: 'Ancienne', volume_m3: 48, deleted: false });
   const r = g.migrate(s, ctx);
-  assert.deepEqual([...r.ran], [2]);
+  assert.deepEqual([...r.ran], [2, 3]);
   assert.equal(s.select('products', (p) => p.pool_id === 'p1').length, 12);
   for (const t of ['equipment', 'products', 'attachments']) assert.ok(s.hasTable(t), t);
   assert.ok(s.tables.pools.columns.includes('shape') && s.tables.pools.columns.includes('photo_id'));

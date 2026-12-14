@@ -54,6 +54,16 @@ function buildContext() {
     config: { ownerEmail: p.getProperty('OWNER_EMAIL'), appUrl: p.getProperty('APP_URL') || '', clientId: p.getProperty('OAUTH_CLIENT_ID') },
     actor: null,
     backup: function () { backupSpreadsheet(ssId); },
+    sheets: {
+      // Classeur annuel d'une piscine, rangé dans pools/<id>/data/.
+      create: function (poolId, name) {
+        var ss = SpreadsheetApp.create(name);
+        var file = DriveApp.getFileById(ss.getId());
+        file.moveTo(subFolder(subFolder(subFolder(dataFolder(), 'pools'), poolId), 'data'));
+        return ss.getId();
+      },
+      open: function (id) { return new SheetStore(SpreadsheetApp.openById(id)); },
+    },
     files: {
       save: function (poolId, name, mime, base64) {
         var folder = subFolder(subFolder(subFolder(dataFolder(), 'pools'), poolId), 'images');

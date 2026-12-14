@@ -69,13 +69,14 @@ var SheetStore = class SheetStore {
   }
 
   insert(name, row) {
-    var t = this._load(name);
     var sh = this._sheet(name);
-    var line = t.header.map(function (c) { return SheetStore.encode(row[c]); });
+    // Seule la ligne d'en-tête est lue : une grosse table n'est pas rechargée pour un ajout.
+    var header = this.cache[name] ? this.cache[name].header : this._header(sh);
+    var line = header.map(function (c) { return SheetStore.encode(row[c]); });
     sh.getRange(sh.getLastRow() + 1, 1, 1, line.length).setValues([line]);
     delete this.cache[name];
     var out = {};
-    t.header.forEach(function (c) { out[c] = row[c] === undefined ? '' : row[c]; });
+    header.forEach(function (c) { out[c] = row[c] === undefined ? '' : row[c]; });
     return out;
   }
 
