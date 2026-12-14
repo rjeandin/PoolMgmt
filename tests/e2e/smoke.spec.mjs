@@ -265,3 +265,70 @@ test('(l) a button shows busy and ignores a second click while the server works'
   assert.equal(n, 1);
   await page.close();
 });
+
+const DASH = {
+  latest: { ph: { value: 7.9, taken_at: new Date(Date.now() - 2 * 3600000).toISOString(), source: 'manual', color: 'red' }, temp: { value: 26, taken_at: new Date().toISOString(), source: 'manual', color: null } },
+  bands: { ph: { g: [7, 7.4], o: [6.8, 7.6] }, fc: { g: [1.5, 3], o: [1, 5] } },
+  overrides: [], regime: '',
+};
+function dashApi(role, extra = () => null) {
+  return settingsApi(role, (req) => extra(req) || (req.action === 'getPoolDetails' ? okData({ ...details(role), ...DASH }) : null));
+}
+
+test('(m) the dashboard shows the latest values with their colour', async () => {
+  const { page } = await open(dashApi('reader'));
+  const tile = page.locator('.tile', { hasText: 'pH' });
+  await tile.waitFor();
+  assert.match(await tile.textContent(), /7,9/);
+  assert.ok(await tile.locator('.dot.red').count());
+  assert.equal(await page.getByRole('button', { name: '+ Mesure' }).count(), 0);
+  await page.close();
+});
+
+test('(n) a measurement is coloured while typed and saved with its values', async () => {
+  const { page, calls } = await open(dashApi('user', (req) => (req.action === 'addMeasurement' ? okData({ id: 'm1' }) : null)));
+  await page.getByRole('button', { name: '+ Mesure' }).click();
+  await page.getByLabel('pH', { exact: true }).fill('7,9');
+  await page.locator('#dot-ph.red').waitFor();
+  await page.getByLabel('Chlore libre', { exact: true }).fill('2');
+  await page.locator('#dot-fc.green').waitFor();
+  await page.getByText('Plus de paramètres').click();
+  await page.getByLabel('Stabilisant (CYA)').fill('20');
+  await page.locator('#dot-fc.orange').waitFor();
+  await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'addMeasurement'); i++) await page.waitForTimeout(100);
+  const m = calls.find((c) => c.action === 'addMeasurement').payload.measurement;
+  assert.equal(m.source, 'manual');
+  assert.deepEqual(m.values, { ph: 7.9, fc: 2, cya: 20 });
+  await page.close();
+});
+
+test('(o) history lists measurements, draws the pH curve and exports CSV', async () => {
+  const rows = [
+    { id: 'a', taken_at: '2026-12-10T10:00:00.000Z', source: 'manual', values: { ph: 7.2, fc: 1.5 }, note: '', created_by: 'x' },
+    { id: 'b', taken_at: '2026-12-01T10:00:00.000Z', source: 'spintouch', values: { ph: 7.8, cya: 30 }, note: 'a;b', created_by: 'x' },
+  ];
+  const { page } = await open(dashApi('reader', (req) => (req.action === 'listMeasurements' ? okData(rows) : null)));
+  await page.getByRole('button', { name: 'Historique' }).click();
+  await page.locator('table.history tbody tr').nth(1).waitFor();
+  assert.ok(await page.locator('svg.chart polyline').count());
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter (CSV)' }).click()]);
+  const fs = await import('node:fs');
+  const csv = fs.readFileSync(await dl.path(), 'utf8');
+  assert.match(csv, /^﻿?date;source;/);
+  assert.match(csv, /7,8/);
+  assert.match(csv, /"a;b"/);
+  await page.close();
+});
+
+test('(p) an admin changes the pH band', async () => {
+  const { page, calls } = await open(dashApi('admin'));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByRole('button', { name: 'Plages' }).click();
+  await page.getByLabel('pH vert minimum').fill('7,2');
+  await page.getByRole('button', { name: 'Enregistrer pH', exact: true }).click();
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'setTarget'); i++) await page.waitForTimeout(100);
+  const s = calls.find((c) => c.action === 'setTarget').payload;
+  assert.deepEqual(s, { poolId: 'p1', param: 'ph', band: { g: [7.2, 7.4], o: [6.8, 7.6] } });
+  await page.close();
+});

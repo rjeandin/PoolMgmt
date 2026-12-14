@@ -1,5 +1,5 @@
 // Photos et images (spec § 6.12). Les octets vivent dans le Drive via ctx.files.
-var ATTACHMENT_KINDS = ['pool_photo', 'equipment_photo', 'other'];
+var ATTACHMENT_KINDS = ['pool_photo', 'equipment_photo', 'measurement_photo', 'other'];
 var ATTACHMENT_MIMES = ['image/jpeg', 'image/png'];
 var ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 var ATTACHMENT_MAX_PER_POOL = 200;

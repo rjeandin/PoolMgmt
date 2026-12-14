@@ -1,8 +1,9 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
+import { PARAMS, fmt } from '../params.js';
 
-const TABS = { general: 'Général', volume: 'Volume', equipment: 'Équipements', products: 'Produits' };
+const TABS = { general: 'Général', volume: 'Volume', equipment: 'Équipements', products: 'Produits', targets: 'Plages' };
 
 export const EQUIPMENT_LABELS = {
   cover: ['Couverture', { none: 'Aucune', bubble: 'Bâche à bulles', bubble_opaque: 'Bâche à bulles opaque', shutter: 'Volet', winter: "Bâche d'hiver" }],
@@ -38,6 +39,42 @@ export async function settingsView(el, app, { poolId, tab = 'general' }) {
 const fail = (ctx) => (e) => showError(ctx.el, e.message);
 
 const RENDER = {
+  async targets(root, ctx) {
+    const { bands = {}, overrides = [], regime } = ctx.d;
+    const dis = ctx.admin ? '' : 'disabled';
+    const cell = (k, label, which, i, v) => html`<td><input aria-label="${label} ${which === 'g' ? 'vert' : 'orange'} ${i ? 'maximum' : 'minimum'}" inputmode="decimal"
+      data-k="${k}" data-w="${which}" data-i="${i}" value="${v === null || v === undefined ? '' : fmt(v)}" ${dis}></td>`;
+    mount(root, html`<section class="card">
+      <p class="muted">Vert = correct, orange = à surveiller, au-delà = à corriger. Laisser une case vide = pas de limite de ce côté.
+        ${regime === 'active_oxygen_liquid' ? ' Traitement à l\'oxygène actif : le chlore libre est informatif.' : ' Le chlore libre est calculé selon le stabilisant (CYA), sauf si vous fixez sa plage.'}</p>
+      <div class="scroll"><table class="targets"><thead><tr><th>Paramètre</th><th>Vert min</th><th>Vert max</th><th>Orange min</th><th>Orange max</th><th></th></tr></thead>
+      <tbody>${PARAMS.filter((p) => p.key !== 'temp').map((p) => {
+        const b = bands[p.key] || { g: [null, null], o: [null, null] };
+        return html`<tr><th scope="row">${p.label}${overrides.includes(p.key) ? html` <span class="pill">modifiée</span>` : ''}</th>
+          ${cell(p.key, p.label, 'g', 0, b.g[0])}${cell(p.key, p.label, 'g', 1, b.g[1])}${cell(p.key, p.label, 'o', 0, b.o[0])}${cell(p.key, p.label, 'o', 1, b.o[1])}
+          <td>${ctx.admin ? html`<button class="small" aria-label="Enregistrer ${p.label}" data-on="click:save" data-k="${p.key}">OK</button>
+            ${overrides.includes(p.key) ? html`<button class="small secondary" aria-label="Valeurs par défaut ${p.label}" data-on="click:reset" data-k="${p.key}">↺</button>` : ''}` : ''}</td></tr>`;
+      })}</tbody></table></div></section>`);
+    bind(root, {
+      async save(e, n) {
+        const k = n.dataset.k;
+        const band = { g: [null, null], o: [null, null] };
+        let bad = false;
+        root.querySelectorAll(`input[data-k="${k}"]`).forEach((i) => {
+          const t = i.value.trim();
+          const v = t === '' ? null : parseNum(t);
+          if (v !== null && !Number.isFinite(v)) bad = true;
+          band[i.dataset.w][Number(i.dataset.i)] = v;
+        });
+        if (bad) return showError(ctx.el, 'Nombre attendu');
+        try { await ctx.app.api.call('setTarget', { poolId: ctx.poolId, param: k, band }); ctx.reload('targets'); } catch (x) { fail(ctx)(x); }
+      },
+      async reset(e, n) {
+        try { await ctx.app.api.call('setTarget', { poolId: ctx.poolId, param: n.dataset.k, band: null }); ctx.reload('targets'); } catch (x) { fail(ctx)(x); }
+      },
+    });
+  },
+
   async general(root, ctx) {
     const { pool } = ctx.d;
     mount(root, html`<section class="card">

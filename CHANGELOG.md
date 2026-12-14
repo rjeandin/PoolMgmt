@@ -6,6 +6,21 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.3.0] – 2026-12-14
+
+### Ajouté
+- [web] Tableau de bord de la piscine : dernière valeur de chaque paramètre avec pastille verte, orange ou rouge, âge de la mesure et source ; gros boutons « + Mesure » et « Historique ».
+- [web] Saisie d'une mesure : date et heure, source (saisie manuelle, SpinTouch, iopool, bandelette, photo, autre), pH, chlore libre et température d'emblée, 13 autres paramètres sous « Plus de paramètres », aspect de l'eau, remarque. Couleur affichée dès la saisie ; chlore combiné et indice de Langelier calculés. Photo de l'analyse : appareil photo, image ou capture collée.
+- [web] Historique : période (7 j à tout), courbes pH et chlore libre (ou un autre paramètre) avec les plages en fond, tableau coloré, export CSV (séparateur « ; », lisible par Excel), suppression d'une mesure.
+- [web] Onglet « Plages » dans Paramètres : l'admin modifie les plages vert/orange de chaque paramètre ou revient aux valeurs par défaut.
+- [web] Bandeau « Nouvelle version disponible » quand le serveur est plus récent que la page gardée par le navigateur.
+- [server] Actions `addMeasurement`, `listMeasurements`, `deleteMeasurement` (auteur dans les 24 h ou admin), `setTarget` ; `getPoolDetails` renvoie les dernières valeurs, leurs couleurs et les plages en vigueur.
+- [server] Plages par défaut du cahier des charges ; chlore libre calculé selon le stabilisant ; avec un traitement à l'oxygène actif, le chlore libre devient informatif.
+- [schema] Schéma 3 : onglets `partitions`, `targets`, `latest_values`. Les mesures sont rangées dans un classeur par piscine et par année (`pools/<id>/data/PoolMgmt-<id>-<année>`), créé à la première mesure de l'année.
+
+### Amélioré
+- [server] Ajouter une ligne ne relit plus que l'en-tête de l'onglet (gros historiques).
+
 ## [0.2.1] – 2026-12-14
 
 ### Ajouté

@@ -55,3 +55,31 @@ button.busy::after { content: ' …'; }
 button:active { transform: scale(.97); }
 .skeleton { color: var(--muted, #6b7c8a); }
 .danger-zone { border: 1px solid #e9b7b2; }
+/* v0.3 : mesures, tableau de bord, historique */
+.big-actions button { flex: 1 1 40%; font-size: 1.1rem; padding: .9rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .5rem; }
+.tile { position: relative; border: 1px solid #d5e0e8; border-radius: 10px; padding: .6rem .7rem; display: flex; flex-direction: column; gap: .1rem; }
+.tile .dot { position: absolute; top: .6rem; right: .6rem; }
+.t-label { font-size: .85rem; color: #4a5c6a; padding-right: 1.2rem; }
+.t-value { font-size: 1.4rem; font-weight: 600; }
+.dot { display: inline-block; width: .9rem; height: .9rem; border-radius: 50%; flex: none; }
+.dot.green { background: var(--ok); } .dot.orange { background: var(--warn); } .dot.red { background: var(--bad); }
+.dot.none { background: transparent; border: 1px dashed #b5c4cf; }
+.mfield { margin-top: .4rem; }
+.minput { display: flex; align-items: center; gap: .5rem; }
+.minput input { flex: 1; }
+.unit { min-width: 2.6rem; color: #6b7c8a; font-size: .9rem; }
+details summary { cursor: pointer; margin: .8rem 0 .3rem; font-weight: 600; color: var(--blue-dark); }
+.scroll { overflow-x: auto; }
+table.history, table.targets { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.history th, table.history td, table.targets th, table.targets td { padding: .35rem .4rem; border-bottom: 1px solid #e3edf4; text-align: left; white-space: nowrap; }
+table.history td.green { color: var(--ok); font-weight: 600; } table.history td.orange { color: var(--warn); font-weight: 600; } table.history td.red { color: var(--bad); font-weight: 600; }
+table.targets input { width: 4.2rem; min-height: 2.2rem; padding: .2rem .3rem; }
+button.small { padding: .3rem .6rem; min-height: 2rem; font-size: .85rem; }
+.grow { flex: 1; margin: 0; }
+label.inline { margin: 0; align-self: center; }
+svg.chart { width: 100%; height: auto; }
+svg.chart .band-g { fill: #1e8e3e22; } svg.chart .band-o { fill: #e3740018; }
+svg.chart polyline { fill: none; stroke: var(--blue); stroke-width: 2; }
+svg.chart circle { fill: var(--blue); }
+svg.chart .axis { font-size: 9px; fill: #6b7c8a; }

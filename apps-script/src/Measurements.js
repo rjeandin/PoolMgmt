@@ -27,7 +27,7 @@ function cleanValues(raw) {
 }
 
 function measurementView(row) {
-  return { id: row.id, taken_at: row.taken_at, source: row.source, values: parseJsonField(row.values) || {}, note: row.note || '', attachment_id: row.attachment_id || '', created_by: row.created_by };
+  return { id: row.id, taken_at: row.taken_at, source: row.source, values: parseJsonField(row.values) || {}, note: row.note || '', attachment_id: row.attachment_id || '', created_by: row.created_by, created_at: row.created_at };
 }
 
 function addMeasurement(ctx, poolId, payload) {

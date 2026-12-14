@@ -10,10 +10,12 @@ import { membersView } from './views/members.js';
 import { adminView } from './views/admin.js';
 import { aboutView } from './views/about.js';
 import { settingsView } from './views/settings.js';
+import { measureView } from './views/measure.js';
+import { historyView } from './views/history.js';
 
 const main = document.getElementById('app');
 const nav = document.getElementById('nav');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, admin: adminView, about: aboutView };
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, admin: adminView, about: aboutView };
 
 const app = {
   state: { me: null },
@@ -87,8 +89,17 @@ function renderNav() {
   });
 }
 
+/** a > b en SemVer ? */
+const newer = (a, b) => {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+
 function renderFooter() {
   document.getElementById('version').textContent = `Page v${APP_VERSION} · Serveur v${app.api.serverVersion || '?'}`;
+  // Serveur plus récent que la page (copie gardée par le navigateur) : proposer de recharger.
+  if (app.api.serverVersion && newer(app.api.serverVersion, APP_VERSION)) showUpdateBanner();
 }
 
 function showUpdateBanner() {

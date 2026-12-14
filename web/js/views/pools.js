@@ -1,6 +1,7 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 import { EQUIPMENT_LABELS } from './settings.js';
 import { loadImages } from './photo.js';
+import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -44,15 +45,38 @@ export async function poolHomeView(el, app, { poolId }) {
   const summary = Object.entries(EQUIPMENT_LABELS)
     .filter(([k]) => eq[k] && eq[k].subtype !== 'none')
     .map(([k, [label, subs]]) => `${label} : ${subs[eq[k].subtype] || eq[k].subtype}`);
+  const latest = d?.latest || {};
+  const shown = PARAMS.filter((x) => latest[x.key]);
+  const canWrite = p.role !== 'reader';
   mount(el, html`<h1>${p.name}</h1>
     ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : ''}
+    <div class="row big-actions">
+      ${canWrite ? html`<button data-on="click:measure">+ Mesure</button>` : ''}
+      <button class="secondary" data-on="click:history">Historique</button>
+    </div>
+    <section class="card"><h2>Dernières valeurs</h2>
+      ${shown.length ? html`<div class="tiles">${shown.map((x) => {
+        const l = latest[x.key];
+        return html`<div class="tile"><span class="dot ${l.color || 'none'}" title="${COLOR_LABEL[l.color] || 'Informatif'}"></span>
+          <span class="t-label">${x.label}</span>
+          <span class="t-value">${fmt(l.value)} <small>${x.unit}</small></span>
+          <small class="muted">${age(l.taken_at)} · ${SOURCES[l.source] || l.source}</small></div>`;
+      })}</div>` : html`<p class="muted">Aucune mesure pour l'instant.${canWrite ? ' Appuyez sur « + Mesure ».' : ''}</p>`}
+      ${latest.aspect ? html`<p>Aspect : ${latest.aspect.value}</p>` : ''}
+    </section>
     <section class="card"><p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span>
       ${pool.volume_m3 ? html` · Volume : <strong>${String(pool.volume_m3).replace('.', ',')} m³</strong>` : ''}</p>
       ${summary.length ? html`<ul>${summary.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted">Équipements non renseignés.</p>`}
-      <p class="muted">Le tableau de bord (mesures, conseils, météo) arrive dans une prochaine version.</p>
-      <div class="row"><button data-on="click:settings">Paramètres</button><button data-on="click:members">Membres</button>
+      <p class="muted">Conseils, météo et filtration arrivent dans une prochaine version.</p>
+      <div class="row"><button class="secondary" data-on="click:settings">Paramètres</button><button class="secondary" data-on="click:members">Membres</button>
       ${app.state.me.pools.length > 1 ? html`<button class="secondary" data-on="click:back">Toutes les piscines</button>` : ''}</div>
     </section>`);
-  bind(el, { settings: () => app.go('settings', { poolId }), members: () => app.go('members', { poolId }), back: () => app.go('pools') });
+  bind(el, {
+    measure: () => app.go('measure', { poolId }),
+    history: () => app.go('history', { poolId }),
+    settings: () => app.go('settings', { poolId }),
+    members: () => app.go('members', { poolId }),
+    back: () => app.go('pools'),
+  });
   loadImages(el, app, poolId);
 }

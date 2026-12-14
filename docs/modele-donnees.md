@@ -1,4 +1,4 @@
-# Modèle de données — schéma 2
+# Modèle de données — schéma 3
 
 Classeur `PoolMgmt-Data` dans le dossier Drive `PoolMgmt`. Un onglet par table, ligne 1 = noms de colonnes.
 Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `created_by`, `updated_at`, `updated_by` (dates ISO 8601 UTC, auteurs = e-mails), `deleted` (suppression logique).
@@ -12,11 +12,25 @@ Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `create
 | `equipment` | `pool_id`, `kind`, `subtype`, `details`, `valid_from`, `valid_to`, `photo_id` | une ligne par période : la ligne en cours a `valid_to` vide ; changer d'équipement ferme la ligne et en ouvre une autre (historique). `kind` ∈ cover, shelter, robot, heat_pump, ph_regulation, treatment ; `details` = JSON (schéma 2) |
 | `products` | `pool_id`, `name`, `brand`, `category`, `form`, `active_ingredient`, `concentration`, `ref_dose`, `notes` | catalogue par piscine, pré-rempli de 12 produits courants à la création (schéma 2) |
 | `attachments` | `pool_id`, `file_id`, `mime`, `size`, `kind`, `linked_table`, `linked_id` | images JPEG/PNG ≤ 5 Mo rangées dans `pools/<id>/images/` du Drive ; `kind` ∈ pool_photo, equipment_photo, other (schéma 2) |
+| `partitions` | `pool_id`, `year`, `spreadsheet_id`, `schema` | un classeur annuel par piscine pour les tables volumineuses (schéma 3) |
+| `targets` | `pool_id`, `param`, `green_min`, `green_max`, `orange_min`, `orange_max` | plages modifiées par l'admin ; case vide = sans limite (schéma 3) |
+| `latest_values` | `pool_id`, `param`, `value`, `taken_at`, `measurement_id`, `source` | dernière valeur de chaque paramètre, pour le tableau de bord sans relire l'historique (schéma 3) |
 | `audit` | `id`, `at`, `actor`, `action`, `target`, `details` | jamais de secret dans `details` |
+
+## Classeurs annuels (partitions)
+
+`pools/<id>/data/PoolMgmt-<id>-<année>`, créé à la première mesure de l'année et noté dans `partitions`.
+
+| Onglet | Colonnes propres | Notes |
+|---|---|---|
+| `measurements` | `pool_id`, `taken_at`, `source`, `values`, `note`, `attachment_id` | une ligne par séance ; `values` = JSON `{"ph":7.3,"fc":1.2,"cc":0.2,…}` (valeurs calculées `cc` et `lsi` incluses) ; `source` ∈ manual, spintouch, iopool, strip, photo, other |
+
+Paramètres : `ph`, `fc`, `tc`, `cc` (calculé), `cya`, `orp`, `ao`, `ta`, `ch`, `th`, `phos`, `salt`, `cu`, `fe`, `br`, `temp`, `turb`, `lsi` (calculé), `aspect` (texte). Liste et bornes : `apps-script/src/Ranges.js` (et `web/js/params.js`, identique).
 
 ## Historique des schémas
 
 - **1** (v0.1.0) : `_meta`, `accounts`, `pools`, `members`, `audit`.
+- **3** (v0.3.0) : onglets `partitions`, `targets`, `latest_values` ; classeurs annuels de mesures.
 - **2** (v0.2.0) : colonnes `shape`, `dimensions`, `photo_id` dans `pools` ; onglets `equipment`, `products`, `attachments` ; catalogue de produits ajouté aux piscines existantes.
 
 ## Règles de migration
