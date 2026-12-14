@@ -129,3 +129,11 @@ test('repeated requestAccess while pending mails the owner only once', () => {
   assert.equal(mails.length, 1);
   assert.equal(g.getAccount(as(OWNER), 'x@gmail.com').display_name, 'X3');
 });
+
+test('inviting a refused account is audited as a reactivation', () => {
+  const { g, as, store } = world();
+  g.requestAccess(as('x@gmail.com'), { displayName: 'X' });
+  g.refuseAccount(as(OWNER), 'x@gmail.com');
+  g.inviteAccount(as(OWNER), 'x@gmail.com');
+  assert.ok(store.select('audit').some((r) => r.action === 'account.reactivate_by_invite'));
+});

@@ -44,8 +44,10 @@ function inviteMember(ctx, poolId, email, role) {
   return m;
 }
 
+/** Admins actifs dont le compte est validé (un admin suspendu ne compte pas). */
 function activeAdminCount(ctx, poolId) {
-  return ctx.store.select('members', function (m) { return m.pool_id === poolId && m.role === 'admin' && m.status === 'active'; }).length;
+  return ctx.store.select('members', function (m) { return m.pool_id === poolId && m.role === 'admin' && m.status === 'active'; })
+    .filter(function (m) { var a = getAccount(ctx, m.email); return a && a.state === 'approved'; }).length;
 }
 
 function mustFindMember(ctx, poolId, email) {

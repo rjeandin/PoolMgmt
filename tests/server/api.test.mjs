@@ -17,7 +17,7 @@ test('version needs no token', () => {
   const { call, g } = setup();
   const r = call('version', null, null);
   assert.equal(r.ok, true);
-  assert.deepEqual(r.data, { version: g.APP_VERSION, schema: 1 });
+  assert.deepEqual(r.data, { version: g.APP_VERSION, schema: g.SCHEMA_VERSION });
   assert.equal(r.serverVersion, g.APP_VERSION);
 });
 

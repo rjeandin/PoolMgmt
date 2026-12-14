@@ -109,3 +109,12 @@ test('owner lists all pools with their admins', () => {
   assert.deepEqual([...all[0].admins], ['admin@gmail.com']);
   assert.throws(() => g.listAllPools(as('admin@gmail.com')), codeIs('FORBIDDEN'));
 });
+
+test('an admin whose account is suspended does not count as active admin', () => {
+  const { g, as } = setup();
+  const p = pool(g, as('admin@gmail.com'));
+  g.inviteAccount(as(OWNER), 'b@gmail.com');
+  g.inviteMember(as('admin@gmail.com'), p.id, 'b@gmail.com', 'admin');
+  g.suspendAccount(as(OWNER), 'b@gmail.com');
+  assert.throws(() => g.setMemberRole(as('admin@gmail.com'), p.id, 'admin@gmail.com', 'user'), codeIs('CONFLICT'));
+});

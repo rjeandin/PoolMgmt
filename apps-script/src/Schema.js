@@ -6,10 +6,16 @@ var TABLES = {
   _meta: ['key', 'value'],
   accounts: COMMON_COLUMNS.concat(['email', 'display_name', 'state', 'request_message', 'origin',
     'validated_by', 'validated_at', 'refused_at', 'last_login_at', 'max_pools']),
-  pools: COMMON_COLUMNS.concat(['name', 'volume_m3', 'timezone', 'season_state']),
+  pools: COMMON_COLUMNS.concat(['name', 'volume_m3', 'timezone', 'season_state']), // + POOL_COLUMNS_V2 (migration 2)
   members: COMMON_COLUMNS.concat(['pool_id', 'email', 'role', 'status', 'invited_by']),
   audit: ['id', 'at', 'actor', 'action', 'target', 'details'],
+  // Schéma 2
+  equipment: COMMON_COLUMNS.concat(['pool_id', 'kind', 'subtype', 'details', 'valid_from', 'valid_to', 'photo_id']),
+  products: COMMON_COLUMNS.concat(['pool_id', 'name', 'brand', 'category', 'form', 'active_ingredient', 'concentration', 'ref_dose', 'notes']),
+  attachments: COMMON_COLUMNS.concat(['pool_id', 'file_id', 'mime', 'size', 'kind', 'linked_table', 'linked_id']),
 };
+
+var POOL_COLUMNS_V2 = ['shape', 'dimensions', 'photo_id'];
 
 /** Migrations ordonnées et idempotentes. `to` = version de schéma atteinte. */
 var MIGRATIONS = [
@@ -17,6 +23,16 @@ var MIGRATIONS = [
     to: 1,
     run: function (store) {
       ['accounts', 'pools', 'members', 'audit'].forEach(function (t) { store.ensureTable(t, TABLES[t]); });
+    },
+  },
+  {
+    to: 2,
+    run: function (store, ctx) {
+      store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2));
+      ['equipment', 'products', 'attachments'].forEach(function (t) { store.ensureTable(t, TABLES[t]); });
+      store.select('pools').forEach(function (p) {
+        if (!store.select('products', function (x) { return x.pool_id === p.id; }).length) seedProducts(ctx, store, p.id);
+      });
     },
   },
 ];
@@ -28,7 +44,7 @@ function migrate(store, ctx) {
   var ran = [];
   if (pending.length) {
     ctx.backup();
-    pending.forEach(function (m) { m.run(store); ran.push(m.to); store.setMeta('schema_version', String(m.to)); });
+    pending.forEach(function (m) { m.run(store, ctx); ran.push(m.to); store.setMeta('schema_version', String(m.to)); });
     store.setMeta('migrated_at', ctx.now().toISOString());
     store.setMeta('migrated_by_version', APP_VERSION);
   }

@@ -8,17 +8,26 @@ function doGet() {
 function doPost(e) {
   var req;
   try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { req = {}; }
-  // « me » écrit aussi (dernière connexion, compte du propriétaire) : verrou pour toute action sauf version.
-  var needsLock = req.action !== 'version';
-  var lock = LockService.getScriptLock();
-  if (needsLock && !lock.tryLock(10000)) {
-    return json({ ok: false, error: { code: 'INTERNAL', message: 'Serveur occupé, réessayez' }, serverVersion: APP_VERSION });
+  if (req.action === 'version') return json(handle(req, {}, {}));
+  var fail = function (code, message) { return json({ ok: false, error: { code: code, message: message }, serverVersion: APP_VERSION }); };
+  if (!isCompatible(req.clientVersion, APP_VERSION)) return json(handle(req, {}, {}));
+  // Jeton vérifié avant le verrou : l'appel réseau à Google ne bloque pas les autres requêtes.
+  var who;
+  try { who = verifyWithCache(req.idToken); } catch (err) {
+    if (err && err.name === 'AppError') return fail(err.code, err.message);
+    console.error(err && err.stack ? err.stack : err);
+    return fail('INTERNAL', 'Erreur interne');
   }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return fail('INTERNAL', 'Serveur occupé, réessayez');
   try {
-    var ctx = req.action === 'version' ? {} : buildContext();
-    return json(handle(req, ctx, { verify: verifyWithCache }));
+    var ctx = buildContext();
+    return json(handle(req, ctx, { verify: function () { return who; } }));
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : err);
+    return fail('INTERNAL', 'Erreur interne');
   } finally {
-    if (needsLock) lock.releaseLock();
+    lock.releaseLock();
   }
 }
 

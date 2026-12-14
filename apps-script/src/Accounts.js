@@ -115,11 +115,12 @@ function inviteAccount(ctx, email, displayName) {
   var e = normalizeEmail(email);
   check(isValidEmail(e), 'Adresse e-mail invalide');
   var a = getAccount(ctx, e);
+  var wasBlocked = !!a && (a.state === 'refused' || a.state === 'suspended');
   var fields = { state: 'approved', origin: 'owner_invite', validated_by: ctx.actor, validated_at: nowIso(ctx) };
   if (displayName) fields.display_name = String(displayName).trim().slice(0, 60);
   a = a ? ctx.store.update('accounts', a.id, touched(ctx, fields))
         : ctx.store.insert('accounts', newRow(ctx, Object.assign({ email: e, display_name: '', max_pools: DEFAULT_MAX_POOLS }, fields)));
-  audit(ctx, 'account.invite', e);
+  audit(ctx, wasBlocked ? 'account.reactivate_by_invite' : 'account.invite', e);
   activatePendingMemberships(ctx, e);
   ctx.mailer.send({ to: e, subject: 'PoolMgmt – vous êtes invité',
     body: 'Bonjour,\n\n' + ctx.actor + ' vous a ouvert l\'accès à PoolMgmt (suivi de piscine).\nConnectez-vous avec ce compte Google :\n' + ctx.config.appUrl });
