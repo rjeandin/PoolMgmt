@@ -17,6 +17,9 @@ var ACTIONS = {
   getPoolDetails: function (ctx, p) { return getPoolDetails(ctx, p.poolId); },
   updatePool: function (ctx, p) { return updatePool(ctx, p.poolId, p); },
   setEquipment: function (ctx, p) { return setEquipment(ctx, p.poolId, p.kind, p); },
+  listProducts: function (ctx, p) { return listProducts(ctx, p.poolId); },
+  saveProduct: function (ctx, p) { return saveProduct(ctx, p.poolId, p.product); },
+  deleteProduct: function (ctx, p) { return deleteProduct(ctx, p.poolId, p.id); },
   listEquipmentHistory: function (ctx, p) { return listEquipmentHistory(ctx, p.poolId, p.kind); },
 };
 

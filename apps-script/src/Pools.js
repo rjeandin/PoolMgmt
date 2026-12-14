@@ -13,6 +13,7 @@ function createPool(ctx, payload) {
   }
   var pool = ctx.store.insert('pools', newRow(ctx, { name: name, volume_m3: volume, timezone: 'Europe/Paris', season_state: 'in_service' }));
   ctx.store.insert('members', newRow(ctx, { pool_id: pool.id, email: ctx.actor, role: 'admin', status: 'active', invited_by: ctx.actor }));
+  seedProducts(ctx, ctx.store, pool.id);
   audit(ctx, 'pool.create', pool.id, name);
   return pool;
 }
