@@ -4,7 +4,6 @@ import { world, OWNER, codeIs } from '../helpers/world.mjs';
 
 function setup() {
   const w = world();
-  w.g.activatePendingMemberships = w.g.activatePendingMemberships || (() => 0);
   return w;
 }
 
