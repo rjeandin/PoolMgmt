@@ -19,7 +19,7 @@ export function computeFiltration(o) {
   if (o.season === 'winter') return { hours: 0, reasons: ['Hivernage passif : filtration arrêtée'], slots: [] };
   const today = o.days?.[0] || null;
   let temp = typeof o.waterTemp === 'number' ? o.waterTemp : null;
-  if (temp === null && today && today.tmax !== null) {
+  if (temp === null && today && today.tmax !== null && today.tmin !== null) {
     temp = Math.round(((today.tmax + today.tmin) / 2) * 10) / 10;
     reasons.push(`Température de l'eau inconnue : estimée à ${String(temp).replace('.', ',')} °C d'après l'air`);
   }

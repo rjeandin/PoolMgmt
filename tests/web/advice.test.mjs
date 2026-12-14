@@ -80,3 +80,15 @@ test('niceQuantity', () => {
   assert.deepEqual(niceQuantity(1920, 'mL'), { quantity: 1.9, unit: 'L' });
   assert.deepEqual(niceQuantity(3, 'g'), { quantity: 3, unit: 'g' });
 });
+
+test('pH− poudre seule : dose en poudre ; plage de chlore sans maximum orange : pas de fausse alerte', () => {
+  const powder = [{ id: 'q1', category: 'ph_minus', form: 'powder', name: 'pH− poudre' }];
+  const ph = computeAdvice({ ...base, products: powder, latest: L({ ph: [7.8, 'red'] }) }).find((x) => x.param === 'ph');
+  // 150 g × 4,8 × 4 = 2880 g → 2,9 kg
+  assert.deepEqual([ph.dose.product_id, ph.dose.quantity, ph.dose.unit], ['q1', 2.9, 'kg']);
+  const bands = { fc: { g: [1, 3], o: [null, null] } };
+  assert.ok(!computeAdvice({ ...base, bands, latest: L({ fc: [2, 'green'] }) }).some((x) => x.param === 'fc'));
+  const fc = computeAdvice({ ...base, bands: { fc: { g: [1.5, null], o: [1, null] } }, latest: L({ fc: [0.5, 'red'] }) }).find((x) => x.param === 'fc');
+  // 1,8 × 48 × (1,5 − 0,5) = 86,4 g → 90 g (arrondi à 10 g)
+  assert.deepEqual([fc.dose.quantity, fc.dose.unit], [90, 'g']);
+});

@@ -62,7 +62,7 @@ export function computeAdvice(o) {
   const ph = v('ph');
   if (ph !== null && ph > 7.4) {
     const delta = Math.min(ph - PH_TARGET, MAX_PH_STEP);
-    const liquid = pickProduct(o.products, 'ph_minus', 'liquid');
+    const liquid = (o.products || []).some((p) => !p.deleted && p.category === 'ph_minus' && p.form === 'liquid');
     const ref = liquid ? DOSES.ph_minus_liquid : DOSES.ph_minus_powder;
     const d = V ? dose(o.products, 'ph_minus', liquid ? 'liquid' : 'powder', ref.per10m3 * (V / 10) * (delta / ref.step), ref.unit, 'catch_up') : null;
     const split = ph - PH_TARGET > MAX_PH_STEP ? ' Écart important : faites une première dose, filtrez 6 h, remesurez, puis recommencez.' : '';
@@ -92,12 +92,13 @@ export function computeAdvice(o) {
   if (!oxygen && fc !== null && o.bands?.fc) {
     const [gLo, gHi] = o.bands.fc.g;
     const shock = o.bands.fc.o[1];
-    if (fc < gLo) {
-      const target = (gLo + gHi) / 2;
-      const d = V ? dose(o.products, 'chlorine_shock', null, DOSES.chlorine_shock.perM3 * V * (target - fc), 'g', 'catch_up') : null;
+    if (gLo !== null && fc < gLo) {
+      // Viser le bas de la plage verte (un quart de la plage), pas son milieu : moins de produit.
+      const target = Math.round((gHi !== null ? gLo + (gHi - gLo) / 4 : gLo) * 10) / 10;
+      const d = V && target > fc ? dose(o.products, 'chlorine_shock', null, DOSES.chlorine_shock.perM3 * V * (target - fc), 'g', 'catch_up') : null;
       push(color('fc') === 'red' ? 'red' : 'orange', 'fc', `Chlore libre trop bas (${fmtN(fc)} mg/L)`,
-        `Remonter le chlore libre vers ${fmtN(target)} mg/L (cible liée au stabilisant). Ajouter le soir, filtration en marche. Vérifiez aussi la consommation des galets.`, d, true);
-    } else if (fc > shock) {
+        `Remonter le chlore libre vers ${fmtN(target)} mg/L (cible liée au stabilisant). Ajouter le soir, filtration en marche. Vérifiez aussi la consommation des galets.${(v('cya') ?? 0) > 75 ? ' Stabilisant déjà trop haut : utilisez de préférence un chlore non stabilisé (hypochlorite liquide), la dose indiquée est celle du dichlore.' : ''}`, d, true);
+    } else if (shock !== null && fc > shock) {
       push('red', 'fc', `Chlore libre très haut (${fmtN(fc)} mg/L)`, "Ne plus ajouter de chlore ; retirer les galets ; baignade déconseillée jusqu'au retour dans la plage. Le soleil et l'aération le font baisser.");
     }
   }

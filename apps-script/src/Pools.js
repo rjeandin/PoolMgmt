@@ -101,7 +101,8 @@ function updatePool(ctx, poolId, payload) {
       patch.address = ''; patch.latitude = ''; patch.longitude = '';
     } else {
       check(loc && typeof loc === 'object', 'Localisation invalide');
-      var lat = Number(loc.latitude), lon = Number(loc.longitude);
+      check(typeof loc.latitude === 'number' && typeof loc.longitude === 'number', 'Coordonnées invalides');
+      var lat = loc.latitude, lon = loc.longitude;
       check(isFinite(lat) && lat >= -90 && lat <= 90 && isFinite(lon) && lon >= -180 && lon <= 180, 'Coordonnées invalides');
       var addr = String(loc.address || '').trim();
       check(addr.length <= 120 && !/[\u0000-\u001f\u007f]/.test(addr), 'Adresse : 120 caractères au plus');
@@ -116,6 +117,12 @@ function updatePool(ctx, poolId, payload) {
       check(w && hhmm.test(w.from) && hhmm.test(w.to) && w.from !== w.to, 'Heures creuses : format HH:MM, début différent de la fin');
       return { from: w.from, to: w.to };
     });
+    if (windows.length === 2) {
+      // Deux plages qui se chevauchent (minuit compris) : refusé.
+      var mins = function (t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); };
+      var covers = function (w, m) { var a = mins(w.from), b = mins(w.to); return a < b ? m >= a && m < b : m >= a || m < b; };
+      check(!covers(windows[0], mins(windows[1].from)) && !covers(windows[1], mins(windows[0].from)), 'Heures creuses : les deux plages se chevauchent');
+    }
     patch.offpeak = JSON.stringify(windows);
   }
   if (p.filtration_min_hours !== undefined) {

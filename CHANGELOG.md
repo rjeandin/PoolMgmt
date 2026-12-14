@@ -17,6 +17,11 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 - [server] `updatePool` accepte `location`, `offpeak`, `filtration_min_hours` (contrôlés) ; `getPoolDetails` les renvoie.
 - [schema] Schéma 5 : colonnes de localisation et de filtration dans `pools`.
 
+### Corrigé (relecture)
+- [web] pH− : la dose est calculée pour la poudre (en kg) quand la piscine n'a pas de pH− liquide.
+- [web] Une plage de chlore personnalisée sans maximum ne déclenche plus de fausse alerte « chlore très haut » ; la remontée du chlore vise le bas de la plage verte (moins de produit) ; mise en garde quand le stabilisant est déjà trop haut.
+- [server] Coordonnées vides refusées (elles valaient 0,0) ; deux plages d'heures creuses qui se chevauchent refusées.
+
 ## [0.4.0] – 2026-12-14
 
 ### Ajouté

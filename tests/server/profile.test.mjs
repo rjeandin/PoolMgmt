@@ -108,6 +108,10 @@ test('schéma 5 : localisation arrondie, heures creuses, filtration minimale', (
   assert.throws(() => g.updatePool(owner, p.id, { offpeak: [{ from: '25:00', to: '06:00' }] }), codeIs('VALIDATION'));
   assert.throws(() => g.updatePool(owner, p.id, { offpeak: [1, 2, 3] }), codeIs('VALIDATION'));
   assert.throws(() => g.updatePool(owner, p.id, { filtration_min_hours: 30 }), codeIs('VALIDATION'));
+  assert.throws(() => g.updatePool(owner, p.id, { location: { latitude: null, longitude: null } }), codeIs('VALIDATION'));
+  assert.throws(() => g.updatePool(owner, p.id, { location: { latitude: '', longitude: 4 } }), codeIs('VALIDATION'));
+  assert.throws(() => g.updatePool(owner, p.id, { offpeak: [{ from: '22:00', to: '06:00' }, { from: '05:00', to: '07:00' }] }), codeIs('VALIDATION'));
+  g.updatePool(owner, p.id, { offpeak: [{ from: '22:00', to: '06:00' }, { from: '12:00', to: '14:00' }] });
   g.updatePool(owner, p.id, { location: null });
   const e = g.getPoolDetails(owner, p.id).pool;
   assert.equal(e.latitude, null);
