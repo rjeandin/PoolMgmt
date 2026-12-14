@@ -45,3 +45,13 @@ fieldset.zone { border: 1px solid #d5e0e8; border-radius: 10px; margin: .75rem 0
 .history ul { margin: .5rem 0 0; padding-left: 1.2rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tabs button { flex: 1 1 auto; }
+/* Retour visuel immédiat (v0.2.1) */
+html.busy::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 99;
+  background: linear-gradient(90deg, transparent, #7fd3ff, transparent); background-size: 50% 100%; background-repeat: no-repeat;
+  animation: pm-bar 1s linear infinite; }
+@keyframes pm-bar { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+button.busy, .busy[type=submit] { opacity: .6; cursor: progress; pointer-events: none; }
+button.busy::after { content: ' …'; }
+button:active { transform: scale(.97); }
+.skeleton { color: var(--muted, #6b7c8a); }
+.danger-zone { border: 1px solid #e9b7b2; }

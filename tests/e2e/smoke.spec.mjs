@@ -234,3 +234,34 @@ test('(j) choosing an opaque bubble cover saves the equipment', async () => {
   assert.equal(s.payload.subtype, 'bubble_opaque');
   await page.close();
 });
+
+test('(k) an admin deletes a pool after typing its name', async () => {
+  let deleted = false;
+  const { page, calls } = await open(settingsApi('admin', (req) => {
+    if (req.action === 'me') return okData(me({ pools: deleted ? [] : [{ id: 'p1', name: 'Seule', role: 'admin' }] }));
+    if (req.action === 'deletePool') { deleted = true; return okData(true); }
+    return null;
+  }));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.getByLabel(/Pour confirmer/).fill('Seule');
+  await page.getByRole('button', { name: 'Supprimer définitivement' }).click();
+  await page.getByRole('heading', { name: /piscines/i }).waitFor();
+  assert.deepEqual(calls.find((c) => c.action === 'deletePool').payload, { poolId: 'p1', confirmName: 'Seule' });
+  await page.close();
+});
+
+test('(l) a button shows busy and ignores a second click while the server works', async () => {
+  let n = 0;
+  const { page } = await open(settingsApi('admin', (req) => {
+    if (req.action === 'updatePool') { n++; return new Promise((r) => setTimeout(() => r(okData({})), 600)); }
+    return null;
+  }));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  const b = page.getByRole('button', { name: 'Enregistrer le nom' });
+  await b.click();
+  await page.locator('button.busy').waitFor();
+  await b.click({ force: true }).catch(() => {});
+  await page.waitForTimeout(900);
+  assert.equal(n, 1);
+  await page.close();
+});

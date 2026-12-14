@@ -15,6 +15,7 @@ var ACTIONS = {
   setMemberRole: function (ctx, p) { return setMemberRole(ctx, p.poolId, p.email, p.role); },
   removeMember: function (ctx, p) { return removeMember(ctx, p.poolId, p.email); },
   getPoolDetails: function (ctx, p) { return getPoolDetails(ctx, p.poolId); },
+  deletePool: function (ctx, p) { return deletePool(ctx, p.poolId, p.confirmName); },
   updatePool: function (ctx, p) { return updatePool(ctx, p.poolId, p); },
   setEquipment: function (ctx, p) { return setEquipment(ctx, p.poolId, p.kind, p); },
   listProducts: function (ctx, p) { return listProducts(ctx, p.poolId); },

@@ -21,6 +21,9 @@ function touchLogin(ctx) {
     a = ctx.store.insert('accounts', newRow(ctx, { email: ctx.actor, display_name: '', state: 'approved', origin: 'owner', validated_by: ctx.actor, validated_at: nowIso(ctx), max_pools: DEFAULT_MAX_POOLS }));
   }
   if (!a) return null;
+  // Une écriture par heure au plus : chaque écriture dans le classeur coûte du temps.
+  var last = a.last_login_at ? new Date(a.last_login_at).getTime() : 0;
+  if (ctx.now().getTime() - last < 3600000) return a;
   return ctx.store.update('accounts', a.id, { last_login_at: nowIso(ctx) });
 }
 

@@ -33,7 +33,16 @@ export function bind(root, handlers) {
     const [event, name] = node.dataset.on.split(':');
     node.addEventListener(event, (e) => {
       if (event === 'submit') e.preventDefault();
-      handlers[name]?.(e, node);
+      // Pendant une action en cours, le bouton est grisé : pas de double clic, retour visuel immédiat.
+      const target = event === 'submit' ? node.querySelector('[type=submit]') : (event === 'click' ? node : null);
+      if (target?.classList.contains('busy')) return;
+      const r = handlers[name]?.(e, node);
+      if (target && r && typeof r.then === 'function') {
+        target.classList.add('busy');
+        target.setAttribute('aria-busy', 'true');
+        const done = () => { target.classList.remove('busy'); target.removeAttribute('aria-busy'); };
+        r.then(done, done);
+      }
     });
   });
 }

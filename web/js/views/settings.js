@@ -48,8 +48,26 @@ const RENDER = {
       <section class="card"><h2>Photo de la piscine</h2>
         ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
         ${ctx.admin ? photoPicker('pool') : ''}
-      </section>`);
+      </section>
+      ${ctx.admin ? html`<section class="card danger-zone"><h2>Supprimer la piscine</h2>
+        <p class="muted">La piscine disparaît pour tous ses membres. Ses relevés et ses photos restent archivés dans le Drive du propriétaire de l'application.</p>
+        <form data-on="submit:del">
+          <label for="confirm-name">Pour confirmer, saisissez son nom : <strong>${pool.name}</strong></label>
+          <input id="confirm-name" name="confirmName" autocomplete="off" required>
+          <button type="submit" class="danger">Supprimer définitivement</button>
+        </form></section>` : ''}`);
     bind(root, {
+      async del(e) {
+        const confirmName = formData(e.target).confirmName;
+        if (confirmName.trim() !== String(pool.name).trim()) return showError(ctx.el, 'Le nom saisi ne correspond pas');
+        try {
+          await ctx.app.api.call('deletePool', { poolId: ctx.poolId, confirmName });
+          if (localStorage.getItem('pm.lastPool') === ctx.poolId) localStorage.removeItem('pm.lastPool');
+          ctx.app.state.poolId = null;
+          await ctx.app.boot(null, false);
+          ctx.app.go('pools');
+        } catch (x) { fail(ctx)(x); }
+      },
       async save(e) {
         try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, name: formData(e.target).name.trim() }); await ctx.app.boot(ctx.poolId, false); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },

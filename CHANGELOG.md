@@ -6,6 +6,17 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.2.1] – 2026-12-14
+
+### Ajouté
+- [web] [server] Supprimer une piscine (admin de la piscine ou propriétaire), en saisissant son nom pour confirmer. Suppression logique : les données et les photos restent archivées dans le Drive.
+
+### Amélioré
+- [web] Réaction immédiate des boutons : le bouton cliqué se grise (« … ») et ignore les clics répétés tant que le serveur travaille ; une barre animée en haut de l'écran signale chaque échange.
+- [web] Les données d'une piscine et les photos sont gardées en mémoire pendant la session : passer d'un onglet ou d'un écran à l'autre ne rappelle plus le serveur (rafraîchies après chaque modification ou au bout de 2 minutes).
+- [web] L'accueil de la piscine s'affiche tout de suite, les détails arrivent ensuite.
+- [server] Moins d'accès au classeur par requête : heure de connexion écrite au plus une fois par heure, version du schéma mémorisée dans les propriétés du script (`SCHEMA_APPLIED`), lectures sans verrou.
+
 ## [0.2.0] – 2026-12-14
 
 ### Ajouté

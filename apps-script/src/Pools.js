@@ -97,3 +97,19 @@ function getPoolDetails(ctx, poolId) {
     products: ctx.store.select('products', function (x) { return x.pool_id === poolId; }),
   };
 }
+
+/**
+ * Suppression d'une piscine (admin de la piscine ou propriétaire), après saisie de son nom.
+ * Suppression logique : la piscine et ses accès disparaissent ; les données et les images
+ * restent dans le classeur et le Drive (récupérables par le propriétaire).
+ */
+function deletePool(ctx, poolId, confirmName) {
+  var pool = getPool(ctx, poolId);
+  if (!isOwner(ctx)) requirePoolRole(ctx, poolId, 'admin');
+  check(String(confirmName || '').trim() === String(pool.name).trim(), 'Saisissez exactement le nom de la piscine pour confirmer');
+  ctx.store.select('members', function (m) { return m.pool_id === poolId; })
+    .forEach(function (m) { ctx.store.update('members', m.id, touched(ctx, { deleted: true })); });
+  ctx.store.update('pools', poolId, touched(ctx, { deleted: true }));
+  audit(ctx, 'pool.delete', poolId, pool.name);
+  return true;
+}

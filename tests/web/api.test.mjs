@@ -46,3 +46,35 @@ test('a network failure becomes NETWORK', async () => {
   const api = createApi({ url: 'u', fetchImpl: f.impl, getToken: () => 't' });
   await assert.rejects(api.call('me'), (e) => e.code === 'NETWORK' && e.message === 'Connexion impossible');
 });
+
+function countingFetch() {
+  const calls = [];
+  const impl = async (url, init) => { const b = JSON.parse(init.body); calls.push(b.action); return { json: async () => ({ ok: true, data: { n: calls.length } }) }; };
+  return { impl, calls };
+}
+
+test('read actions are cached; any write clears the cache', async () => {
+  const f = countingFetch();
+  const api = createApi({ url: 'u', fetchImpl: f.impl, getToken: () => 't' });
+  await api.call('getPoolDetails', { poolId: 'p' });
+  await api.call('getPoolDetails', { poolId: 'p' });
+  assert.equal(f.calls.length, 1);
+  await api.call('updatePool', { poolId: 'p', name: 'x' });
+  await api.call('getPoolDetails', { poolId: 'p' });
+  assert.equal(f.calls.length, 3);
+});
+
+test('two identical reads in flight share one request', async () => {
+  const f = countingFetch();
+  const api = createApi({ url: 'u', fetchImpl: f.impl, getToken: () => 't' });
+  await Promise.all([api.call('getAttachment', { poolId: 'p', id: 'a' }), api.call('getAttachment', { poolId: 'p', id: 'a' })]);
+  assert.equal(f.calls.length, 1);
+});
+
+test('onBusy reports pending requests', async () => {
+  const f = countingFetch();
+  const seen = [];
+  const api = createApi({ url: 'u', fetchImpl: f.impl, getToken: () => 't', onBusy: (n) => seen.push(n) });
+  await api.call('me');
+  assert.deepEqual(seen, [1, 0]);
+});

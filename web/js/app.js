@@ -24,10 +24,13 @@ const app = {
     // Session expirée pendant n'importe quelle action : retour à la connexion, puis à la piscine courante.
     onAuthError: () => {
       clearToken();
+      app.api.clearCache();
       app.state.me = null;
       if (!app.state.loggingIn) { app.state.loggingIn = true; app.go('login'); }
     },
     onUpdateRequired: showUpdateBanner,
+    // Barre de progression en haut de l'écran tant qu'une requête est en cours.
+    onBusy: (n) => document.documentElement.classList.toggle('busy', n > 0),
   }),
 
   async go(view, params = {}) {
@@ -80,7 +83,7 @@ function renderNav() {
     pools: () => app.go('pools'),
     admin: () => app.go('admin'),
     about: () => app.go('about'),
-    async logout() { await signOut(app.authOptions); app.state.me = null; app.go('login'); },
+    async logout() { await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); },
   });
 }
 

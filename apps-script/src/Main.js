@@ -19,8 +19,10 @@ function doPost(e) {
     console.error(err && err.stack ? err.stack : err);
     return fail('INTERNAL', 'Erreur interne');
   }
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return fail('INTERNAL', 'Serveur occupé, réessayez');
+  // Les lectures pures n'attendent pas le verrou, sauf si une migration de schéma est à faire.
+  var needLock = !READ_ONLY_ACTIONS[req.action] || !schemaUpToDate();
+  var lock = needLock ? LockService.getScriptLock() : null;
+  if (lock && !lock.tryLock(10000)) return fail('INTERNAL', 'Serveur occupé, réessayez');
   try {
     var ctx = buildContext();
     return json(handle(req, ctx, { verify: function () { return who; } }));
@@ -28,7 +30,7 @@ function doPost(e) {
     console.error(err && err.stack ? err.stack : err);
     return fail('INTERNAL', 'Erreur interne');
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 
@@ -63,8 +65,18 @@ function buildContext() {
       },
     },
   };
-  migrate(ctx.store, ctx);
+  // Version du schéma mémorisée dans les propriétés : évite de relire l'onglet _meta à chaque requête.
+  if (!schemaUpToDate()) {
+    migrate(ctx.store, ctx);
+    p.setProperty('SCHEMA_APPLIED', String(SCHEMA_VERSION));
+  }
   return ctx;
+}
+
+var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true };
+
+function schemaUpToDate() {
+  return props().getProperty('SCHEMA_APPLIED') === String(SCHEMA_VERSION);
 }
 
 /** Vérifie le jeton, avec un cache de 5 minutes (clé = empreinte SHA-256 du jeton). */
@@ -114,6 +126,7 @@ function setup() {
   });
   var folder = dataFolder();
   ['pools', 'exports', 'backups'].forEach(function (n) { subFolder(folder, n); });
+  p.deleteProperty('SCHEMA_APPLIED');
   if (!p.getProperty('SPREADSHEET_ID')) {
     var ss = SpreadsheetApp.create('PoolMgmt-Data');
     DriveApp.getFileById(ss.getId()).moveTo(folder);

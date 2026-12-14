@@ -35,6 +35,8 @@ export function poolsView(el, app) {
 export async function poolHomeView(el, app, { poolId }) {
   const p = app.state.me.pools.find((x) => x.id === poolId);
   if (!p) return app.go('pools');
+  // Affichage immédiat du nom, les détails arrivent ensuite.
+  mount(el, html`<h1>${p.name}</h1><section class="card"><p class="skeleton">Chargement…</p></section>`);
   let d = null;
   try { d = await app.api.call('getPoolDetails', { poolId }); } catch (e) { if (e.code === 'UNAUTHENTICATED') return; }
   const pool = d?.pool || {};
