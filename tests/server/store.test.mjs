@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadGas } from '../helpers/gas-loader.mjs';
+import { fakeSpreadsheet } from '../helpers/fake-spreadsheet.mjs';
+
+const g = loadGas();
+const kinds = {
+  MemoryStore: () => new g.MemoryStore(),
+  SheetStore: () => new g.SheetStore(fakeSpreadsheet()),
+};
+
+for (const [kind, make] of Object.entries(kinds)) {
+  const fresh = () => { const s = make(); s.ensureTable('t', ['id', 'name', 'n', 'deleted']); return s; };
+
+  test(`${kind}: insert then select returns the row`, () => {
+    const s = fresh();
+    s.insert('t', { id: 'a', name: 'Piscine', n: 48, deleted: false });
+    const rows = s.select('t');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].name, 'Piscine');
+    assert.equal(rows[0].n, 48);
+  });
+
+  test(`${kind}: select applies the filter`, () => {
+    const s = fresh();
+    s.insert('t', { id: 'a', name: 'x', deleted: false });
+    s.insert('t', { id: 'b', name: 'y', deleted: false });
+    assert.deepEqual([...s.select('t', (r) => r.name === 'y').map((r) => r.id)], ['b']);
+  });
+
+  test(`${kind}: update patches only given fields`, () => {
+    const s = fresh();
+    s.insert('t', { id: 'a', name: 'x', n: 1, deleted: false });
+    const r = s.update('t', 'a', { n: 2 });
+    assert.equal(r.n, 2);
+    assert.equal(s.select('t')[0].name, 'x');
+    assert.equal(s.select('t')[0].n, 2);
+  });
+
+  test(`${kind}: update of unknown id throws NOT_FOUND`, () => {
+    const s = fresh();
+    assert.throws(() => s.update('t', 'zz', { n: 1 }), (e) => e.code === 'NOT_FOUND');
+  });
+
+  test(`${kind}: deleted rows are hidden from select`, () => {
+    const s = fresh();
+    s.insert('t', { id: 'a', name: 'x', deleted: false });
+    s.update('t', 'a', { deleted: true });
+    assert.equal(s.select('t').length, 0);
+  });
+
+  test(`${kind}: ensureTable adds a missing column and keeps data`, () => {
+    const s = fresh();
+    s.insert('t', { id: 'a', name: 'x', deleted: false });
+    s.ensureTable('t', ['id', 'name', 'n', 'deleted', 'extra']);
+    s.update('t', 'a', { extra: 'e' });
+    assert.equal(s.select('t')[0].name, 'x');
+    assert.equal(s.select('t')[0].extra, 'e');
+  });
+
+  test(`${kind}: meta values round-trip`, () => {
+    const s = make();
+    s.ensureTable('_meta', ['key', 'value']);
+    assert.equal(s.getMeta('k'), null);
+    s.setMeta('k', 'v1');
+    s.setMeta('k', 'v2');
+    assert.equal(s.getMeta('k'), 'v2');
+  });
+
+  test(`${kind}: migrate on empty store runs v1 once with a backup`, () => {
+    const s = make();
+    let backups = 0;
+    const ctx = { backup: () => backups++, now: () => new Date('2026-12-14T10:00:00Z') };
+    const r = g.migrate(s, ctx);
+    assert.deepEqual({ from: r.from, to: r.to, ran: [...r.ran] }, { from: 0, to: 1, ran: [1] });
+    assert.equal(backups, 1);
+    for (const t of ['_meta', 'accounts', 'pools', 'members', 'audit']) assert.ok(s.hasTable(t), t);
+    assert.equal(s.getMeta('schema_version'), '1');
+    const again = g.migrate(s, ctx);
+    assert.deepEqual([...again.ran], []);
+    assert.equal(backups, 1);
+  });
+}
+
+test('SheetStore: objects are stored as JSON and read back', () => {
+  const s = new g.SheetStore(fakeSpreadsheet());
+  s.ensureTable('t', ['id', 'details', 'deleted']);
+  s.insert('t', { id: 'a', details: { x: 1 }, deleted: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(s.select('t')[0].details)), { x: 1 });
+});
