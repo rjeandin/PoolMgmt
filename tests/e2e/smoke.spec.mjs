@@ -53,6 +53,12 @@ async function open(api, { loggedIn = true } = {}) {
   return { page, calls };
 }
 const okData = (data) => ({ ok: true, data });
+/** Ouvre une rubrique des paramètres. */
+async function openSettings(page, section) {
+  await viaMore(page, 'Paramètres');
+  await page.getByRole('button', { name: section, exact: true }).click();
+  await page.getByRole('heading', { name: section, exact: true, level: 1 }).waitFor();
+}
 /** Ouvre un élément de l'écran « Plus » (ou du menu du haut hors piscine). */
 async function viaMore(page, name) {
   const plus = page.locator('#tabbar:not([hidden])').getByRole('button', { name: 'Plus' });
@@ -208,17 +214,21 @@ test('(g) volume calculator: rectangle 10 × 5 × 1,5 = 75 m³ and saved', async
 test('(h) a reader sees settings without any save button', async () => {
   const { page } = await open(settingsApi('reader'));
   await viaMore(page, 'Paramètres');
-  for (const tab of ['Général', 'Volume', 'Équipements', 'Produits']) {
+  assert.equal(await page.getByRole('button', { name: 'Sonde iopool' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Données' }).count(), 0);
+  for (const tab of ['Bassin', 'Volume', 'Équipements', 'Saison', 'Produits', 'Plages', 'Tâches']) {
     await page.getByRole('button', { name: tab, exact: true }).click();
+    await page.getByRole('heading', { name: tab, exact: true, level: 1 }).waitFor();
     await page.waitForTimeout(100);
     assert.equal(await page.getByRole('button', { name: /Enregistrer/ }).count(), 0, tab);
+    await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
   }
   await page.close();
 });
 
 test('(i) choosing an image uploads a JPEG and sets the pool photo', async () => {
   const { page, calls } = await open(settingsApi('admin'));
-  await viaMore(page, 'Paramètres');
+  await openSettings(page, 'Bassin');
   await page.getByLabel('Choisir une image').setInputFiles(ICON);
   await page.waitForFunction(() => true);
   for (let i = 0; i < 30 && !calls.some((c) => c.action === 'setPoolPhoto'); i++) await page.waitForTimeout(100);
@@ -249,7 +259,7 @@ test('(k) an admin deletes a pool after typing its name', async () => {
     if (req.action === 'deletePool') { deleted = true; return okData(true); }
     return null;
   }));
-  await viaMore(page, 'Paramètres');
+  await openSettings(page, 'Données');
   await page.getByLabel(/Pour confirmer/).fill('Seule');
   await page.getByRole('button', { name: 'Supprimer définitivement' }).click();
   await page.getByRole('heading', { name: /piscines/i }).waitFor();
@@ -263,7 +273,7 @@ test('(l) a button shows busy and ignores a second click while the server works'
     if (req.action === 'updatePool') { n++; return new Promise((r) => setTimeout(() => r(okData({})), 600)); }
     return null;
   }));
-  await viaMore(page, 'Paramètres');
+  await openSettings(page, 'Bassin');
   const b = page.getByRole('button', { name: 'Enregistrer le nom' });
   await b.click();
   await page.locator('button.busy').waitFor();
@@ -456,7 +466,7 @@ test('(v) settings: find the commune, then save off-peak hours', async () => {
   const { page, calls } = await open(settingsApi('admin'));
   await page.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json',
     body: JSON.stringify({ results: [{ name: 'Lyon', postcodes: ['69001'], admin1: 'Auvergne-Rhône-Alpes', country: 'France', latitude: 45.748457, longitude: 4.84671 }] }) }));
-  await viaMore(page, 'Paramètres');
+  await openSettings(page, 'Bassin');
   await page.getByLabel('Commune').fill('Lyon');
   await page.getByRole('button', { name: 'Rechercher' }).click();
   await page.getByRole('button', { name: /Lyon, 69001/ }).click();
@@ -600,7 +610,7 @@ test('(ab) settings: season change with checklist, restart settings, iopool key 
     if (req.action === 'linkIopool') { linked = true; return okData({ linked: true }); }
     return null;
   }));
-  await viaMore(page, 'Paramètres');
+  await openSettings(page, 'Saison');
   await page.getByLabel('Nouvel état').selectOption('winter');
   await page.getByLabel(/Purge du bloc de filtration/).check();
   await page.getByLabel(/Pose de la bâche/).check();
@@ -621,6 +631,8 @@ test('(ab) settings: season change with checklist, restart settings, iopool key 
   const r = calls.find((c) => c.action === 'updatePool' && c.payload.restart_threshold);
   assert.deepEqual([r.payload.restart_threshold, r.payload.restart_alert_days], [13.5, 21]);
   // iopool : la clé part au serveur, le champ est vidé, on choisit le bassin
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await page.getByRole('button', { name: 'Sonde iopool', exact: true }).click();
   await page.getByLabel('Clé API iopool').fill('io-secret-key-123');
   await page.getByRole('button', { name: 'Enregistrer la clé' }).click();
   const [k] = await waitCall(page, calls, 'setIopoolKey');
@@ -666,7 +678,7 @@ test('(ad) settings: export a year as three CSV files, formulas neutralised', as
       maintenance: [{ done_at: '2026-02-01T10:00:00Z', type: 'filter_wash', note: '' }] });
     return null;
   }));
-  await viaMore(page, 'Paramètres');
+  await openSettings(page, 'Données');
   await page.locator('#exp-year option[value="2026"]').waitFor({ state: 'attached' });
   assert.equal(await page.locator('#exp-year').inputValue(), '2026');
   const files = [];
@@ -753,5 +765,38 @@ test('(ag) a measurement with only a photo and a date is saved; history shows th
   await page.getByRole('button', { name: 'Historique' }).click();
   await page.getByRole('button', { name: '📷 Photo' }).click();
   await page.locator('img.history-photo[src^="data:image/png"]').waitFor();
+  await page.close();
+});
+
+test('(sh) navigation: tab bar only inside a pool; switcher and « Toutes les piscines » only with several pools; reader cannot measure', async () => {
+  // Une seule piscine, lecture seule, pas propriétaire.
+  let r = await open(settingsApi('reader'));
+  let page = r.page;
+  await page.locator('#tabbar:not([hidden])').waitFor();
+  const tabs = page.locator('#tabbar');
+  assert.equal(await tabs.getByRole('button', { name: '+ Mesure' }).count(), 0);
+  assert.equal(await page.locator('.pool-switch').count(), 0);
+  await tabs.getByRole('button', { name: 'Plus' }).click();
+  await page.getByRole('heading', { name: 'Plus', level: 1 }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Admin' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Toutes les piscines' }).count(), 0);
+  assert.ok(await tabs.locator('button[aria-current="page"]', { hasText: 'Plus' }).count());
+  await page.close();
+  // Propriétaire avec deux piscines : sélecteur dans l'en-tête, liste sans barre d'onglets.
+  r = await open((req) => {
+    if (req.action === 'me') return okData(me({ isOwner: true, pools: [{ id: 'p1', name: 'Un', role: 'admin' }, { id: 'p2', name: 'Deux', role: 'admin' }] }));
+    if (req.action === 'getPoolDetails') return okData(details('admin'));
+    return okData([]);
+  });
+  page = r.page;
+  await page.evaluate(() => localStorage.setItem('pm.lastPool', 'p2'));
+  await page.reload();
+  await page.locator('.pool-switch').waitFor();
+  assert.match(await page.locator('.pool-switch').textContent(), /Deux/);
+  await page.locator('#tabbar').getByRole('button', { name: 'Plus' }).click();
+  assert.ok(await page.getByRole('button', { name: 'Admin' }).count());
+  await page.getByRole('button', { name: 'Toutes les piscines' }).click();
+  await page.getByRole('heading', { name: 'Mes piscines' }).waitFor();
+  assert.ok(await page.locator('#tabbar').isHidden());
   await page.close();
 });

@@ -1,4 +1,5 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
+import { icon } from '../icons.js';
 import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
 import { geocode } from '../weather.js';
@@ -6,7 +7,6 @@ import { measurementsCsv, treatmentsCsv, maintenanceCsv, downloadCsv, safeName }
 import { PARAMS, fmt } from '../params.js';
 import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, CHECKLISTS, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
 
-const TABS = { general: 'Général', volume: 'Volume', equipment: 'Équipements', products: 'Produits', targets: 'Plages', tasks: 'Tâches' };
 
 export const EQUIPMENT_LABELS = {
   cover: ['Couverture', { none: 'Aucune', bubble: 'Bâche à bulles', bubble_opaque: 'Bâche à bulles opaque', shutter: 'Volet', winter: "Bâche d'hiver" }],
@@ -25,18 +25,39 @@ export const CATEGORY_LABELS = {
 const FORM_LABELS = { liquid: 'Liquide', powder: 'Poudre', tablet: 'Galets', other: 'Autre' };
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-export async function settingsView(el, app, { poolId, tab = 'general' }) {
+/** Rubriques des paramètres : [clé, icône, couleur, titre, résumé(d)]. */
+const SECTIONS = [
+  ['general', 'pools', '', 'Bassin', (d) => [d.pool.name, d.pool.address].filter(Boolean).join(' · ') || 'Nom, localisation, filtration, photo'],
+  ['volume', 'calc', 'teal', 'Volume', (d) => (d.pool.volume_m3 ? `${String(d.pool.volume_m3).replace('.', ',')} m³` : 'Calculateur de volume')],
+  ['equipment', 'wrench', 'grey', 'Équipements', () => 'Couverture, abri, robot, pompe à chaleur, traitement'],
+  ['season', 'snow', '', 'Saison', (d) => SEASON_STATES[d.pool.season_state || 'in_service']],
+  ['products', 'flask', 'orange', 'Produits', (d) => `${(d.products || []).length} produit(s)`],
+  ['targets', 'target', 'teal', 'Plages', () => 'Valeurs cibles (vert, orange)'],
+  ['tasks', 'task', '', 'Tâches', (d) => `${(d.tasks || []).length} tâche(s) périodique(s)`],
+  ['probe', 'probe', 'grey', 'Sonde iopool', (d) => (d.iopool?.linked ? `Associée : ${d.iopool.title}` : 'Non associée'), true],
+  ['data', 'download', 'red', 'Données', () => 'Exporter, supprimer la piscine', true],
+];
+
+export async function settingsView(el, app, { poolId, tab = '' }) {
   const d = await app.api.call('getPoolDetails', { poolId });
   const admin = d.role === 'admin';
-  const ctx = { el, app, poolId, d, admin, reload: (t = tab) => settingsView(el, app, { poolId, tab: t }) };
-  mount(el, html`<h1>Paramètres – ${d.pool.name}</h1>
-    <div class="tabs">${Object.entries(TABS).map(([k, label]) => html`<button class="${k === tab ? 'active' : ''}" data-on="click:tab" data-tab="${k}">${label}</button>`)}</div>
+  const ctx = { el, app, poolId, d, admin, section: tab, reload: (t = tab) => settingsView(el, app, { poolId, tab: t }) };
+  const sec = SECTIONS.find((x) => x[0] === tab);
+  if (!sec) {
+    mount(el, html`<h1>Paramètres</h1>
+      ${admin ? '' : html`<p class="notice">Lecture seule : seuls les admins de la piscine modifient ces paramètres.</p>`}
+      <ul class="list-menu">${SECTIONS.filter((x) => admin || !x[5]).map(([k, ic, color, label, sum]) => html`<li><button data-on="click:tab" data-tab="${k}" aria-label="${label}">
+        <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small>${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}</ul>`);
+    bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab) });
+    return;
+  }
+  mount(el, html`<button class="back" data-on="click:home">${icon('back', 18)} Paramètres</button>
+    <h1>${sec[3]}</h1>
     ${admin ? '' : html`<p class="notice">Lecture seule : seuls les admins de la piscine modifient ces paramètres.</p>`}
     <p class="error" id="err"></p>
-    <div id="tab"></div>
-    <button class="secondary" data-on="click:back">Retour</button>`);
-  bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab), back: () => app.go('pool', { poolId }) });
-  await RENDER[tab](el.querySelector('#tab'), ctx);
+    <div id="tab"></div>`);
+  bind(el, { home: () => ctx.reload('') });
+  await RENDER[['season', 'probe', 'data'].includes(tab) ? 'general' : tab](el.querySelector('#tab'), ctx);
 }
 
 const fail = (ctx) => (e) => showError(ctx.el, e.message);
@@ -125,12 +146,13 @@ const RENDER = {
     const cur = pool.season_state || 'in_service';
     const suggested = { in_service: 'winter', winter_active: 'restart', winter: 'restart', restart: 'in_service' }[cur];
     const todayIso = new Date().toLocaleDateString('sv-SE');
-    mount(root, html`<section class="card">
+    const show = (k) => ctx.section === k;
+    mount(root, html`${show('general') ? html`<section class="card">
       <form data-on="submit:save">
         <label for="pname">Nom</label><input id="pname" name="name" maxlength="60" required value="${pool.name}" ${ctx.admin ? '' : 'disabled'}>
         ${ctx.admin ? html`<button type="submit">Enregistrer le nom</button>` : ''}
-      </form></section>
-      <section class="card"><h2>Saison</h2>
+      </form></section>` : ''}
+      ${show('season') ? html`<section class="card"><h2>Saison</h2>
         <p>État actuel : <strong>${SEASON_STATES[cur]}</strong>${pool.season_since ? ` depuis le ${new Date(pool.season_since).toLocaleDateString('fr-FR')}` : ''}.</p>
         <p class="muted">En hivernage, les tâches « en saison » sont suspendues et les tâches d'hivernage (relevé de température) prennent le relais.</p>
         ${ctx.admin ? html`<form data-on="submit:season">
@@ -150,7 +172,8 @@ const RENDER = {
           ${ctx.admin ? html`<button type="submit">Enregistrer</button>` : ''}
         </form>
       </section>
-      <section class="card"><h2>Localisation</h2>
+      ` : ''}
+      ${show('general') ? html`<section class="card"><h2>Localisation</h2>
         <p class="muted">Sert uniquement à la météo. La position est arrondie à environ 100 m.</p>
         <p id="loc-now">${pool.latitude !== null && pool.latitude !== undefined ? html`📍 <strong>${pool.address || 'Position enregistrée'}</strong>` : html`<span class="muted">Non renseignée.</span>`}</p>
         ${ctx.admin ? html`<form data-on="submit:find" class="row">
@@ -171,7 +194,8 @@ const RENDER = {
           ${ctx.admin ? html`<button type="submit">Enregistrer la filtration</button>` : ''}
         </form>
       </section>
-      ${ctx.admin ? html`<section class="card"><h2>Sonde iopool</h2>
+      ` : ''}
+      ${ctx.admin && show('probe') ? html`<section class="card"><h2>Sonde iopool</h2>
         <p>${io.linked ? html`Bassin associé : <strong>${io.title}</strong>${io.last_at ? ` · dernière mesure ${new Date(io.last_at).toLocaleString('fr-FR')}` : ''}${io.status && io.status !== 'ok' ? html`<br><span class="error">${io.status}</span>` : ''}`
           : io.has_key ? 'Clé enregistrée, aucun bassin associé.' : html`<span class="muted">Non configurée.</span>`}</p>
         <p class="muted">La clé se trouve dans l'application iopool (Réglages, en bas). Elle reste sur le serveur et n'est jamais réaffichée. Import automatique toutes les heures si le déclencheur <code>hourlyIopool</code> est installé.</p>
@@ -184,15 +208,16 @@ const RENDER = {
           ${io.linked ? html`<button type="button" class="secondary" data-on="click:iosync">Importer maintenant</button><button type="button" class="secondary" data-on="click:iounlink">Dissocier</button>` : ''}
           ${io.has_key ? html`<button type="button" class="secondary" data-on="click:iodel">Supprimer la clé</button>` : ''}
         </div></section>` : ''}
-      ${ctx.admin ? html`<section class="card"><h2>Exporter les données</h2>
+      ${ctx.admin && show('data') ? html`<section class="card"><h2>Exporter les données</h2>
         <p class="muted">Trois fichiers CSV (mesures, traitements, entretien) pour l'année choisie, lisibles dans Excel ou Google Sheets.</p>
         <div class="row"><select id="exp-year" aria-label="Année à exporter"><option value="">Chargement…</option></select>
           <button type="button" class="secondary" data-on="click:export">Exporter</button></div></section>` : ''}
-      <section class="card"><h2>Photo de la piscine</h2>
+      ${show('general') ? html`<section class="card"><h2>Photo de la piscine</h2>
         ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
         ${ctx.admin ? photoPicker('pool') : ''}
       </section>
-      ${ctx.admin ? html`<section class="card danger-zone"><h2>Supprimer la piscine</h2>
+      ` : ''}
+      ${ctx.admin && show('data') ? html`<section class="card danger-zone"><h2>Supprimer la piscine</h2>
         <p class="muted">La piscine disparaît pour tous ses membres. Ses relevés et ses photos restent archivés dans le Drive du propriétaire de l'application.</p>
         <form data-on="submit:del">
           <label for="confirm-name">Pour confirmer, saisissez son nom : <strong>${pool.name}</strong></label>
@@ -218,11 +243,11 @@ const RENDER = {
       mount(box, list.length ? html`<p>Bassins iopool de ce compte :</p><ul class="plain">${list.map((x) => html`<li><button type="button" class="small secondary" data-on="click:iopick" data-id="${x.id}">${x.title}${x.latest && x.latest.temp !== null ? ` · ${String(x.latest.temp).replace('.', ',')} °C` : ''}${x.mode ? ` · ${x.mode}` : ''}</button></li>`)}</ul>`
         : html`<p class="muted">Aucun bassin sur ce compte iopool.</p>`);
       bind(box, { async iopick(e, n) {
-        try { await ctx.app.api.call('linkIopool', { poolId: ctx.poolId, id: n.dataset.id }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+        try { await ctx.app.api.call('linkIopool', { poolId: ctx.poolId, id: n.dataset.id }); ctx.reload(); } catch (x) { fail(ctx)(x); }
       } });
     }
     const saveLoc = async (location) => {
-      try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, location }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+      try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, location }); ctx.reload(); } catch (x) { fail(ctx)(x); }
     };
     let found = [];
     bind(root, {
@@ -248,7 +273,7 @@ const RENDER = {
         if (offpeak.some((w) => !w.from || !w.to)) return showError(ctx.el, 'Indiquez le début et la fin de chaque plage');
         const min = parseNum(root.querySelector('#fmin').value);
         if (!Number.isFinite(min)) return showError(ctx.el, 'Durée minimale : nombre attendu');
-        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, offpeak, filtration_min_hours: min }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, offpeak, filtration_min_hours: min }); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
       seasonto: drawChecklist,
       async export() {
@@ -269,12 +294,12 @@ const RENDER = {
         const note = root.querySelector('#season-note').value.trim();
         const season_note = [done.length ? `Fait : ${done.join(', ')}` : '', note].filter(Boolean).join('. ').slice(0, 400);
         const season_date = day && day !== todayIso ? new Date(`${day}T12:00:00`).toISOString() : undefined;
-        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, season_state: to, season_date, season_note }); await ctx.app.boot(ctx.poolId, false); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, season_state: to, season_date, season_note }); await ctx.app.boot(ctx.poolId, false); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
       async restart() {
         const th = parseNum(root.querySelector('#rs-th').value), days = parseNum(root.querySelector('#rs-days').value);
         if (!Number.isFinite(th) || !Number.isFinite(days)) return showError(ctx.el, 'Nombre attendu');
-        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, restart_threshold: th, restart_alert_days: days }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, restart_threshold: th, restart_alert_days: days }); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
       async iokey() {
         const key = root.querySelector('#io-key').value.trim();
@@ -285,14 +310,14 @@ const RENDER = {
         try { showIopool((await ctx.app.api.call('listIopoolPools', { poolId: ctx.poolId })).pools); } catch (x) { fail(ctx)(x); }
       },
       async iosync() {
-        try { const r = await ctx.app.api.call('iopoolSync', { poolId: ctx.poolId }); if (!r.imported) showError(ctx.el, 'Pas de nouvelle mesure iopool.'); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+        try { const r = await ctx.app.api.call('iopoolSync', { poolId: ctx.poolId }); if (!r.imported) showError(ctx.el, 'Pas de nouvelle mesure iopool.'); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
       async iounlink() {
-        try { await ctx.app.api.call('linkIopool', { poolId: ctx.poolId, id: null }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+        try { await ctx.app.api.call('linkIopool', { poolId: ctx.poolId, id: null }); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
       async iodel() {
         if (!confirm('Supprimer la clé iopool ? Les mesures déjà importées sont conservées.')) return;
-        try { await ctx.app.api.call('setIopoolKey', { poolId: ctx.poolId, key: null }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
+        try { await ctx.app.api.call('setIopoolKey', { poolId: ctx.poolId, key: null }); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
       async del(e) {
         const confirmName = formData(e.target).confirmName;
@@ -312,7 +337,7 @@ const RENDER = {
     bindPhotoPickers(root, async (name, img) => {
       const { id } = await ctx.app.api.call('uploadAttachment', { poolId: ctx.poolId, mime: img.mime, base64: img.base64, kind: 'pool_photo' });
       await ctx.app.api.call('setPoolPhoto', { poolId: ctx.poolId, id });
-      ctx.reload('general');
+      ctx.reload();
     }, fail(ctx));
     loadImages(root, ctx.app, ctx.poolId);
   },
