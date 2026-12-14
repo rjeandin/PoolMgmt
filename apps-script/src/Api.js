@@ -14,6 +14,10 @@ var ACTIONS = {
   inviteMember: function (ctx, p) { return inviteMember(ctx, p.poolId, p.email, p.role); },
   setMemberRole: function (ctx, p) { return setMemberRole(ctx, p.poolId, p.email, p.role); },
   removeMember: function (ctx, p) { return removeMember(ctx, p.poolId, p.email); },
+  getPoolDetails: function (ctx, p) { return getPoolDetails(ctx, p.poolId); },
+  updatePool: function (ctx, p) { return updatePool(ctx, p.poolId, p); },
+  setEquipment: function (ctx, p) { return setEquipment(ctx, p.poolId, p.kind, p); },
+  listEquipmentHistory: function (ctx, p) { return listEquipmentHistory(ctx, p.poolId, p.kind); },
 };
 
 /** deps = {verify(idToken) → {email, name}} */

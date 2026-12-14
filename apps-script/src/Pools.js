@@ -48,3 +48,51 @@ function listAllPools(ctx) {
     };
   });
 }
+
+var SHAPES = ['rect_flat', 'rect_slope', 'rect_zones', 'round', 'oval', 'freeform', 'l_shape'];
+
+function parseJsonField(v) {
+  if (v === '' || v == null) return null;
+  if (typeof v === 'object') return v;
+  try { return JSON.parse(v); } catch (e) { return null; }
+}
+
+function updatePool(ctx, poolId, payload) {
+  requirePoolRole(ctx, poolId, 'admin');
+  var p = payload || {};
+  var patch = {};
+  if (p.name !== undefined) {
+    var name = String(p.name).trim();
+    check(name.length >= 1 && name.length <= 60, 'Nom : 1 à 60 caractères');
+    patch.name = name;
+  }
+  if (p.volume_m3 !== undefined) {
+    var v = Number(p.volume_m3);
+    check(isFinite(v) && v >= 1 && v <= 2000, 'Volume : de 1 à 2000 m³');
+    patch.volume_m3 = Math.round(v * 10) / 10;
+  }
+  if (p.shape !== undefined) {
+    check(SHAPES.indexOf(p.shape) >= 0, 'Forme inconnue');
+    patch.shape = p.shape;
+  }
+  if (p.dimensions !== undefined) {
+    check(p.dimensions && typeof p.dimensions === 'object', 'Dimensions invalides');
+    var json = JSON.stringify(p.dimensions);
+    check(json.length <= 2000, 'Dimensions trop longues');
+    patch.dimensions = json;
+  }
+  var pool = ctx.store.update('pools', poolId, touched(ctx, patch));
+  audit(ctx, 'pool.update', poolId, Object.keys(patch).join(','));
+  return pool;
+}
+
+function getPoolDetails(ctx, poolId) {
+  var member = requirePoolRole(ctx, poolId, 'reader');
+  var p = getPool(ctx, poolId);
+  return {
+    pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '' },
+    role: member.role,
+    equipment: currentEquipment(ctx, poolId),
+    products: ctx.store.select('products', function (x) { return x.pool_id === poolId; }),
+  };
+}
