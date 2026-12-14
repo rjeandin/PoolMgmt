@@ -611,3 +611,66 @@ test('(ab) settings: season change with checklist, restart settings, iopool key 
   assert.ok(!(await page.content()).includes('io-secret-key-123'));
   await page.close();
 });
+
+test('(ac) pool list: overview with worst colour, key values, overdue tasks and season', async () => {
+  const pools = [{ id: 'p1', name: 'Maison', role: 'admin' }, { id: 'p2', name: 'Gîte', role: 'user' }];
+  const { page } = await open((req) => {
+    if (req.action === 'me') return okData(me({ pools }));
+    if (req.action === 'poolsOverview') return okData([
+      { id: 'p1', name: 'Maison', role: 'admin', season_state: 'winter', worst: 'red', reds: 1, oranges: 0, last_at: new Date().toISOString(),
+        values: { ph: { value: 7.9, color: 'red' }, temp: { value: 9.5, color: null } }, overdue: 2, due: 0, iopool_problem: true },
+      { id: 'p2', name: 'Gîte', role: 'user', season_state: 'in_service', worst: 'green', reds: 0, oranges: 0, last_at: '', values: {}, overdue: 0, due: 1, iopool_problem: false }]);
+    return okData({});
+  });
+  const card = page.locator('.pool-card', { hasText: 'Maison' });
+  await card.getByText('À corriger').waitFor();
+  assert.match(await card.textContent(), /pH 7,9/);
+  assert.match(await card.textContent(), /Eau 9,5 °C/);
+  assert.match(await card.textContent(), /2 tâche\(s\) en retard/);
+  assert.match(await card.textContent(), /Hivernage passif/);
+  assert.match(await card.textContent(), /Sonde iopool à vérifier/);
+  assert.ok(await card.locator('.dot.red').count());
+  assert.match(await page.locator('#ov-sum').textContent(), /2 piscines · 1 à corriger · 2 tâche\(s\) en retard/);
+  await card.click();
+  await page.getByRole('heading', { name: 'Maison' }).waitFor();
+  await page.close();
+});
+
+test('(ad) settings: export a year as three CSV files, formulas neutralised', async () => {
+  const { page } = await open(settingsApi('admin', (req) => {
+    if (req.action === 'poolYears') return okData([2025, 2026]);
+    if (req.action === 'exportPoolYear') return okData({ year: req.payload.year,
+      measurements: [{ taken_at: '2026-01-02T10:00:00Z', source: 'manual', values: { ph: 7.1 }, note: '=HYPERLINK("x")' }],
+      treatments: [{ done_at: '2026-01-03T10:00:00Z', product_name: 'pH−', quantity: 1.5, unit: 'L', reason: 'catch_up', note: '', obs_d1: '', obs_d2: '' }],
+      maintenance: [{ done_at: '2026-02-01T10:00:00Z', type: 'filter_wash', note: '' }] });
+    return null;
+  }));
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.locator('#exp-year option[value="2026"]').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#exp-year').inputValue(), '2026');
+  const files = [];
+  page.on('download', (d) => files.push(d));
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  for (let i = 0; i < 40 && files.length < 3; i++) await page.waitForTimeout(100);
+  assert.deepEqual(files.map((f) => f.suggestedFilename()).sort(), ['entretien-Seule-2026.csv', 'mesures-Seule-2026.csv', 'traitements-Seule-2026.csv']);
+  const text = readFileSync(await files.find((f) => f.suggestedFilename().startsWith('mesures')).path(), 'utf8');
+  assert.match(text, /'=HYPERLINK\(""x""\)/);
+  const t = readFileSync(await files.find((f) => f.suggestedFilename().startsWith('traitements')).path(), 'utf8');
+  assert.match(t, /1,5;L;Rattrapage/);
+  await page.close();
+});
+
+test('(ae) admin: backup now', async () => {
+  const { page, calls } = await open((req) => {
+    if (req.action === 'me') return okData(me({ isOwner: true, pools: [{ id: 'p1', name: 'P', role: 'admin' }] }));
+    if (req.action === 'listAccounts') return okData([]);
+    if (req.action === 'backupNow') return okData({ folder: 'Hebdo 2026-12-14', files: 3, removed: 1 });
+    return okData({});
+  });
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'Sauvegardes' }).click();
+  await page.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+  await page.getByText(/Hebdo 2026-12-14.*3 classeur/).waitFor();
+  assert.equal(calls.filter((c) => c.action === 'backupNow').length, 1);
+  await page.close();
+});

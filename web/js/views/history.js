@@ -1,3 +1,4 @@
+import { measurementsCsv, downloadCsv, safeName } from '../csv.js';
 import { html, mount, bind, showError } from '../dom.js';
 import { PARAMS, PARAM, SOURCES, classify, fmt } from '../params.js';
 import { lineChart } from '../chart.js';
@@ -53,20 +54,7 @@ export async function historyView(el, app, { poolId, days = 30, param = '' }) {
       try { await app.api.call('deleteMeasurement', { poolId, id: n.dataset.id, taken_at: n.dataset.at }); await historyView(el, app, { poolId, days, param }); } catch (x) { showError(el, x.message); }
     },
     csv() {
-      const cols = PARAMS.filter((p) => rows.some((r) => r.values[p.key] !== undefined));
-      // Texte libre : neutralise les formules à l'ouverture dans Excel (=, +, -, @…), puis met entre guillemets si besoin.
-      const q = (raw) => {
-        const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-        return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
-      const lines = [['date', 'source', ...cols.map((p) => p.key), 'aspect', 'remarque'].join(';')];
-      rows.slice().reverse().forEach((r) => lines.push([r.taken_at, r.source, ...cols.map((p) => fmt(r.values[p.key] ?? '')), q(String(r.values.aspect || '')), q(r.note || '')].join(';')));
-      const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `mesures-${d.pool.name.replace(/[^\w-]+/g, '_')}-${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      downloadCsv(`mesures-${safeName(d.pool.name)}-${new Date().toISOString().slice(0, 10)}.csv`, measurementsCsv(rows.slice().reverse()));
     },
   });
 }

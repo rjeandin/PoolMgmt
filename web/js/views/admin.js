@@ -1,6 +1,6 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 
-const TABS = { requests: 'Demandes', accounts: 'Comptes', invite: 'Inviter', pools: 'Piscines', ai: 'IA' };
+const TABS = { requests: 'Demandes', accounts: 'Comptes', invite: 'Inviter', pools: 'Piscines', ai: 'IA', backup: 'Sauvegardes' };
 const num = (v) => Number(String(v).replace(',', '.'));
 const STATE = { pending: 'en attente', approved: 'validé', refused: 'refusé', suspended: 'suspendu' };
 
@@ -33,6 +33,14 @@ export async function adminView(el, app, { tab = 'requests' } = {}) {
       }
       act('saveAiSettings', p);
     },
+    async backup() {
+      const out = el.querySelector('#bk-res');
+      out.textContent = 'Sauvegarde en cours… (jusqu\'à une minute)';
+      try {
+        const r = await app.api.call('backupNow', {});
+        out.textContent = `✓ Dossier « ${r.folder} » : ${r.files} classeur(s) copié(s)${r.removed ? `, ${r.removed} ancienne(s) sauvegarde(s) supprimée(s)` : ''}.`;
+      } catch (x) { out.textContent = ''; showError(el, x.message); }
+    },
     async aitest() {
       const out = el.querySelector('#ai-test');
       out.textContent = 'Appel en cours…';
@@ -45,6 +53,12 @@ export async function adminView(el, app, { tab = 'requests' } = {}) {
 }
 
 const TAB_RENDER = {
+  async backup() {
+    return html`<section class="card"><h2>Sauvegardes</h2>
+      <p>Chaque sauvegarde crée un dossier daté dans <code>backups/</code> du Drive, avec une copie du classeur principal et des classeurs de mesures de l'année en cours et de la précédente. Les 12 dernières sont gardées.</p>
+      <p class="muted">Automatique chaque semaine si le déclencheur <code>weeklyBackup</code> est installé (voir docs/exploitation.md).</p>
+      <button data-on="click:backup">Sauvegarder maintenant</button><p id="bk-res" role="status"></p></section>`;
+  },
   async requests(app) {
     const list = await app.api.call('listAccounts', { state: 'pending' });
     if (!list.length) return html`<p class="notice">Aucune demande en attente.</p>`;

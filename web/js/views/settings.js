@@ -2,6 +2,7 @@ import { html, mount, bind, formData, showError } from '../dom.js';
 import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
 import { geocode } from '../weather.js';
+import { measurementsCsv, treatmentsCsv, maintenanceCsv, downloadCsv, safeName } from '../csv.js';
 import { PARAMS, fmt } from '../params.js';
 import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, CHECKLISTS, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
 
@@ -183,6 +184,10 @@ const RENDER = {
           ${io.linked ? html`<button type="button" class="secondary" data-on="click:iosync">Importer maintenant</button><button type="button" class="secondary" data-on="click:iounlink">Dissocier</button>` : ''}
           ${io.has_key ? html`<button type="button" class="secondary" data-on="click:iodel">Supprimer la clé</button>` : ''}
         </div></section>` : ''}
+      ${ctx.admin ? html`<section class="card"><h2>Exporter les données</h2>
+        <p class="muted">Trois fichiers CSV (mesures, traitements, entretien) pour l'année choisie, lisibles dans Excel ou Google Sheets.</p>
+        <div class="row"><select id="exp-year" aria-label="Année à exporter"><option value="">Chargement…</option></select>
+          <button type="button" class="secondary" data-on="click:export">Exporter</button></div></section>` : ''}
       <section class="card"><h2>Photo de la piscine</h2>
         ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
         ${ctx.admin ? photoPicker('pool') : ''}
@@ -201,6 +206,13 @@ const RENDER = {
       mount(box, html`<legend>Liste de contrôle (cochez ce qui est fait)</legend>${(CHECKLISTS[to] || []).map((item, i) => html`<label for="ck-${i}"><input type="checkbox" id="ck-${i}" value="${item}"> ${item}</label>`)}`);
     }
     drawChecklist();
+    if (ctx.admin) {
+      ctx.app.api.call('poolYears', { poolId: ctx.poolId }).then((years) => {
+        const sel = root.querySelector('#exp-year');
+        if (!sel) return;
+        mount(sel, years.length ? html`${[...years].reverse().map((y) => html`<option value="${y}">${y}</option>`)}` : html`<option value="">Aucune donnée</option>`);
+      }, () => {});
+    }
     function showIopool(list) {
       const box = root.querySelector('#io-list');
       mount(box, list.length ? html`<p>Bassins iopool de ce compte :</p><ul class="plain">${list.map((x) => html`<li><button type="button" class="small secondary" data-on="click:iopick" data-id="${x.id}">${x.title}${x.latest && x.latest.temp !== null ? ` · ${String(x.latest.temp).replace('.', ',')} °C` : ''}${x.mode ? ` · ${x.mode}` : ''}</button></li>`)}</ul>`
@@ -239,6 +251,17 @@ const RENDER = {
         try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, offpeak, filtration_min_hours: min }); ctx.reload('general'); } catch (x) { fail(ctx)(x); }
       },
       seasonto: drawChecklist,
+      async export() {
+        const year = Number(root.querySelector('#exp-year').value);
+        if (!year) return showError(ctx.el, 'Aucune donnée à exporter');
+        try {
+          const e = await ctx.app.api.call('exportPoolYear', { poolId: ctx.poolId, year });
+          const base = `${safeName(pool.name)}-${year}`;
+          downloadCsv(`mesures-${base}.csv`, measurementsCsv(e.measurements));
+          downloadCsv(`traitements-${base}.csv`, treatmentsCsv(e.treatments));
+          downloadCsv(`entretien-${base}.csv`, maintenanceCsv(e.maintenance));
+        } catch (x) { fail(ctx)(x); }
+      },
       async season() {
         const to = root.querySelector('#season-to').value;
         const day = root.querySelector('#season-date').value;

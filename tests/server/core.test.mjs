@@ -9,8 +9,9 @@ test('isCompatible: same 0.x minor is compatible, other minor is not', () => {
   assert.equal(g.isCompatible('0.1.0', '0.2.0'), false);
 });
 
-test('isCompatible: same major is compatible from 1.0 on', () => {
-  assert.equal(g.isCompatible('1.2.0', '1.9.1'), true);
+test('isCompatible: from 1.0 on, same major and minor (patch may differ)', () => {
+  assert.equal(g.isCompatible('1.2.0', '1.2.5'), true);
+  assert.equal(g.isCompatible('1.2.0', '1.9.1'), false);
   assert.equal(g.isCompatible('1.0.0', '2.0.0'), false);
 });
 

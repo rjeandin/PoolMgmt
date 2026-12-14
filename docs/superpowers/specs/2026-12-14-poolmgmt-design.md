@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version du document | 0.6.0 |
+| Version du document | 1.0.0 |
 | Date | 2026-12-14 |
 | Statut | Brouillon à valider |
 | Dépôt | https://github.com/rjeandin/PoolMgmt (public) |
@@ -404,13 +404,13 @@ Voir § 9.
 | Version | Contenu |
 |---|---|
 | 0.1 | ✅ Squelette : connexion Google, validation des comptes, piscines, membres, page installable, versions. |
-| 0.2 | Paramètres de la piscine : renommer, calculateur de volume, équipements datés, traitement, catalogue de produits, photos (brique commune). Corrections mineures de la v0.1. |
-| 0.3 | Mesures manuelles et par image, plages et couleurs, tableau de bord, historique et courbes (tables partitionnées par piscine et année). |
-| 0.4 | Journal des traitements et de l'entretien, tâches et rappels (robot, bidons, filtre), e-mails, agenda iCalendar. |
-| 0.5 | Météo, conseils et dosages, filtration et heures creuses. |
-| 0.6 | IA : lecture d'images, expert, plafonds. |
-| 0.7 | iopool, saisons, estimation de la remise en service. |
-| 1.0 | Vue multi-piscines finalisée, sauvegardes, documentation complète, revue de sécurité. |
+| 0.2 | ✅ Paramètres de la piscine : renommer, calculateur de volume, équipements datés, traitement, catalogue de produits, photos (brique commune). Corrections mineures de la v0.1. |
+| 0.3 | ✅ Mesures manuelles et par image, plages et couleurs, tableau de bord, historique et courbes (tables partitionnées par piscine et année). |
+| 0.4 | ✅ Journal des traitements et de l'entretien, tâches et rappels (robot, bidons, filtre), e-mails, agenda iCalendar. |
+| 0.5 | ✅ Météo, conseils et dosages, filtration et heures creuses. |
+| 0.6 | ✅ IA : lecture d'images, expert, plafonds. |
+| 0.7 | ✅ iopool, saisons, estimation de la remise en service. |
+| 1.0 | ✅ Vue multi-piscines finalisée, sauvegardes, documentation complète, revue de sécurité. |
 
 ## 14. Prévu pour plus tard (hors v1)
 

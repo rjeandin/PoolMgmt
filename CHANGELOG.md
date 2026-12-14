@@ -6,6 +6,20 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.0.0] – 2026-12-14
+
+Première version complète : toutes les fonctions du cahier des charges v1 sont en place.
+
+### Ajouté
+- [web] **Vue d'ensemble des piscines** sur l'écran « Mes piscines » : pour chaque piscine, couleur la plus grave (« Eau correcte », « À surveiller », « À corriger »), pH, chlore, température et redox, âge de la dernière mesure, tâches en retard, saison, sonde iopool à vérifier ; avec plusieurs piscines, une ligne de synthèse. Un seul appel au serveur, qui ne lit que les dernières valeurs.
+- [web] [server] **Export complet d'une année** (admin, Paramètres → Général) : trois CSV (mesures, traitements, entretien), formules neutralisées.
+- [server] **Sauvegarde hebdomadaire** (nouveau déclencheur `weeklyBackup`) et **à la demande** (Admin → Sauvegardes) : dossier `backups/Hebdo AAAA-MM-JJ` avec le classeur principal et les classeurs de mesures de l'année en cours et de la précédente ; les 12 dernières sont gardées.
+- Documentation : [guide d'utilisation](docs/guide-utilisateur.md), [sécurité et confidentialité](docs/securite.md), déclencheurs et restauration dans [exploitation](docs/exploitation.md), modules dans [architecture](docs/architecture.md), dépannage dans le README.
+
+### Modifié
+- [web] L'export CSV de l'historique et l'export annuel partagent le même module (`web/js/csv.js`).
+- Compatibilité page ↔ serveur : même majeure et même mineure, y compris à partir de 1.0 (la règle prévue « même majeure » aurait laissé une page plus récente appeler des actions inconnues du serveur).
+
 ## [0.7.0] – 2026-12-14
 
 ### Ajouté

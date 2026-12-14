@@ -123,3 +123,7 @@ svg.chart .thr { stroke: var(--ok); stroke-width: 1; stroke-dasharray: 2 2; }
 .restart-date { font-size: 1.3rem; font-weight: 600; margin: .2rem 0; }
 .checklist label { display: flex; gap: .5rem; align-items: flex-start; font-weight: normal; margin: .25rem 0; }
 .checklist input { width: auto; margin-top: .2rem; }
+.ov-line, .ov-values, .ov-late { margin: .3rem 0; }
+.ov-values { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: center; }
+.ov-v { display: inline-flex; align-items: center; gap: .3rem; }
+.ov-late { color: var(--bad); font-weight: 500; }

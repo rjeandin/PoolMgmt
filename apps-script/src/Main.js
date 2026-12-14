@@ -30,6 +30,20 @@ function dailyDigest() {
   }
 }
 
+/** À lancer chaque semaine par un déclencheur (Apps Script → Déclencheurs → weeklyBackup, chaque semaine). */
+function weeklyBackup() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) return;
+  try {
+    var ctx = buildContext();
+    ctx.actor = 'system';
+    var r = runBackup(ctx);
+    console.log('Sauvegarde ' + r.folder + ' : ' + r.files + ' classeur(s), ' + r.removed + ' ancienne(s) supprimée(s)');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** À lancer chaque heure par un déclencheur (Apps Script → Déclencheurs → hourlyIopool, toutes les heures). */
 function hourlyIopool() {
   var lock = LockService.getScriptLock();
@@ -118,6 +132,18 @@ function buildContext() {
         return { status: r.getResponseCode(), text: r.getContentText() };
       },
     },
+    // Sauvegardes : dossiers datés dans backups/ (voir runBackup).
+    backups: {
+      listFolders: function () {
+        var out = [], it = subFolder(dataFolder(), 'backups').getFolders();
+        while (it.hasNext()) { var f = it.next(); out.push({ id: f.getId(), name: f.getName() }); }
+        return out;
+      },
+      createFolder: function (name) { return subFolder(dataFolder(), 'backups').createFolder(name).getId(); },
+      copyMaster: function (folderId) { DriveApp.getFileById(ssId).makeCopy('PoolMgmt-Data', DriveApp.getFolderById(folderId)); },
+      copy: function (id, name, folderId) { DriveApp.getFileById(id).makeCopy(name, DriveApp.getFolderById(folderId)); },
+      trash: function (id) { DriveApp.getFolderById(id).setTrashed(true); },
+    },
     // Cache de la météo (6 h au plus, limite d'Apps Script).
     cache: {
       get: function (k) { return CacheService.getScriptCache().get(k); },
@@ -151,7 +177,7 @@ function buildContext() {
 
 // Sans verrou global : les lectures pures, et les appels IA (longs) qui prennent un verrou court pour leurs compteurs.
 var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true, listMeasurements: true, listJournal: true,
-  aiReadImage: true, aiExpert: true, aiLookup: true, aiTest: true, restartEstimate: true, listIopoolPools: true };
+  aiReadImage: true, aiExpert: true, aiLookup: true, aiTest: true, restartEstimate: true, listIopoolPools: true, poolsOverview: true, poolYears: true };
 
 function schemaUpToDate() {
   return props().getProperty('SCHEMA_APPLIED') === String(SCHEMA_VERSION);

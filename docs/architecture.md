@@ -9,8 +9,31 @@ iPhone / navigateur
          Apps Script Web App (apps-script/src, exécuté en tant que propriétaire)
               ├─ Api.handle : version → compatibilité → jeton → compte → action
               ├─ Store → Google Sheets « PoolMgmt-Data » (dossier Drive PoolMgmt)
-              └─ MailApp (demandes d'accès, invitations)
+              │    └─ un classeur par piscine et par année pour les mesures, traitements, entretien
+              ├─ Drive : images, sauvegardes (backups/), exports
+              ├─ UrlFetch : Open-Meteo (estimation de remise en service), iopool, Gemini / Claude
+              └─ MailApp (demandes d'accès, invitations, rappels, alertes)
+  La page appelle aussi Open-Meteo directement (météo et géocodage, sans clé).
+
+Déclencheurs : dailyDigest (quotidien), hourlyIopool (horaire), weeklyBackup (hebdomadaire).
 ```
+
+## Modules du serveur (apps-script/src)
+
+| Fichier | Rôle |
+|---|---|
+| `Main.js` | Points d'entrée (doGet, doPost, déclencheurs, setup), contexte `ctx` relié aux services Google |
+| `Api.js` | Table des actions, contrôle de version, emballage des réponses (sans secrets) |
+| `Auth.js`, `Accounts.js` | Jeton Google, comptes et validation par le propriétaire |
+| `Pools.js`, `Members.js` | Piscines, paramètres, membres et rôles |
+| `Measurements.js`, `Journal.js`, `Ranges.js` | Mesures, traitements, entretien, plages et couleurs |
+| `Partitions.js`, `SheetStore.js`, `MemoryStore.js`, `Schema.js` | Stockage, classeurs annuels, migrations |
+| `Equipment.js`, `Products.js`, `Attachments.js` | Équipements datés, catalogue, images |
+| `Tasks.js` | Tâches, résumé quotidien, agenda iCalendar |
+| `Season.js` | Saisons, estimation et alertes de remise en service |
+| `Iopool.js` | Sonde iopool |
+| `Ai.js`, `Prompts.js` | IA (Gemini, Claude), plafonds, consignes |
+| `Overview.js` | Vue d'ensemble des piscines, export, sauvegardes |
 
 ## Une requête, pas à pas
 
@@ -38,4 +61,4 @@ Uniquement dans les propriétés du script (voir [exploitation](exploitation.md)
 
 ## Passage à l'échelle
 
-Voir la spec § 5.1 : à partir de la v0.2, les tables volumineuses (mesures…) seront partitionnées par piscine et par année dans des classeurs séparés ; `Store` fera le routage.
+Les tables volumineuses (mesures, traitements, entretien) sont rangées dans un classeur par piscine et par année (`Partitions.js`) ; le classeur principal ne garde que les comptes, piscines, paramètres, tâches et les dernières valeurs (`latest_values`), si bien que l'accueil et la vue d'ensemble ne lisent jamais l'historique. Une année de mesures iopool horaires fait environ 9 000 lignes, bien en dessous des limites de Google Sheets.

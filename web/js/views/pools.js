@@ -9,13 +9,30 @@ import { seasonCard, showSeasonCard, iopoolLine } from './season.js';
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
 
+const OV_KEYS = [['ph', 'pH', ''], ['fc', 'Chlore', ''], ['temp', 'Eau', ' °C'], ['orp', 'Redox', ' mV']];
+const WORST = { red: 'À corriger', orange: 'À surveiller', green: 'Eau correcte' };
+
+/** Carte d'une piscine dans la liste ; o = résumé du serveur (null tant qu'il n'est pas arrivé). */
+function poolCard(p, o, last) {
+  return html`<div class="card link pool-card ${p.id === last ? 'highlight' : ''}" data-on="click:open" data-id="${p.id}">
+    <div class="row"><strong class="grow">${p.name}</strong> <span class="pill">${roleLabel(p.role)}</span></div>
+    ${!o ? '' : html`
+      <p class="ov-line">${o.worst ? html`<span class="dot ${o.worst}"></span> ${WORST[o.worst]}` : html`<span class="muted">Aucune mesure</span>`}
+        ${o.season_state !== 'in_service' ? html` · <span class="pill">${isWinter(o.season_state) ? '❄️' : '🌱'} ${SEASON_STATES[o.season_state].replace(/ \(.*\)$/, '')}</span>` : ''}</p>
+      ${Object.keys(o.values).length ? html`<p class="ov-values">${OV_KEYS.filter(([k]) => o.values[k]).map(([k, label, unit]) => html`<span class="ov-v"><span class="dot ${o.values[k].color || 'none'}"></span>${label} ${fmt(o.values[k].value)}${unit}</span>`)}
+        ${o.last_at ? html`<small class="muted"> · ${age(o.last_at)}</small>` : ''}</p>` : ''}
+      ${o.overdue ? html`<p class="ov-late">⚠️ ${o.overdue} tâche(s) en retard</p>` : o.due ? html`<p class="muted small">${o.due} tâche(s) à faire bientôt</p>` : ''}
+      ${o.iopool_problem ? html`<p class="muted small">Sonde iopool à vérifier</p>` : ''}`}
+  </div>`;
+}
+
 export function poolsView(el, app) {
   const { pools } = app.state.me;
   const last = localStorage.getItem('pm.lastPool');
   mount(el, html`<h1>Mes piscines</h1>
     ${pools.length ? '' : html`<p class="notice">Aucune piscine pour l'instant. Créez la vôtre ou attendez une invitation.</p>`}
-    ${pools.map((p) => html`<div class="card link pool-card ${p.id === last ? 'highlight' : ''}" data-on="click:open" data-id="${p.id}">
-      <strong>${p.name}</strong> <span class="pill">${roleLabel(p.role)}</span></div>`)}
+    <div id="ov-sum"></div>
+    <div id="ov-list">${pools.map((p) => poolCard(p, null, last))}</div>
     <details class="card"><summary>Créer une piscine</summary>
       <form data-on="submit:create">
         <label for="name">Nom</label><input id="name" name="name" maxlength="60" required>
@@ -24,6 +41,20 @@ export function poolsView(el, app) {
         <button type="submit">Créer</button>
       </form>
     </details>`);
+  // Vue d'ensemble : l'état de chaque piscine arrive ensuite (un seul appel au serveur).
+  if (pools.length) {
+    app.api.call('poolsOverview', {}).then((ov) => {
+      if (!Array.isArray(ov) || !el.querySelector('#ov-list')) return;
+      const by = Object.fromEntries(ov.map((o) => [o.id, o]));
+      const list = el.querySelector('#ov-list');
+      mount(list, html`${pools.map((p) => poolCard(p, by[p.id] || null, last))}`);
+      bind(list, { open: (e, node) => app.openPool(node.dataset.id) });
+      if (pools.length > 1) {
+        const fix = ov.filter((o) => o.worst === 'red' || o.worst === 'orange').length, late = ov.reduce((n, o) => n + o.overdue, 0);
+        mount(el.querySelector('#ov-sum'), html`<p class="muted">${ov.length} piscines · ${fix ? `${fix} à corriger` : 'eau correcte partout'} · ${late ? `${late} tâche(s) en retard` : 'aucune tâche en retard'}</p>`);
+      }
+    }, () => { /* la liste simple reste affichée */ });
+  }
   bind(el, {
     open: (e, node) => app.openPool(node.dataset.id),
     async create(e) {
