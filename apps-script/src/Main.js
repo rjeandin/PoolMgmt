@@ -8,6 +8,7 @@ function doGet() {
 function doPost(e) {
   var req;
   try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { req = {}; }
+  if (!req || typeof req !== 'object') req = {};
   if (req.action === 'version') return json(handle(req, {}, {}));
   var fail = function (code, message) { return json({ ok: false, error: { code: code, message: message }, serverVersion: APP_VERSION }); };
   if (!isCompatible(req.clientVersion, APP_VERSION)) return json(handle(req, {}, {}));

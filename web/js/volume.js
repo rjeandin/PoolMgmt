@@ -21,7 +21,7 @@ const FORMULAS = {
   oval: (d) => pos(d.length, d.width, d.depth_min, d.depth_max) && Math.PI * (d.length / 2) * (d.width / 2) * avg(d.depth_min, d.depth_max),
   freeform: (d) => {
     const coef = d.coef ?? 0.85;
-    return pos(d.length, d.width, d.depth_min, d.depth_max, coef) && d.length * d.width * coef * avg(d.depth_min, d.depth_max);
+    return pos(d.length, d.width, d.depth_min, d.depth_max) && coef >= 0.3 && coef <= 1 && d.length * d.width * coef * avg(d.depth_min, d.depth_max);
   },
   l_shape: (d) => d.a && d.b && pos(d.a.length, d.a.width, d.a.depth, d.b.length, d.b.width, d.b.depth)
     && d.a.length * d.a.width * d.a.depth + d.b.length * d.b.width * d.b.depth,

@@ -24,6 +24,11 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 - [server] Inviter un compte refusé ou suspendu le réactive et le note dans le journal d'audit.
 - CI : actions GitHub mises à jour (fin de Node 20).
 
+### Sécurité
+- [server] Images : contenu vérifié (vrai JPEG ou PNG, quel que soit le type annoncé) et 200 images au plus par piscine.
+- [server] Détails des équipements contrôlés champ par champ (jours, nombres bornés, produit du catalogue de la piscine).
+- [server] Enregistrer un équipement inchangé ou lui ajouter une photo ne crée plus de nouvelle période dans l'historique.
+
 ## [0.1.1] – 2026-12-14
 
 ### Ajouté

@@ -55,3 +55,18 @@ test('setPoolPhoto shows in the pool details; equipment accepts a photo', () => 
   assert.equal(g.getAttachment(reader, p.id, id).base64, JPEG);
   assert.equal(g.setEquipment(owner, p.id, 'heat_pump', { subtype: 'reversible', details: { power_kw: 9 }, photo_id: id }).photo_id, id);
 });
+
+test('bytes that are not a JPEG or PNG are refused, whatever the declared mime', () => {
+  const { g, owner, p } = setup();
+  const gif = Buffer.from('GIF89a....').toString('base64');
+  assert.throws(() => g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: gif, kind: 'other' }), codeIs('VALIDATION'));
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64');
+  assert.throws(() => g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: png, kind: 'other' }), codeIs('VALIDATION'));
+  assert.ok(g.uploadAttachment(owner, p.id, { mime: 'image/png', base64: png, kind: 'other' }).id);
+});
+
+test('a pool holds at most ATTACHMENT_MAX_PER_POOL images', () => {
+  const { g, owner, p } = setup();
+  for (let i = 0; i < g.ATTACHMENT_MAX_PER_POOL; i++) g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: JPEG, kind: 'other' });
+  assert.throws(() => g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: JPEG, kind: 'other' }), codeIs('VALIDATION'));
+});

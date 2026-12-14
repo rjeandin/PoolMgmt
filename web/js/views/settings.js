@@ -85,7 +85,7 @@ const RENDER = {
           ${ctx.admin ? html`<button class="secondary" data-on="click:addZone">+ Ajouter une zone</button>` : ''}` : ''}
         <p class="big" id="computed"></p>
         <label class="check"><input type="checkbox" data-on="change:manual" ${state.manual ? 'checked' : ''} ${dis}> Saisir le volume à la main</label>
-        <label for="vol">Volume (m³)</label><input id="vol" inputmode="decimal" value="${pool.volume_m3}" ${state.manual && ctx.admin ? '' : 'disabled'}>
+        <label for="vol">Volume (m³)</label><input id="vol" inputmode="decimal" value="${state.volume ?? String(pool.volume_m3).replace('.', ',')}" ${state.manual && ctx.admin ? '' : 'disabled'}>
         ${ctx.admin ? html`<button data-on="click:save">Enregistrer le volume</button>` : ''}
       </section>`);
       bind(root, handlers);
@@ -114,7 +114,7 @@ const RENDER = {
         refresh();
       },
       addZone: () => { state.dims.zones = [...(state.dims.zones || [{}]), {}]; draw(); },
-      manual: (e) => { state.manual = e.target.checked; draw(); },
+      manual: (e) => { state.volume = root.querySelector('#vol').value; state.manual = e.target.checked; draw(); },
       async save() {
         const computed = refresh();
         const volume = state.manual ? parseNum(root.querySelector('#vol').value) : computed;
@@ -151,6 +151,7 @@ const RENDER = {
         <select id="eq-${kind}" data-sub="1" ${dis}>${Object.entries(subs).map(([k, l]) => html`<option value="${k}" ${cur?.subtype === k ? 'selected' : ''}>${l}</option>`)}</select>
         ${cur ? '' : html`<p class="muted">Non renseigné.</p>`}
         <div class="det">${cur && cur.subtype !== 'none' ? detailFields(kind, det) : ''}</div>
+        <label for="${kind}-notes">Remarque</label><input id="${kind}-notes" maxlength="200" data-det="notes" data-text="1" value="${det.notes ?? ''}" ${dis}>
         ${cur?.photo_id ? html`<img class="photo" alt="Photo ${label}" data-attachment="${cur.photo_id}">` : ''}
         ${cur ? html`<p class="muted">Depuis le ${String(cur.valid_from).slice(0, 10)}</p>` : ''}
         <div class="row">

@@ -77,7 +77,7 @@ function updatePool(ctx, poolId, payload) {
     patch.shape = p.shape;
   }
   if (p.dimensions !== undefined) {
-    check(p.dimensions && typeof p.dimensions === 'object', 'Dimensions invalides');
+    check(p.dimensions && typeof p.dimensions === 'object' && !Array.isArray(p.dimensions), 'Dimensions invalides');
     var json = JSON.stringify(p.dimensions);
     check(json.length <= 2000, 'Dimensions trop longues');
     patch.dimensions = json;

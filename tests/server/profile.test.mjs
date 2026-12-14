@@ -38,14 +38,14 @@ test('equipment changes are dated and keep history', () => {
   const { g, p, owner, clock } = setup();
   g.setEquipment(owner, p.id, 'cover', { subtype: 'bubble', details: {} });
   clock.t = new Date('2026-12-20T10:00:00Z');
-  g.setEquipment(owner, p.id, 'cover', { subtype: 'bubble_opaque', details: { color: 'noire' } });
+  g.setEquipment(owner, p.id, 'cover', { subtype: 'bubble_opaque', details: { notes: 'noire' } });
   const h = g.listEquipmentHistory(owner, p.id, 'cover');
   assert.equal(h.length, 2);
   assert.equal(h[0].subtype, 'bubble_opaque');
   assert.equal(h[1].valid_to, '2026-12-20T10:00:00.000Z');
   const d = g.getPoolDetails(owner, p.id);
   assert.equal(d.equipment.cover.subtype, 'bubble_opaque');
-  assert.equal(d.equipment.cover.details.color, 'noire');
+  assert.equal(d.equipment.cover.details.notes, 'noire');
   assert.equal(d.equipment.robot, null);
 });
 
@@ -60,4 +60,36 @@ test('a reader can read but not change equipment or pool', () => {
   assert.equal(g.getPoolDetails(reader, p.id).role, 'reader');
   assert.throws(() => g.setEquipment(reader, p.id, 'cover', { subtype: 'bubble' }), codeIs('FORBIDDEN'));
   assert.throws(() => g.updatePool(reader, p.id, { name: 'X' }), codeIs('FORBIDDEN'));
+});
+
+test('re-saving the same equipment or adding a photo keeps its date and history', () => {
+  const { g, p, owner, store, now } = setup();
+  g.setEquipment(owner, p.id, 'robot', { subtype: 'robot', details: { model: 'X', days: [1, 4] } });
+  const first = g.currentEquipment(owner, p.id).robot;
+  g.setEquipment(owner, p.id, 'robot', { subtype: 'robot', details: { days: [1, 4], model: 'X' } });
+  const { id } = g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: Buffer.from([0xff, 0xd8, 0xff, 0]).toString('base64'), kind: 'equipment_photo' });
+  g.setEquipment(owner, p.id, 'robot', { subtype: 'robot', details: { model: 'X', days: [1, 4] }, photo_id: id });
+  const cur = g.currentEquipment(owner, p.id).robot;
+  assert.equal(cur.valid_from, first.valid_from);
+  assert.equal(cur.photo_id, id);
+  assert.equal(g.listEquipmentHistory(owner, p.id, 'robot').length, 1);
+  g.setEquipment(owner, p.id, 'robot', { subtype: 'robot', details: { model: 'Y', days: [1, 4] }, photo_id: id });
+  assert.equal(g.listEquipmentHistory(owner, p.id, 'robot').length, 2);
+});
+
+test('equipment details are checked per key', () => {
+  const { g, p, owner } = setup();
+  const set = (details, kind = 'robot', subtype = 'robot') => g.setEquipment(owner, p.id, kind, { subtype, details });
+  assert.throws(() => set({ days: 5 }), codeIs('VALIDATION'));
+  assert.throws(() => set({ days: [0, 8] }), codeIs('VALIDATION'));
+  assert.throws(() => set({ cycle_min: 'x' }), codeIs('VALIDATION'));
+  assert.throws(() => set({ evil: 1 }), codeIs('VALIDATION'));
+  assert.throws(() => set({ product_id: 'nope' }, 'treatment', 'other'), codeIs('NOT_FOUND'));
+  const pid = g.listProducts(owner, p.id)[0].id;
+  assert.equal(set({ product_id: pid, container_l: 20 }, 'treatment', 'other').details.container_l, 20);
+});
+
+test('dimensions must be a plain object', () => {
+  const { g, p, owner } = setup();
+  assert.throws(() => g.updatePool(owner, p.id, { dimensions: [1, 2] }), codeIs('VALIDATION'));
 });

@@ -2,6 +2,9 @@
 var ATTACHMENT_KINDS = ['pool_photo', 'equipment_photo', 'other'];
 var ATTACHMENT_MIMES = ['image/jpeg', 'image/png'];
 var ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+var ATTACHMENT_MAX_PER_POOL = 200;
+// Débuts de fichier attendus (en base64) : JPEG FF D8 FF, PNG 89 50 4E 47.
+var ATTACHMENT_MAGIC = { 'image/jpeg': '/9j/', 'image/png': 'iVBORw0KGgo' };
 
 function uploadAttachment(ctx, poolId, payload) {
   requirePoolRole(ctx, poolId, 'user');
@@ -11,6 +14,9 @@ function uploadAttachment(ctx, poolId, payload) {
   check(typeof p.base64 === 'string' && /^[A-Za-z0-9+/=]+$/.test(p.base64), 'Image illisible');
   var size = Math.floor(p.base64.length * 3 / 4);
   check(size <= ATTACHMENT_MAX_BYTES, 'Image trop lourde (5 Mo au maximum)');
+  check(p.base64.indexOf(ATTACHMENT_MAGIC[p.mime]) === 0, 'Le fichier n\'est pas une image ' + (p.mime === 'image/png' ? 'PNG' : 'JPEG'));
+  var count = ctx.store.select('attachments', function (x) { return x.pool_id === poolId; }).length;
+  check(count < ATTACHMENT_MAX_PER_POOL, 'Nombre maximal d\'images atteint pour cette piscine (' + ATTACHMENT_MAX_PER_POOL + ')');
   var id = ctx.uuid();
   var fileId = ctx.files.save(poolId, id + (p.mime === 'image/png' ? '.png' : '.jpg'), p.mime, p.base64);
   ctx.store.insert('attachments', newRow(ctx, {
