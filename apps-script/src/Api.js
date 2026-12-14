@@ -20,6 +20,9 @@ var ACTIONS = {
   listProducts: function (ctx, p) { return listProducts(ctx, p.poolId); },
   saveProduct: function (ctx, p) { return saveProduct(ctx, p.poolId, p.product); },
   deleteProduct: function (ctx, p) { return deleteProduct(ctx, p.poolId, p.id); },
+  uploadAttachment: function (ctx, p) { return uploadAttachment(ctx, p.poolId, p); },
+  getAttachment: function (ctx, p) { return getAttachment(ctx, p.poolId, p.id); },
+  setPoolPhoto: function (ctx, p) { return setPoolPhoto(ctx, p.poolId, p.id); },
   listEquipmentHistory: function (ctx, p) { return listEquipmentHistory(ctx, p.poolId, p.kind); },
 };
 

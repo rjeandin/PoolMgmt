@@ -28,7 +28,7 @@ function setEquipment(ctx, poolId, kind, payload) {
   var details = p.details && typeof p.details === 'object' ? JSON.stringify(p.details) : '{}';
   check(details.length <= 2000, 'Détails trop longs');
   var photoId = p.photo_id || '';
-  if (photoId) check(ctx.store.select('attachments', function (a) { return a.id === photoId && a.pool_id === poolId; }).length === 1, 'Photo inconnue');
+  if (photoId) findAttachment(ctx, poolId, photoId);
   var at = nowIso(ctx);
   ctx.store.select('equipment', function (e) { return e.pool_id === poolId && e.kind === kind && !e.valid_to; })
     .forEach(function (e) { ctx.store.update('equipment', e.id, touched(ctx, { valid_to: at })); });

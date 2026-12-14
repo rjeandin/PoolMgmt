@@ -8,6 +8,7 @@ export function world(start = '2026-12-14T10:00:00Z') {
   const store = new g.MemoryStore();
   const clock = { t: new Date(start) };
   const mails = [];
+  const files = new Map();
   const base = {
     store,
     now: () => new Date(clock.t),
@@ -15,11 +16,15 @@ export function world(start = '2026-12-14T10:00:00Z') {
     mailer: { send: (m) => mails.push(m) },
     config: { ownerEmail: OWNER, appUrl: 'https://app.example', clientId: 'client-1' },
     backup: () => {},
+    files: {
+      save: (poolId, name, mime, base64) => { const id = 'f' + files.size; files.set(id, { poolId, mime, base64 }); return id; },
+      read: (id) => ({ mime: files.get(id).mime, base64: files.get(id).base64 }),
+    },
   };
   g.migrate(store, base);
   const as = (email) => ({ ...base, actor: email });
   const days = (n) => { clock.t = new Date(clock.t.getTime() + n * 86400000); };
-  return { g, store, clock, mails, as, days };
+  return { g, store, clock, mails, files, as, days };
 }
 
 export const codeIs = (code) => (e) => e.code === code;

@@ -51,6 +51,16 @@ function buildContext() {
     config: { ownerEmail: p.getProperty('OWNER_EMAIL'), appUrl: p.getProperty('APP_URL') || '', clientId: p.getProperty('OAUTH_CLIENT_ID') },
     actor: null,
     backup: function () { backupSpreadsheet(ssId); },
+    files: {
+      save: function (poolId, name, mime, base64) {
+        var folder = subFolder(subFolder(subFolder(dataFolder(), 'pools'), poolId), 'images');
+        return folder.createFile(Utilities.newBlob(Utilities.base64Decode(base64), mime, name)).getId();
+      },
+      read: function (fileId) {
+        var blob = DriveApp.getFileById(fileId).getBlob();
+        return { mime: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
+      },
+    },
   };
   migrate(ctx.store, ctx);
   return ctx;
