@@ -1,4 +1,4 @@
-# Modèle de données — schéma 1
+# Modèle de données — schéma 2
 
 Classeur `PoolMgmt-Data` dans le dossier Drive `PoolMgmt`. Un onglet par table, ligne 1 = noms de colonnes.
 Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `created_by`, `updated_at`, `updated_by` (dates ISO 8601 UTC, auteurs = e-mails), `deleted` (suppression logique).
@@ -7,9 +7,17 @@ Colonnes communes (sauf `_meta` et `audit`) : `id` (UUID), `created_at`, `create
 |---|---|---|
 | `_meta` | `key`, `value` | `schema_version`, `migrated_at`, `migrated_by_version` |
 | `accounts` | `email`, `display_name`, `state`, `request_message`, `origin`, `validated_by`, `validated_at`, `refused_at`, `last_login_at`, `max_pools` | `state` ∈ pending, approved, refused, suspended ; `origin` ∈ request, owner_invite, admin_invite, owner |
-| `pools` | `name`, `volume_m3`, `timezone`, `season_state` | `timezone` = Europe/Paris, `season_state` = in_service |
+| `pools` | `name`, `volume_m3`, `timezone`, `season_state`, `shape`, `dimensions`, `photo_id` | `timezone` = Europe/Paris, `season_state` = in_service ; `shape` ∈ rect_flat, rect_slope, rect_zones, round, oval, l_shape, freeform (ou vide = volume saisi à la main) ; `dimensions` = JSON des cotes (schéma 2) |
 | `members` | `pool_id`, `email`, `role`, `status`, `invited_by` | `role` ∈ admin, user, reader ; `status` ∈ active, pending |
+| `equipment` | `pool_id`, `kind`, `subtype`, `details`, `valid_from`, `valid_to`, `photo_id` | une ligne par période : la ligne en cours a `valid_to` vide ; changer d'équipement ferme la ligne et en ouvre une autre (historique). `kind` ∈ cover, shelter, robot, heat_pump, ph_regulation, treatment ; `details` = JSON (schéma 2) |
+| `products` | `pool_id`, `name`, `brand`, `category`, `form`, `active_ingredient`, `concentration`, `ref_dose`, `notes` | catalogue par piscine, pré-rempli de 12 produits courants à la création (schéma 2) |
+| `attachments` | `pool_id`, `file_id`, `mime`, `size`, `kind`, `linked_table`, `linked_id` | images JPEG/PNG ≤ 5 Mo rangées dans `pools/<id>/images/` du Drive ; `kind` ∈ pool_photo, equipment_photo, other (schéma 2) |
 | `audit` | `id`, `at`, `actor`, `action`, `target`, `details` | jamais de secret dans `details` |
+
+## Historique des schémas
+
+- **1** (v0.1.0) : `_meta`, `accounts`, `pools`, `members`, `audit`.
+- **2** (v0.2.0) : colonnes `shape`, `dimensions`, `photo_id` dans `pools` ; onglets `equipment`, `products`, `attachments` ; catalogue de produits ajouté aux piscines existantes.
 
 ## Règles de migration
 

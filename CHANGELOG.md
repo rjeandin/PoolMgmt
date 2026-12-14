@@ -6,6 +6,24 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-12-14
+
+### Ajouté
+- [web] Écran « Paramètres » de la piscine, en quatre onglets : Général (renommer, photo), Volume, Équipements, Produits. Lecture seule pour les rôles utilisateur et lecture.
+- [web] Calculateur de volume : rectangle à fond plat, à fond incliné, à plusieurs zones de pente, rond, ovale, en L, forme libre ; virgule décimale acceptée ; volume saisi à la main possible.
+- [web] Équipements : couverture (bâche à bulles, opaque, volet, hiver), abri (bas, mi-haut, haut), robot (modèle, durée, jours), pompe à chaleur (simple, réversible), régulation pH automatique (produit et contenance du bidon), traitement principal (oxygène actif, chlore, sel, brome…), avec historique des changements.
+- [web] Photos : prendre une photo ou choisir une image depuis le téléphone ; réduction automatique (1600 px, JPEG) avant envoi.
+- [web] Accueil de la piscine : photo, volume et résumé des équipements.
+- [server] Actions `getPoolDetails`, `updatePool`, `setEquipment`, `listEquipmentHistory`, `listProducts`, `saveProduct`, `deleteProduct`, `uploadAttachment`, `getAttachment`, `setPoolPhoto`.
+- [schema] Schéma 2 : colonnes `shape`, `dimensions`, `photo_id` dans `pools` ; onglets `equipment`, `products` (catalogue pré-rempli de 12 produits), `attachments`. Migration automatique avec sauvegarde.
+
+### Corrigé
+- [server] Une panne côté Google s'affiche « Erreur interne » et non plus « Connexion impossible ».
+- [server] Le verrou n'est pris qu'après la vérification du jeton (requêtes simultanées plus fluides).
+- [server] Un admin dont le compte est suspendu ne compte plus comme admin de sa piscine.
+- [server] Inviter un compte refusé ou suspendu le réactive et le note dans le journal d'audit.
+- CI : actions GitHub mises à jour (fin de Node 20).
+
 ## [0.1.1] – 2026-12-14
 
 ### Ajouté
