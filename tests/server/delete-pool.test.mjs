@@ -50,3 +50,13 @@ test('touchLogin writes the login time at most once an hour', () => {
   g.touchLogin(a);
   assert.notEqual(store.select('accounts', (x) => x.email === 'a@gmail.com')[0].last_login_at, t0);
 });
+
+test('deleting and recreating pools does not bypass the limit (rolling 30 days)', () => {
+  const { g, a, p, days } = setup();
+  g.deletePool(a, p.id, 'Maison');
+  // max_pools = 3 : au plus 6 créations sur 30 jours, suppressions comprises (Maison compte déjà).
+  for (let i = 0; i < 5; i++) { const x = g.createPool(a, { name: 'T' + i, volume_m3: 10 }); g.deletePool(a, x.id, 'T' + i); }
+  assert.throws(() => g.createPool(a, { name: 'Trop', volume_m3: 10 }), codeIs('LIMIT_REACHED'));
+  days(31);
+  assert.ok(g.createPool(a, { name: 'Plus tard', volume_m3: 10 }).id);
+});

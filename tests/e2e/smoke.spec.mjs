@@ -674,3 +674,36 @@ test('(ae) admin: backup now', async () => {
   assert.equal(calls.filter((c) => c.action === 'backupNow').length, 1);
   await page.close();
 });
+
+test('(af) measure: a pasted screenshot (Ctrl+V or « Coller une image ») is attached', async () => {
+  const api = dashApi('user', (req) => (req.action === 'getPoolDetails' ? okData({ ...details('user'), ...DASH, ai_enabled: true }) : null));
+  const { page, calls } = await open(api);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
+  await page.getByRole('button', { name: '+ Mesure' }).click();
+  const png = readFileSync(ICON).toString('base64');
+  // 1. Ctrl+V / Cmd+V : événement de collage avec un fichier image.
+  await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], 'capture.png', { type: 'image/png' }));
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, png);
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'uploadAttachment'); i++) await page.waitForTimeout(100);
+  const up = calls.filter((c) => c.action === 'uploadAttachment');
+  assert.equal(up.length, 1);
+  assert.equal(up[0].payload.mime, 'image/jpeg');
+  // 2. Bouton « Coller une image » (iPhone : pas de Ctrl+V) : lecture du presse-papiers.
+  await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })]);
+  }, png);
+  await page.getByRole('button', { name: 'Coller une image' }).click();
+  for (let i = 0; i < 30 && calls.filter((c) => c.action === 'uploadAttachment').length < 2; i++) await page.waitForTimeout(100);
+  assert.equal(calls.filter((c) => c.action === 'uploadAttachment').length, 2);
+  // 3. Presse-papiers sans image : message clair, rien d'envoyé.
+  await page.evaluate(() => navigator.clipboard.writeText('pH 7,3'));
+  await page.getByRole('button', { name: 'Coller une image' }).click();
+  await page.getByText(/ne contient pas d'image/).waitFor();
+  assert.equal(calls.filter((c) => c.action === 'uploadAttachment').length, 2);
+  await page.close();
+});

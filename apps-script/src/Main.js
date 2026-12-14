@@ -192,8 +192,11 @@ function verifyWithCache(idToken) {
     var c = JSON.parse(hit);
     if (c.exp > Date.now() / 1000) return { email: c.email, name: c.name };
   }
+  if (key && cache.get('bad:' + key)) throw new AppError('UNAUTHENTICATED', 'Connexion requise (jeton refusé)');
   var exp = 0;
-  var who = verifyIdToken(idToken, {
+  var who;
+  try {
+  who = verifyIdToken(idToken, {
     clientId: props().getProperty('OAUTH_CLIENT_ID'),
     now: function () { return new Date(); },
     fetchJson: function (url) {
@@ -204,6 +207,11 @@ function verifyWithCache(idToken) {
       return { status: r.getResponseCode(), body: body };
     },
   });
+  } catch (err) {
+    // Jeton refusé : mémorisé 60 s pour qu'une rafale du même jeton n'interroge pas Google à chaque fois.
+    if (key) cache.put('bad:' + key, '1', 60);
+    throw err;
+  }
   if (key) cache.put(key, JSON.stringify({ email: who.email, name: who.name, exp: exp }), 300);
   return who;
 }

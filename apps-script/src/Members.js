@@ -20,6 +20,8 @@ function findMember(ctx, poolId, email) {
   return ctx.store.select('members', function (m) { return m.pool_id === poolId && m.email === e; })[0] || null;
 }
 
+var INVITES_PENDING_PER_DAY = 10;
+
 function inviteMember(ctx, poolId, email, role) {
   requirePoolRole(ctx, poolId, 'admin');
   var e = normalizeEmail(email);
@@ -31,12 +33,18 @@ function inviteMember(ctx, poolId, email, role) {
     throw new AppError('CONFLICT', 'Ce compte ne peut pas être invité');
   }
   var status = account && account.state === 'approved' ? 'active' : 'pending';
+  if (status === 'pending' && !isOwner(ctx)) {
+    var today = nowIso(ctx).slice(0, 10);
+    var n = ctx.store.select('audit', function (a) { return a.action === 'member.invite_pending' && a.actor === ctx.actor && String(a.at).slice(0, 10) === today; }).length;
+    if (n >= INVITES_PENDING_PER_DAY) throw new AppError('LIMIT_REACHED', 'Trop d\'invitations à valider aujourd\'hui (' + INVITES_PENDING_PER_DAY + ')');
+  }
   if (!account) {
     ctx.store.insert('accounts', newRow(ctx, { email: e, display_name: '', state: 'pending', origin: 'admin_invite', max_pools: DEFAULT_MAX_POOLS }));
   }
   var m = ctx.store.insert('members', newRow(ctx, { pool_id: poolId, email: e, role: role, status: status, invited_by: ctx.actor }));
   audit(ctx, 'member.invite', poolId, e + ':' + role);
   if (status === 'pending') {
+    audit(ctx, 'member.invite_pending', poolId, e);
     var pool = getPool(ctx, poolId);
     mailOwner(ctx, 'PoolMgmt – validation demandée pour ' + e + ' (invité par ' + ctx.actor + ' sur ' + pool.name + ')',
       ctx.actor + ' invite ' + e + ' comme « ' + role + ' » sur la piscine « ' + pool.name + ' ».\nCe compte doit d\'abord être validé :');

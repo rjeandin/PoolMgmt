@@ -70,3 +70,14 @@ test('a pool holds at most ATTACHMENT_MAX_PER_POOL images', () => {
   for (let i = 0; i < g.ATTACHMENT_MAX_PER_POOL; i++) g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: JPEG, kind: 'other' });
   assert.throws(() => g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: JPEG, kind: 'other' }), codeIs('VALIDATION'));
 });
+
+test('each account may upload at most 60 MB of images per day', () => {
+  const { g, owner, p, q, days } = setup();
+  const big = Buffer.alloc(5_000_000, 1);
+  big.set([0xff, 0xd8, 0xff, 0xe0]);
+  const b64 = big.toString('base64');
+  for (let i = 0; i < 12; i++) g.uploadAttachment(owner, i % 2 ? p.id : q.id, { mime: 'image/jpeg', base64: b64, kind: 'other' });
+  assert.throws(() => g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: b64, kind: 'other' }), codeIs('VALIDATION'));
+  days(1);
+  assert.ok(g.uploadAttachment(owner, p.id, { mime: 'image/jpeg', base64: b64, kind: 'other' }).id);
+});

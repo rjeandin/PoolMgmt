@@ -2,7 +2,6 @@ import { html, mount, bind, showError } from '../dom.js';
 import { parseNum } from '../volume.js';
 import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL } from '../params.js';
 import { photoPicker, bindPhotoPickers } from './photo.js';
-import { resizeImage } from '../image.js';
 import { dateField, bindDateFields, readDate } from '../datefield.js';
 
 
@@ -27,7 +26,7 @@ export async function measureView(el, app, { poolId }) {
       </details>
       <p id="derived" class="muted"></p>
       <label for="m-note">Remarque</label><textarea id="m-note" rows="2" maxlength="500"></textarea>
-      <p>Photo de l'analyse (facultatif) : vous pouvez aussi coller une capture d'écran.</p>
+      <p>Photo de l'analyse (facultatif) : prenez une photo, choisissez une image, ou copiez une capture d'écran puis « Coller une image ».</p>
       ${photoPicker('measure')}
       <p id="att" class="muted"></p>
       <div id="ai"></div>
@@ -91,12 +90,6 @@ export async function measureView(el, app, { poolId }) {
   const onError = (e) => { el.querySelector('#att').textContent = ''; showError(el, e.message); };
   bindPhotoPickers(el, (name, img) => attach(img), onError);
   bindDateFields(el);
-  const onPaste = async (e) => {
-    if (!el.isConnected) return document.removeEventListener('paste', onPaste);
-    const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
-    if (file) { e.preventDefault(); try { await attach(await resizeImage(file)); } catch (x) { onError(x); } }
-  };
-  document.addEventListener('paste', onPaste);
 
   bind(el, {
     value: paint,
@@ -114,7 +107,6 @@ export async function measureView(el, app, { poolId }) {
       if (state.attachment) measurement.attachment_id = state.attachment;
       try {
         await app.api.call('addMeasurement', { poolId, measurement });
-        document.removeEventListener('paste', onPaste);
         app.go('pool', { poolId });
       } catch (x) { showError(el, x.message); }
     },

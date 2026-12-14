@@ -3,11 +3,18 @@ import { execSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const FORBIDDEN_PATHS = [/(^|\/)apps-script\/\.clasp\.json$/, /(^|\/)\.env$/, /\.env$/];
+const FORBIDDEN_PATHS = [
+  /(^|\/)apps-script\/\.clasp\.json$/, /(^|\/)\.env$/, /\.env$/, /(^|\/)\.env\.[^/]+$/, /(^|\/)\.clasprc\.json$/,
+  /(^|\/)credentials[^/]*\.json$/, /(^|\/)token\.json$/, /\.pem$/, /\.key$/,
+];
 const PATTERNS = [
   [/AIza[0-9A-Za-z_-]{35}/, 'clé API Google'],
   [/sk-ant-[A-Za-z0-9_-]{20,}/, 'clé API Anthropic'],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'clé privée'],
+  [/GOCSPX-[A-Za-z0-9_-]{20,}/, 'code secret du client OAuth Google'],
+  [/ya29\.[A-Za-z0-9_-]{20,}/, 'jeton d\'accès Google'],
+  [/(^|[^A-Za-z0-9])1\/\/[0-9A-Za-z_-]{30,}/, 'jeton d\'actualisation Google'],
+  [/"private_key"\s*:/, 'clé de compte de service'],
 ];
 
 export function findSecrets(files) {

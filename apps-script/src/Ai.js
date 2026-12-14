@@ -85,6 +85,22 @@ function aiCounters(ctx) {
 }
 
 /** Réserve un appel avant de l'envoyer ; refuse si un plafond du jour est atteint. */
+// Coût réservé avant chaque appel (pire cas raisonnable), puis ajusté au coût réel :
+// plusieurs appels simultanés ne peuvent plus dépasser le budget du jour.
+var AI_RESERVE_EUR = 0.05;
+
+function aiQuotaError(ctx, c, why) {
+  if (!c.alerted) {
+    c.alerted = true;
+    // Un échec d'envoi (quota d'e-mails) ne doit pas masquer le message de quota.
+    try { ctx.mailer.send({ to: ctx.config.ownerEmail, subject: 'PoolMgmt : quota IA du jour atteint',
+      body: 'Le ' + why + ' est atteint pour aujourd\'hui (' + c.total + ' appels, ' + c.eur.toFixed(2) + ' €).\n' +
+        'Les conseils de base restent disponibles. Réglages : écran Admin de ' + ctx.config.appUrl }); } catch (mailErr) { /* ignoré */ }
+  }
+  ctx.secrets.set('AI_COUNTERS', JSON.stringify(c));
+  return new AppError('QUOTA', 'Quota IA du jour atteint (' + why + ') : les conseils de base restent disponibles.');
+}
+
 function aiReserve(ctx, poolId) {
   var s = aiSettings(ctx);
   return ctx.withLock(function () {
@@ -93,19 +109,10 @@ function aiReserve(ctx, poolId) {
     if (c.total >= s.cap_total) why = 'plafond global';
     else if (poolId && (c.pools[poolId] || 0) >= s.cap_pool) why = 'plafond de la piscine';
     else if ((c.users[ctx.actor] || 0) >= s.cap_user && !isOwner(ctx)) why = 'plafond par utilisateur';
-    else if (s.cap_eur > 0 && c.eur >= s.cap_eur) why = 'budget du jour';
-    if (why) {
-      if (!c.alerted) {
-        c.alerted = true;
-        // Un échec d'envoi (quota d'e-mails) ne doit pas masquer le message de quota.
-        try { ctx.mailer.send({ to: ctx.config.ownerEmail, subject: 'PoolMgmt : quota IA du jour atteint',
-          body: 'Le ' + why + ' est atteint pour aujourd\'hui (' + c.total + ' appels, ' + c.eur.toFixed(2) + ' €).\n' +
-            'Les conseils de base restent disponibles. Réglages : écran Admin de ' + ctx.config.appUrl }); } catch (mailErr) { /* ignoré */ }
-      }
-      ctx.secrets.set('AI_COUNTERS', JSON.stringify(c));
-      throw new AppError('QUOTA', 'Quota IA du jour atteint (' + why + ') : les conseils de base restent disponibles.');
-    }
+    else if (s.cap_eur > 0 && c.eur + AI_RESERVE_EUR > s.cap_eur) why = 'budget du jour';
+    if (why) throw aiQuotaError(ctx, c, why);
     c.total++;
+    c.eur = Math.round((c.eur + AI_RESERVE_EUR) * 1e5) / 1e5;
     if (poolId) c.pools[poolId] = (c.pools[poolId] || 0) + 1;
     c.users[ctx.actor] = (c.users[ctx.actor] || 0) + 1;
     ctx.secrets.set('AI_COUNTERS', JSON.stringify(c));
@@ -122,7 +129,8 @@ function aiRecord(ctx, poolId, kind, provider, model, r, status) {
   var cost = r ? Math.round(aiCost(s, provider, r) * 1e5) / 1e5 : 0;
   ctx.withLock(function () {
     var c = aiCounters(ctx);
-    c.eur = Math.round((c.eur + cost) * 1e5) / 1e5;
+    // La réservation faite par aiReserve est remplacée par le coût réel.
+    c.eur = Math.max(0, Math.round((c.eur - AI_RESERVE_EUR + cost) * 1e5) / 1e5);
     ctx.secrets.set('AI_COUNTERS', JSON.stringify(c));
     ctx.store.insert('ai_usage', newRow(ctx, { day: localDay(ctx.now()), pool_id: poolId || '', email: ctx.actor, provider: provider, model: model,
       kind: kind, tokens_in: r ? r.tokensIn : 0, tokens_out: r ? r.tokensOut : 0, searches: r ? (r.searches || 0) : 0, cost_eur: cost,

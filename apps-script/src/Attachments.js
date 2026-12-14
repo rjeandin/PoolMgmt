@@ -3,6 +3,7 @@ var ATTACHMENT_KINDS = ['pool_photo', 'equipment_photo', 'measurement_photo', 'o
 var ATTACHMENT_MIMES = ['image/jpeg', 'image/png'];
 var ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 var ATTACHMENT_MAX_PER_POOL = 200;
+var ATTACHMENT_MAX_BYTES_PER_DAY = 60 * 1024 * 1024;
 // Débuts de fichier attendus (en base64) : JPEG FF D8 FF, PNG 89 50 4E 47.
 var ATTACHMENT_MAGIC = { 'image/jpeg': '/9j/', 'image/png': 'iVBORw0KGgo' };
 
@@ -16,6 +17,11 @@ function uploadAttachment(ctx, poolId, payload) {
   check(size <= ATTACHMENT_MAX_BYTES, 'Image trop lourde (5 Mo au maximum)');
   check(p.base64.indexOf(ATTACHMENT_MAGIC[p.mime]) === 0, 'Le fichier n\'est pas une image ' + (p.mime === 'image/png' ? 'PNG' : 'JPEG'));
   var count = ctx.store.select('attachments', function (x) { return x.pool_id === poolId; }).length;
+  var today = nowIso(ctx).slice(0, 10);
+  var used = 0;
+  ctx.store.select('attachments', function (x) { return x.created_by === ctx.actor && String(x.created_at).slice(0, 10) === today; })
+    .forEach(function (x) { used += Number(x.size) || 0; });
+  check(used + size <= ATTACHMENT_MAX_BYTES_PER_DAY, 'Volume d\'images du jour atteint (60 Mo) : réessayez demain');
   check(count < ATTACHMENT_MAX_PER_POOL, 'Nombre maximal d\'images atteint pour cette piscine (' + ATTACHMENT_MAX_PER_POOL + ')');
   var id = ctx.uuid();
   var fileId = ctx.files.save(poolId, id + (p.mime === 'image/png' ? '.png' : '.jpg'), p.mime, p.base64);

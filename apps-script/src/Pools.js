@@ -10,6 +10,10 @@ function createPool(ctx, payload) {
     var max = account.max_pools === '' || account.max_pools == null ? DEFAULT_MAX_POOLS : Number(account.max_pools);
     var owned = adminPoolIds(ctx, ctx.actor).length;
     if (owned >= max) throw new AppError('LIMIT_REACHED', 'Limite de ' + max + ' piscine(s) atteinte');
+    // Créations sur 30 jours glissants, piscines supprimées comprises : supprimer puis recréer ne contourne pas la limite.
+    var since = new Date(ctx.now().getTime() - 30 * 86400000).toISOString();
+    var recent = ctx.store.select('audit', function (a) { return a.action === 'pool.create' && a.actor === ctx.actor && String(a.at) >= since; }).length;
+    if (recent >= Math.max(max, 1) * 2) throw new AppError('LIMIT_REACHED', 'Trop de piscines créées ces 30 derniers jours');
   }
   var pool = ctx.store.insert('pools', newRow(ctx, { name: name, volume_m3: volume, timezone: 'Europe/Paris', season_state: 'in_service' }));
   ctx.store.insert('members', newRow(ctx, { pool_id: pool.id, email: ctx.actor, role: 'admin', status: 'active', invited_by: ctx.actor }));

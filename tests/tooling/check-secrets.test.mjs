@@ -21,3 +21,15 @@ test('Google, Anthropic and private keys are reported', () => {
 test('a public OAuth client id is not a secret', () => {
   assert.deepEqual(findSecrets([f('web/js/config.js', "export const GOOGLE_CLIENT_ID = '123-abc.apps.googleusercontent.com';")]), []);
 });
+
+test('OAuth client secret, Google tokens, service-account keys and credential files are reported', () => {
+  const r = findSecrets([
+    f('a.md', 'secret: GOCSPX-' + 'a'.repeat(28)),
+    f('b.js', 'Bearer ya29.' + 'b'.repeat(40)),
+    f('c.txt', 'refresh=1//' + '0'.repeat(40)),
+    f('d.json', '{"type":"service_account","private' + '_key": "x"}'),
+    f('.env.local'), f('credentials.json'), f('home/.clasprc.json'), f('token.json'), f('cert.pem'), f('id.key'),
+  ]);
+  assert.equal(r.length, 10);
+  assert.deepEqual(findSecrets([f('docs/x.md', 'voir https://example.com/a//b et 1/2')]), []);
+});

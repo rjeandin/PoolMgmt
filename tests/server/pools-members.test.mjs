@@ -118,3 +118,18 @@ test('an admin whose account is suspended does not count as active admin', () =>
   g.suspendAccount(as(OWNER), 'b@gmail.com');
   assert.throws(() => g.setMemberRole(as('admin@gmail.com'), p.id, 'admin@gmail.com', 'user'), codeIs('CONFLICT'));
 });
+
+test('a pool admin may invite at most 10 unknown addresses per day; a mail failure does not block', () => {
+  const w = world();
+  const owner = w.as(OWNER);
+  w.g.touchLogin(owner);
+  w.g.inviteAccount(owner, 'adm@gmail.com');
+  const adm = w.as('adm@gmail.com');
+  w.g.touchLogin(adm);
+  const p = w.g.createPool(adm, { name: 'P', volume_m3: 40 });
+  for (let i = 0; i < 10; i++) w.g.inviteMember(adm, p.id, `x${i}@gmail.com`, 'reader');
+  assert.throws(() => w.g.inviteMember(adm, p.id, 'x10@gmail.com', 'reader'), codeIs('LIMIT_REACHED'));
+  w.days(1);
+  const broken = { ...adm, mailer: { send: () => { throw new Error('quota Gmail'); } } };
+  assert.ok(w.g.inviteMember(broken, p.id, 'x11@gmail.com', 'reader').id);
+});

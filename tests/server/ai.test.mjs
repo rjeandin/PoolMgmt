@@ -92,9 +92,18 @@ test('analyse approfondie (Claude) : en-têtes, contexte, effort, fallbacks, bud
   assert.ok(!text.includes('evil'));
   // 1000 × 3,7 + 500 × 18,5 par million = 0,01295 €
   assert.equal(Number(w.store.select('ai_usage')[0].cost_eur), 0.01295);
-  w.g.saveAiSettings(w.owner, { cap_eur: 0.02 });
+  // Chaque appel réserve 0,05 € avant de partir, puis la réservation est remplacée par le coût réel.
+  w.g.saveAiSettings(w.owner, { cap_eur: 0.07 });
   w.g.aiExpert(w.user, w.p.id, {});
   assert.throws(() => w.g.aiExpert(w.user, w.p.id, {}), codeIs('QUOTA'));
+});
+
+test('budget en € : deux appels simultanés ne dépassent pas le budget', () => {
+  const w = setup('claude');
+  w.g.saveAiSettings(w.owner, { cap_eur: 0.08 });
+  const ctx = w.user;
+  w.g.aiReserve(ctx, w.p.id); // premier appel en cours, pas encore terminé
+  assert.throws(() => w.g.aiReserve(ctx, w.p.id), codeIs('QUOTA'));
 });
 
 test('fiche automatique (Claude, recherche web, pause_turn) : champs bornés et sources', () => {

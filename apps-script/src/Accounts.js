@@ -36,7 +36,8 @@ function requireApproved(ctx) {
 }
 
 function mailOwner(ctx, subject, body) {
-  ctx.mailer.send({ to: normalizeEmail(ctx.config.ownerEmail), subject: subject, body: body + '\n\n' + ctx.config.appUrl });
+  // Un échec d'envoi (quota Gmail) ne doit pas faire échouer l'action demandée.
+  try { ctx.mailer.send({ to: normalizeEmail(ctx.config.ownerEmail), subject: subject, body: body + '\n\n' + ctx.config.appUrl }); } catch (e) { /* ignoré */ }
 }
 
 function requestAccess(ctx, payload) {

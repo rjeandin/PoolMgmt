@@ -14,11 +14,22 @@ Première version complète : toutes les fonctions du cahier des charges v1 sont
 - [web] **Vue d'ensemble des piscines** sur l'écran « Mes piscines » : pour chaque piscine, couleur la plus grave (« Eau correcte », « À surveiller », « À corriger »), pH, chlore, température et redox, âge de la dernière mesure, tâches en retard, saison, sonde iopool à vérifier ; avec plusieurs piscines, une ligne de synthèse. Un seul appel au serveur, qui ne lit que les dernières valeurs.
 - [web] [server] **Export complet d'une année** (admin, Paramètres → Général) : trois CSV (mesures, traitements, entretien), formules neutralisées.
 - [server] **Sauvegarde hebdomadaire** (nouveau déclencheur `weeklyBackup`) et **à la demande** (Admin → Sauvegardes) : dossier `backups/Hebdo AAAA-MM-JJ` avec le classeur principal et les classeurs de mesures de l'année en cours et de la précédente ; les 12 dernières sont gardées.
+- [web] **Coller une image** : bouton « Coller une image » à côté de « Prendre une photo » et « Choisir une image », partout où l'on joint une photo (mesure, traitement, entretien, piscine, équipement). Sur iPhone : faire la capture d'écran, la copier, puis toucher le bouton et accepter « Coller ». Sur ordinateur, Ctrl+V (Cmd+V) fonctionne aussi sur tous ces écrans, et plus seulement sur celui des mesures.
 - Documentation : [guide d'utilisation](docs/guide-utilisateur.md), [sécurité et confidentialité](docs/securite.md), déclencheurs et restauration dans [exploitation](docs/exploitation.md), modules dans [architecture](docs/architecture.md), dépannage dans le README.
 
 ### Modifié
 - [web] L'export CSV de l'historique et l'export annuel partagent le même module (`web/js/csv.js`).
 - Compatibilité page ↔ serveur : même majeure et même mineure, y compris à partir de 1.0 (la règle prévue « même majeure » aurait laissé une page plus récente appeler des actions inconnues du serveur).
+
+### Sécurité (revue v1.0)
+Revue de tout le code : aucun problème critique ni grave. Corrections apportées :
+- [server] **Limite de piscines** : supprimer puis recréer des piscines ne la contourne plus (au plus deux fois la limite en créations sur 30 jours glissants, piscines supprimées comprises).
+- [server] **Images** : 60 Mo d'images par compte et par jour au plus, en plus des 5 Mo par image et 200 images par piscine.
+- [server] **Requêtes anonymes** : la forme, le destinataire, l'émetteur et l'expiration du jeton Google sont contrôlés sur place avant d'interroger Google, et un jeton refusé est mémorisé une minute. Un inconnu ne peut plus épuiser le quota d'appels sortants d'Apps Script.
+- [server] **Invitations** : un admin de piscine peut inviter au plus 10 adresses non encore validées par jour (chacune envoie un e-mail au propriétaire). Une panne d'envoi d'e-mail ne fait plus échouer l'invitation ni la demande d'accès.
+- [server] **Budget IA en euros** : chaque appel réserve 0,05 € avant de partir, remplacés par le coût réel à la fin. Plusieurs appels simultanés ne peuvent plus dépasser le budget du jour.
+- Dépôt : `check-secrets` et `.gitignore` refusent aussi `.env.*`, `.clasprc.json`, `credentials*.json`, `token.json`, `*.pem`, `*.key`, le code secret du client OAuth (`GOCSPX-…`), les jetons d'accès et d'actualisation Google et les clés de compte de service.
+- Non retenu pour l'instant : une politique de sécurité du contenu (CSP) sur la page. Elle pourrait bloquer la vraie connexion Google, qui ne peut pas être testée ici ; à revoir dans une version suivante.
 
 ## [0.7.0] – 2026-12-14
 
