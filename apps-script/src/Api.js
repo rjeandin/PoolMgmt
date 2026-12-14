@@ -1,0 +1,57 @@
+// Routage des requêtes de la page : {action, payload, idToken, clientVersion}.
+var ACTIONS = {
+  listAccounts: function (ctx, p) { return listAccounts(ctx, p); },
+  approveAccount: function (ctx, p) { return approveAccount(ctx, p.email); },
+  refuseAccount: function (ctx, p) { return refuseAccount(ctx, p.email); },
+  suspendAccount: function (ctx, p) { return suspendAccount(ctx, p.email); },
+  reactivateAccount: function (ctx, p) { return reactivateAccount(ctx, p.email); },
+  inviteAccount: function (ctx, p) { return inviteAccount(ctx, p.email, p.displayName); },
+  setMaxPools: function (ctx, p) { return setMaxPools(ctx, p.email, p.n); },
+  createPool: function (ctx, p) { return createPool(ctx, p); },
+  listMyPools: function (ctx) { return listMyPools(ctx); },
+  listAllPools: function (ctx) { return listAllPools(ctx); },
+  listMembers: function (ctx, p) { return listMembers(ctx, p.poolId); },
+  inviteMember: function (ctx, p) { return inviteMember(ctx, p.poolId, p.email, p.role); },
+  setMemberRole: function (ctx, p) { return setMemberRole(ctx, p.poolId, p.email, p.role); },
+  removeMember: function (ctx, p) { return removeMember(ctx, p.poolId, p.email); },
+};
+
+/** deps = {verify(idToken) → {email, name}} */
+function handle(request, ctx, deps) {
+  var req = request || {};
+  try {
+    if (req.action === 'version') return ok({ version: APP_VERSION, schema: SCHEMA_VERSION });
+    if (!isCompatible(req.clientVersion, APP_VERSION)) {
+      throw new AppError('UPDATE_REQUIRED', 'Une nouvelle version est disponible : rechargez la page');
+    }
+    var who = deps.verify(req.idToken);
+    ctx.actor = who.email;
+    var account = touchLogin(ctx);
+    var payload = req.payload || {};
+    if (req.action === 'me') {
+      var approved = account && account.state === 'approved';
+      return ok({
+        email: who.email, name: who.name, isOwner: isOwner(ctx),
+        account: account ? { state: account.state, display_name: account.display_name } : null,
+        pools: approved ? listMyPools(ctx) : [],
+      });
+    }
+    if (req.action === 'requestAccess') return ok(publicAccount(requestAccess(ctx, payload)));
+    var fn = Object.prototype.hasOwnProperty.call(ACTIONS, req.action) ? ACTIONS[req.action] : null;
+    if (!fn) throw new AppError('VALIDATION', 'Action inconnue');
+    requireApproved(ctx);
+    return ok(fn(ctx, payload));
+  } catch (e) {
+    if (e && e.name === 'AppError') return { ok: false, error: { code: e.code, message: e.message }, serverVersion: APP_VERSION };
+    console.error(e && e.stack ? e.stack : e);
+    return { ok: false, error: { code: 'INTERNAL', message: 'Erreur interne' }, serverVersion: APP_VERSION };
+  }
+}
+
+function ok(data) {
+  return { ok: true, data: data === undefined ? null : data, serverVersion: APP_VERSION };
+}
+
+function publicAccount(a) {
+  return { email: a.email, state: a.state, display_name: a.display_name };
+}

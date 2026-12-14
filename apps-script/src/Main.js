@@ -1,0 +1,106 @@
+// Point d'entrée Apps Script (non chargé par les tests Node).
+// Propriétés du script : OWNER_EMAIL, OAUTH_CLIENT_ID, DATA_FOLDER_ID, APP_URL, SPREADSHEET_ID (écrite par setup).
+
+function doGet() {
+  return json(handle({ action: 'version' }, {}, {}));
+}
+
+function doPost(e) {
+  var req;
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { req = {}; }
+  var needsLock = req.action !== 'version' && req.action !== 'me';
+  var lock = LockService.getScriptLock();
+  if (needsLock && !lock.tryLock(10000)) {
+    return json({ ok: false, error: { code: 'INTERNAL', message: 'Serveur occupé, réessayez' }, serverVersion: APP_VERSION });
+  }
+  try {
+    var ctx = req.action === 'version' ? {} : buildContext();
+    return json(handle(req, ctx, { verify: verifyWithCache }));
+  } finally {
+    if (needsLock) lock.releaseLock();
+  }
+}
+
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function props() {
+  return PropertiesService.getScriptProperties();
+}
+
+function buildContext() {
+  var p = props();
+  var ssId = p.getProperty('SPREADSHEET_ID');
+  if (!ssId) throw new Error('setup() non exécuté');
+  var ctx = {
+    store: new SheetStore(SpreadsheetApp.openById(ssId)),
+    now: function () { return new Date(); },
+    uuid: uuid,
+    mailer: { send: function (m) { MailApp.sendEmail(m.to, m.subject, m.body); } },
+    config: { ownerEmail: p.getProperty('OWNER_EMAIL'), appUrl: p.getProperty('APP_URL') || '', clientId: p.getProperty('OAUTH_CLIENT_ID') },
+    actor: null,
+    backup: function () { backupSpreadsheet(ssId); },
+  };
+  migrate(ctx.store, ctx);
+  return ctx;
+}
+
+/** Vérifie le jeton, avec un cache de 5 minutes (clé = empreinte SHA-256 du jeton). */
+function verifyWithCache(idToken) {
+  var cache = CacheService.getScriptCache();
+  var key = idToken ? 'tok:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken)) : null;
+  var hit = key && cache.get(key);
+  if (hit) {
+    var c = JSON.parse(hit);
+    if (c.exp > Date.now() / 1000) return { email: c.email, name: c.name };
+  }
+  var exp = 0;
+  var who = verifyIdToken(idToken, {
+    clientId: props().getProperty('OAUTH_CLIENT_ID'),
+    now: function () { return new Date(); },
+    fetchJson: function (url) {
+      var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      var body = null;
+      try { body = JSON.parse(r.getContentText() || 'null'); } catch (e) { body = null; }
+      if (body && body.exp) exp = Number(body.exp);
+      return { status: r.getResponseCode(), body: body };
+    },
+  });
+  if (key) cache.put(key, JSON.stringify({ email: who.email, name: who.name, exp: exp }), 300);
+  return who;
+}
+
+function dataFolder() {
+  return DriveApp.getFolderById(props().getProperty('DATA_FOLDER_ID'));
+}
+
+function subFolder(parent, name) {
+  var it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+
+function backupSpreadsheet(ssId) {
+  var backups = subFolder(dataFolder(), 'backups');
+  DriveApp.getFileById(ssId).makeCopy('PoolMgmt-Data backup ' + new Date().toISOString(), backups);
+}
+
+/** À lancer une fois depuis l'éditeur Apps Script par le propriétaire. Relançable sans effet. */
+function setup() {
+  var p = props();
+  ['OWNER_EMAIL', 'OAUTH_CLIENT_ID', 'DATA_FOLDER_ID', 'APP_URL'].forEach(function (k) {
+    if (!p.getProperty(k)) throw new Error('Propriété manquante : ' + k);
+  });
+  var folder = dataFolder();
+  ['pools', 'exports', 'backups'].forEach(function (n) { subFolder(folder, n); });
+  if (!p.getProperty('SPREADSHEET_ID')) {
+    var ss = SpreadsheetApp.create('PoolMgmt-Data');
+    DriveApp.getFileById(ss.getId()).moveTo(folder);
+    p.setProperty('SPREADSHEET_ID', ss.getId());
+  }
+  var ctx = buildContext();
+  var sheet1 = SpreadsheetApp.openById(p.getProperty('SPREADSHEET_ID')).getSheetByName('Sheet1') ||
+    SpreadsheetApp.openById(p.getProperty('SPREADSHEET_ID')).getSheetByName('Feuille 1');
+  if (sheet1) sheet1.getParent().deleteSheet(sheet1);
+  Logger.log('PoolMgmt ' + APP_VERSION + ' prêt. Schéma ' + ctx.store.getMeta('schema_version'));
+}
