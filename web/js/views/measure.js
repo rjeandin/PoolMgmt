@@ -26,7 +26,7 @@ export const STRIP = [
 
 const stripCard = () => html`<section class="card strip"><h2>${icon('clipboard', 20)} Bandelette</h2>
   <p class="muted small">Trempez la bandelette, attendez le temps indiqué sur la boîte, puis touchez pour chaque case la couleur la plus proche. Les valeurs se reportent dans le formulaire ; vous pouvez les ajuster.</p>
-  ${STRIP.map(([k, label, scale]) => html`<div class="strip-row"><strong>${label}</strong><div class="chips" role="group" aria-label="${label}">
+  ${STRIP.map(([k, label, scale]) => html`<div class="strip-row"><strong>${label}</strong><div class="chips" role="group" aria-label="Nuancier ${label}">
     ${scale.map(([v, c]) => html`<button type="button" style="background:${c}" aria-pressed="false" data-on="click:chip" data-k="${k}" data-v="${v}" aria-label="${label} : ${String(v).replace('.', ',')}">${String(v).replace('.', ',')}</button>`)}
   </div></div>`)}
 </section>`;

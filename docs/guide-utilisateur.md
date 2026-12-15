@@ -33,13 +33,13 @@ Dans une piscine, une **barre d'onglets** reste en bas de l'écran :
 
 | Onglet | Contenu |
 |---|---|
-| **Accueil** | L'état de l'eau et ce qu'il faut faire. |
-| **Journal** | Traitements, entretien et mesures, dans l'ordre. |
-| **＋ Mesurer** | Nouvelle mesure (absent en lecture seule). |
-| **Historique** | Tableau et courbes. |
-| **Plus** | Paramètres, Membres, + Traitement, + Entretien, Toutes les piscines, Admin, Réglages et aide, Se déconnecter. |
+| **Accueil** | L'état et la santé de l'eau, ce qu'il faut faire, la météo, la température prévue. |
+| **Piscine** | La fiche du bassin et ses paramètres (bassin, volume, équipements et traitement, saison, produits, plages, tâches, sonde, données), et les membres. |
+| **＋ Ajouter** | Mesure, **Bandelettes**, Traitement, Entretien (absent en lecture seule). |
+| **Historique** | Mesures (tableau, courbes, export), Traitements et entretien, Calendrier coloré de la saison. |
+| **Stock** | Quantités de produits, stock bas, réapprovisionnement. |
 
-Avec plusieurs piscines, touchez leur nom en haut de l'écran pour en changer.
+L'icône ⚙ en haut à droite ouvre les **réglages de l'application** : Mes piscines (changer, créer), affichage, agenda et aide, Admin (propriétaire), déconnexion. Avec plusieurs piscines, touchez aussi leur nom en haut de l'écran pour en changer.
 
 ## Accueil d'une piscine
 
@@ -50,11 +50,41 @@ Avec plusieurs piscines, touchez leur nom en haut de l'écran pour en changer.
 - **Remise en service** (pendant l'hivernage) : date estimée où l'eau atteindra 12 °C, avec une fourchette et une courbe.
 - **Météo** sur 4 jours, **Filtration** (heures par jour, frise de 24 h où les heures creuses sont hachurées), **Conseils** détaillés.
 - **Analyse approfondie (IA)** (si l'IA est activée) : diagnostic, causes probables, plan d'action daté.
-- **+ Traitement**, **+ Entretien**, et la **fiche du bassin** (photo, volume, équipements) en bas de page.
+- **Température de l'eau prévue** sur 7 jours, calculée avec la météo, la bâche et l'abri, recalée sur vos relevés.
+
+## Santé de l'eau
+
+- **Note de santé** (sur 100) avec une illustration du bassin dont l'eau prend la couleur de son état, et quatre sous-notes : désinfection, équilibre, clarté, algues.
+- **Mini-courbes** dans les tuiles : la tendance sur 14 jours, avec une flèche ↗ ↘.
+- **Équilibre de l'eau (balance de Taylor)** : trois échelles, TAC, pH et dureté. La droite entre le TAC et la dureté donne le **pH d'équilibre** (◆) ; votre pH (●) est comparé à la zone équilibrée (± 0,3). Verdict : agressive, équilibrée ou entartrante, avec la correction à faire. Le calcul (indice de Langelier) tient compte de la température et du stabilisant ; il prend la dureté calcique si elle est saisie, sinon la dureté totale (TH), et le dit. **Et si…** : faites glisser le pH, le TAC, la dureté ou la température pour voir l'effet d'une correction avant de doser.
+- **Efficacité du chlore** : rapport chlore libre / stabilisant (7,5 % au moins), stabilisant, chlore combiné, redox. Les cibles dépendent du type de chlore (voir plus bas).
+- **Risque d'algues** (faible, moyen, élevé) : barres des facteurs (désinfection, phosphates, chaleur, météo à venir, filtration, dernier choc), effet de la bâche et de l'abri, et les actions préventives.
+
+## Bâche et abri
+
+La carte **Bâche et abri** de l'accueil note d'un geste **Poser / Retirer** la bâche et **Ouvrir / Fermer** l'abri (une ligne d'entretien est enregistrée). Ces états servent :
+- au **risque d'algues** : une bâche opaque posée (type GeoBubble EnergyGuard noire) bloque la lumière, donc la photosynthèse ; un abri fermé chauffe l'eau (effet de serre) et protège le chlore du soleil ;
+- à la **température prévue** et à l'estimation de remise en service (gain de chaleur de la bâche, abri fermé).
+
+Dans **Piscine → Équipements et traitement → Bâche**, renseignez le modèle, la couleur, l'épaisseur (µm), le gain de température (°C) et la réduction d'évaporation (%). Pour une GeoBubble EnergyGuard 500 µm noire : opaque, noire, 500, 7, 90.
+
+## Chlore stabilisé ou non stabilisé
+
+Les deux cas sont distincts ; choisissez le vôtre dans **Piscine → Équipements et traitement → Traitement** :
+
+| | Chlore **non stabilisé** (liquide, hypochlorite de calcium, pompe doseuse) | Chlore **stabilisé** (galets, dichlore, trichlore) |
+|---|---|---|
+| Stabilisant visé | 0 à 20 ppm (orange jusqu'à 40) | 30 à 50 ppm (orange de 20 à 80) |
+| Produit conseillé | Chlore liquide ou choc non stabilisé | Galets ou dichlore |
+| Point d'attention | Se dégrade au soleil : convient bien sous abri | Le stabilisant s'accumule : dilution conseillée au-delà de 75 ppm |
+
+Utiliser un produit stabilisé avec un traitement non stabilisé déclenche un avertissement (« ajoute du stabilisant »).
 
 ## Saisir une mesure
 
-La photo de l'analyse vient en premier, puis les valeurs. Saisissez les valeurs que vous avez, ou seulement une photo datée (les valeurs pourront être lues plus tard) ; la couleur apparaît pendant la saisie. Source : manuelle, SpinTouch, bandelette, photo… Vous pouvez joindre une photo ou une capture d'écran : **Prendre une photo**, **Choisir une image**, ou **Coller une image** (sur iPhone : faites la capture, touchez « Copier », puis le bouton et « Coller » ; sur ordinateur, Ctrl+V ou Cmd+V suffit) ; avec l'IA, **🤖 Lire les valeurs de la photo** pré-remplit le formulaire (rien n'est enregistré sans votre validation). Les mesures de la sonde iopool arrivent toutes seules.
+**Ajouter → Mesure** : la photo de l'analyse vient en premier, puis les valeurs. Saisissez les valeurs que vous avez, ou seulement une photo datée (les valeurs pourront être lues plus tard) ; la couleur apparaît pendant la saisie. Source : manuelle, SpinTouch, bandelette, photo… Vous pouvez joindre une photo ou une capture d'écran : **Prendre une photo**, **Choisir une image**, ou **Coller une image** (sur iPhone : faites la capture, touchez « Copier », puis le bouton et « Coller » ; sur ordinateur, Ctrl+V ou Cmd+V suffit) ; avec l'IA, **🤖 Lire les valeurs de la photo** pré-remplit le formulaire (rien n'est enregistré sans votre validation). Les mesures de la sonde iopool arrivent toutes seules.
+
+**Ajouter → Bandelettes** : pour chaque case de la bandelette (chlore libre, chlore total, pH, TAC, stabilisant, dureté), touchez la couleur la plus proche ; la valeur se reporte dans le formulaire et reste modifiable. La source est « Bandelette ».
 
 Après l'enregistrement, un **écran de résultat** montre l'état de l'eau et les conseils ; **Noter un traitement** ouvre la saisie déjà remplie.
 
@@ -62,23 +92,29 @@ Après l'enregistrement, un **écran de résultat** montre l'état de l'eau et l
 
 - **Traitement** : produit du catalogue, quantité, motif. Une alerte s'affiche si deux produits ne se mélangent pas (chlore et oxygène actif…) ; il faut confirmer.
 - **Entretien** : lavage du filtre, robot, bâche, purge… Une tâche du même type est cochée automatiquement.
-- **Journal** : tout, dans l'ordre chronologique. L'auteur peut supprimer sa saisie pendant 24 h ; un admin, toujours.
+- **Historique → Traitements et entretien** : tout, dans l'ordre chronologique. L'auteur peut supprimer sa saisie pendant 24 h ; un admin, toujours.
 
 ## Historique
 
-Tableau des mesures sur 7, 30 ou 90 jours, courbe d'un paramètre avec ses plages, **Exporter (CSV)**.
+- **Mesures** : tableau sur 7, 30 ou 90 jours, courbe d'un paramètre avec ses plages, **Exporter (CSV)**.
+- **Traitements et entretien** : le journal.
+- **Calendrier** : quatre mois, une case par jour colorée selon la valeur la plus grave mesurée ce jour-là.
+
+## Stock
+
+L'onglet **Stock** liste les produits suivis, ceux sous leur seuil d'alerte en premier (« Stock bas : à racheter »). **+ Réapprovisionner** ajoute une quantité (unités compatibles : g/kg, mL/L…). Chaque traitement noté décompte la quantité utilisée. Pour suivre un produit, saisissez sa quantité dans « Produits sans stock suivi » ou dans **Piscine → Produits** (quantité, unité, seuil d'alerte).
 
 ## Paramètres (admin)
 
-**Plus → Paramètres** affiche les rubriques ; chacune s'ouvre sur son écran, et « ‹ Paramètres » ramène à la liste.
+L'onglet **Piscine** affiche la fiche du bassin puis les rubriques ; chacune s'ouvre sur son écran, et le bouton retour (nom de la piscine) ramène à la liste.
 
 - **Bassin** : nom, localisation (pour la météo), heures creuses et durée minimale de filtration, photo.
 - **Saison** : changer d'état, avec une date et une liste de contrôle ; seuil et alerte de remise en service.
 - **Sonde iopool** : clé et bassin associé.
 - **Données** : **export de l'année en CSV** (mesures, traitements, entretien), suppression de la piscine.
 - **Volume** : calculateur selon la forme (fond plat, incliné, pentes variables, rond, ovale, en L, forme libre).
-- **Équipements** : bâche, abri, robot, pompe à chaleur, régulation pH, traitement, avec leur date. Les plages et les conseils en tiennent compte. **🤖** remplit la fiche d'après la référence.
-- **Produits** : le catalogue utilisé pour les traitements et les doses.
+- **Équipements et traitement** : bâche, abri, robot, pompe à chaleur, régulation pH, traitement (chlore stabilisé ou non, oxygène actif…), avec leur date. Les plages et les conseils en tiennent compte. **🤖** remplit la fiche d'après la référence.
+- **Produits** : le catalogue utilisé pour les traitements et les doses, avec le stock (quantité, unité, seuil d'alerte).
 - **Plages** : les seuils vert et orange de chaque paramètre.
 - **Tâches** : périodicité en jours ou jours de la semaine (robot), saison, rappel par e-mail.
 
@@ -93,7 +129,7 @@ Tableau des mesures sur 7, 30 ou 90 jours, courbe d'un paramètre avec ses plage
 
 Pendant l'hivernage, relevez la température de l'eau toutes les semaines environ : l'estimation de la date de remise en service se cale sur vos relevés dès le troisième. Un e-mail prévient 14 jours avant la date estimée (réglable), puis le jour où un relevé dépasse le seuil.
 
-## Réglages personnels (Plus → Réglages et aide)
+## Réglages personnels (⚙ → Affichage, agenda et aide)
 
 Taille du texte, lien d'agenda à ajouter à Google Agenda, iPhone ou Outlook (vos tâches de toutes vos piscines), aide.
 

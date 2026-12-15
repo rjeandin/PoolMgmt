@@ -6,6 +6,26 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.1.0] – 2026-12-15
+
+Santé de l'eau, menus réorganisés, stock, bandelettes, chlore stabilisé ou non, bâche et abri. **Le serveur change : Code.gs à recoller** (schéma 8).
+
+### Ajouté
+- [web] **Santé de l'eau** sur l'accueil : note sur 100 avec illustration du bassin, sous-notes (désinfection, équilibre, clarté, algues), mini-courbes de tendance sur 14 jours dans les tuiles.
+- [web] **Balance de Taylor** (TAC, pH, dureté) avec le pH d'équilibre, le verdict agressive / équilibrée / entartrante (indice de Langelier corrigé de la température et du stabilisant) et le mode **Et si…**.
+- [web] **Efficacité du chlore** (chlore libre / stabilisant, chloramines, redox) et **risque d'algues** avec ses facteurs et les actions préventives.
+- [web] **Bâche et abri** : Poser / Retirer, Ouvrir / Fermer depuis l'accueil ; pris en compte dans le risque d'algues et la température prévue. Fiche bâche : modèle, couleur, épaisseur, gain de température, évaporation.
+- [web] **Température de l'eau prévue** sur 7 jours.
+- [web] **Stock** : onglet dédié, stock bas, réapprovisionnement ; décompte à chaque traitement.
+- [web] **Bandelettes** : nuancier à toucher pour chlore libre, chlore total, pH, TAC, stabilisant, dureté.
+- [web] **Historique en trois volets** : Mesures, Traitements et entretien, Calendrier coloré.
+- [server] `restockProduct`, `waterForecast` ; `getPoolDetails` renvoie l'état de la bâche et de l'abri et la date du dernier choc.
+- [schema] Schéma 8 : colonnes de stock des produits ; produits « Chlore liquide (non stabilisé) » et « Chlore choc non stabilisé (hypochlorite de calcium) » ajoutés aux piscines existantes.
+
+### Modifié
+- [web] **Navigation** : Accueil, **Piscine** (fiche et paramètres, membres), **＋ Ajouter** (Mesure, Bandelettes, Traitement, Entretien), Historique, **Stock**. Les réglages de l'application passent sous l'icône ⚙.
+- [web] [server] **Chlore stabilisé et non stabilisé distingués** : traitements séparés, plages de stabilisant propres (0–20 ppm ou 30–50 ppm), doses avec le bon produit, dilution conseillée au bon seuil, avertissement si un produit stabilisé est utilisé en traitement non stabilisé.
+
 ## [1.0.2] – 2026-12-14
 
 Refonte de l'interface (page seulement : le serveur 1.0.1 reste valable, pas de Code.gs à recoller).

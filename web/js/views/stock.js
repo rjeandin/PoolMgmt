@@ -2,6 +2,7 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 import { icon } from '../icons.js';
 import { CATEGORY_LABELS } from './settings.js';
+import { parseNum } from '../volume.js';
 
 const FAMILY = { g: 'mass', kg: 'mass', mL: 'volume', L: 'volume', galet: 'count', dose: 'dose' };
 const UNITS_OF = (u) => Object.keys(FAMILY).filter((x) => FAMILY[x] === FAMILY[u]);
@@ -36,7 +37,8 @@ export async function stockView(el, app, { poolId }) {
   bind(el, {
     async restock(e, n) {
       const v = formData(e.target);
-      try { await app.api.call('restockProduct', { poolId, product: { id: n.dataset.id, quantity: v.quantity, unit: v.unit } }); await stockView(el, app, { poolId }); } catch (x) { showError(el, x.message); }
+      if (!(parseNum(v.quantity) > 0)) return showError(el, 'Quantité : nombre positif attendu');
+      try { await app.api.call('restockProduct', { poolId, product: { id: n.dataset.id, quantity: parseNum(v.quantity), unit: v.unit } }); await stockView(el, app, { poolId }); } catch (x) { showError(el, x.message); }
     },
     catalog: () => app.go('settings', { poolId, tab: 'products' }),
   });

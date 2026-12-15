@@ -95,16 +95,17 @@ export function algaeRisk(o) {
   const v = o.values || {};
   const kind = chlorineKind(o.regime);
   const f = [];
+  const fr = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
   const add = (key, label, points, max, why) => f.push({ key, label, points: Math.round(clamp(points, 0, max)), max, why });
   // Désinfection
   const fc = num(v.fc), ao = num(v.ao), orp = num(v.orp);
   const fcMin = o.bands?.fc?.g?.[0] ?? 1;
   let dis = 0, disWhy = 'Désinfection suffisante';
   if (kind === 'oxygen') {
-    if (ao !== null && ao < 5) { dis = 35 * (1 - ao / 5); disWhy = `Oxygène actif bas (${ao} mg/L)`; }
+    if (ao !== null && ao < 5) { dis = 35 * (1 - ao / 5); disWhy = `Oxygène actif bas (${fr(ao)} mg/L)`; }
   } else if (fc !== null) {
-    if (fc < fcMin) { dis = 35 * (1 - fc / fcMin); disWhy = `Chlore libre sous la cible (${fc} < ${fcMin} mg/L)`; }
-  } else if (orp !== null && orp < 650) { dis = clamp((650 - orp) / 3, 0, 35); disWhy = `Redox bas (${orp} mV)`; }
+    if (fc < fcMin) { dis = 35 * (1 - fc / fcMin); disWhy = `Chlore libre sous la cible (${fr(fc)} < ${fr(fcMin)} mg/L)`; }
+  } else if (orp !== null && orp < 650) { dis = clamp((650 - orp) / 3, 0, 35); disWhy = `Redox bas (${fr(orp)} mV)`; }
   else { dis = 10; disWhy = 'Désinfectant non mesuré récemment'; }
   add('disinfection', 'Désinfection', dis, 35, disWhy);
   // Phosphates
@@ -116,7 +117,7 @@ export function algaeRisk(o) {
   const coverOn = !!o.cover?.on, opaque = !!o.cover?.opaque;
   const lightCut = coverOn && opaque ? 0.4 : 1; // bâche noire posée : photosynthèse bloquée
   add('heat', 'Chaleur de l\'eau', temp === null ? 0 : (temp >= 30 ? 15 : temp >= 28 ? 12 : temp >= 25 ? 7 : temp >= 20 ? 3 : 0) * lightCut, 15,
-    temp === null ? 'Non mesurée' : `${temp} °C${coverOn && opaque ? ' (bâche opaque posée : effet réduit)' : ''}`);
+    temp === null ? 'Non mesurée' : `${fr(temp)} °C${coverOn && opaque ? ' (bâche opaque posée : effet réduit)' : ''}`);
   // Soleil et chaleur annoncés
   const days = (o.days || []).slice(0, 3);
   const hot = days.filter((d) => num(d.tmax) !== null && d.tmax >= 28).length;
@@ -128,7 +129,7 @@ export function algaeRisk(o) {
   // Filtration
   const need = num(o.filtration?.needed), plan = num(o.filtration?.planned);
   add('filtration', 'Filtration', need !== null && plan !== null && plan < need ? 10 * (1 - plan / need) : 0, 10,
-    need === null || plan === null ? 'Non évaluée' : plan < need ? `${plan} h prévues pour ${need} h conseillées` : 'Durée suffisante');
+    need === null || plan === null ? 'Non évaluée' : plan < need ? `${fr(plan)} h prévues pour ${fr(need)} h conseillées` : 'Durée suffisante');
   // Dernier traitement choc
   const ds = num(o.daysSinceShock);
   add('shock', 'Dernier choc', ds === null ? 2 : ds > 21 ? 5 : ds > 14 ? 3 : 0, 5, ds === null ? 'Aucun choc noté' : `il y a ${ds} j`);

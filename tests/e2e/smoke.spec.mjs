@@ -59,12 +59,26 @@ async function openSettings(page, section) {
   await page.getByRole('button', { name: section, exact: true }).click();
   await page.getByRole('heading', { name: section, exact: true, level: 1 }).waitFor();
 }
-/** Ouvre un élément de l'écran « Plus » (ou du menu du haut hors piscine). */
+/** Ouvre une destination : onglet Piscine (Paramètres, Membres) ou réglages de l'application (⚙). */
 async function viaMore(page, name) {
-  const plus = page.locator('#tabbar:not([hidden])').getByRole('button', { name: 'Plus' });
   await page.waitForFunction(() => document.querySelector('#app')?.textContent.trim() && !document.querySelector('#app .skeleton'), null, { timeout: 4000 }).catch(() => {});
-  if (await plus.count()) await plus.click();
+  const tabs = page.locator('#tabbar:not([hidden])');
+  const inPool = await tabs.count();
+  if (inPool && (name === 'Paramètres' || name === 'Membres')) {
+    await tabs.getByRole('button', { name: 'Piscine' }).click();
+    if (name === 'Paramètres') return page.locator('.list-menu').first().waitFor();
+    return page.getByRole('button', { name: 'Membres', exact: true }).click();
+  }
+  if (inPool) {
+    await page.getByRole('button', { name: "Réglages de l'application" }).click();
+    if (name === 'Réglages et aide') name = 'Affichage, agenda et aide';
+  }
   await page.getByRole('button', { name, exact: true }).first().click();
+}
+/** Ouvre « Ajouter » puis l'option voulue. */
+async function add(page, name) {
+  await page.locator('#tabbar').getByRole('button', { name: 'Ajouter' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: new RegExp(name) }).first().click();
 }
 const me = (over) => ({ email: 'a@gmail.com', name: 'Alice', isOwner: false, account: { state: 'approved', display_name: 'Alice' }, pools: [], ...over });
 
@@ -143,6 +157,7 @@ test('member screen: admin invites with a role', async () => {
     if (req.action === 'me') return okData(me({ pools: [{ id: 'p1', name: 'Seule', role: 'admin' }] }));
     if (req.action === 'listMembers') return okData([{ email: 'a@gmail.com', role: 'admin', status: 'active' }]);
     if (req.action === 'inviteMember') return { ok: false, error: { code: 'CONFLICT', message: 'Déjà membre de cette piscine' } };
+    if (req.action === 'getPoolDetails') return okData(details('admin'));
     return okData({});
   });
   await page.getByRole('heading', { name: 'Seule' }).waitFor();
@@ -160,6 +175,7 @@ test('a token expiring during an action returns to login, then reopens the pool'
   const { page } = await open((req) => {
     if (req.action === 'me') return okData(me({ pools: [{ id: 'p1', name: 'Un', role: 'admin' }, { id: 'p2', name: 'Deux', role: 'admin' }] }));
     if (req.action === 'inviteMember' && !expired) { expired = true; return { ok: false, error: { code: 'UNAUTHENTICATED', message: 'Connexion requise (jeton expiré)' } }; }
+    if (req.action === 'getPoolDetails') return okData(details('admin', { id: 'p2', name: 'Deux' }));
     return okData([]);
   });
   await page.getByText('Deux').click();
@@ -216,12 +232,12 @@ test('(h) a reader sees settings without any save button', async () => {
   await viaMore(page, 'Paramètres');
   assert.equal(await page.getByRole('button', { name: 'Sonde iopool' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Données' }).count(), 0);
-  for (const tab of ['Bassin', 'Volume', 'Équipements', 'Saison', 'Produits', 'Plages', 'Tâches']) {
+  for (const tab of ['Bassin', 'Volume', 'Équipements et traitement', 'Saison', 'Produits', 'Plages', 'Tâches']) {
     await page.getByRole('button', { name: tab, exact: true }).click();
     await page.getByRole('heading', { name: tab, exact: true, level: 1 }).waitFor();
     await page.waitForTimeout(100);
     assert.equal(await page.getByRole('button', { name: /Enregistrer/ }).count(), 0, tab);
-    await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+    await page.locator('button.back').click();
   }
   await page.close();
 });
@@ -298,13 +314,13 @@ test('(m) the dashboard shows the latest values with their colour', async () => 
   await tile.waitFor();
   assert.match(await tile.textContent(), /7,9/);
   assert.ok(await tile.locator('.dot.red').count());
-  assert.equal(await page.getByRole('button', { name: 'Mesurer' }).count(), 0);
+  assert.equal(await page.locator('#tabbar').getByRole('button', { name: 'Ajouter' }).count(), 0);
   await page.close();
 });
 
 test('(n) a measurement is coloured while typed and saved with its values', async () => {
   const { page, calls } = await open(dashApi('user', (req) => (req.action === 'addMeasurement' ? okData({ id: 'm1' }) : null)));
-  await page.getByRole('button', { name: 'Mesurer' }).click();
+  await add(page, 'Mesure');
   await page.getByLabel('pH', { exact: true }).fill('7,9');
   await page.locator('#dot-ph.red').waitFor();
   await page.getByLabel('Chlore libre', { exact: true }).fill('2');
@@ -368,7 +384,7 @@ test('(q) a treatment with a warning is only saved after confirmation', async ()
     if (req.action !== 'addTreatment') return null;
     return okData(req.payload.treatment.confirm ? { saved: true, warnings: [] } : { saved: false, warnings: ['Chlore et oxygène actif ne se mélangent pas'] });
   }));
-  await page.getByRole('button', { name: '+ Traitement' }).click();
+  await add(page, 'Traitement');
   await page.getByLabel('Produit').selectOption({ label: 'pH− liquide' });
   await page.getByLabel('Quantité').fill('0,5');
   await page.getByRole('button', { name: 'Enregistrer le traitement' }).click();
@@ -384,7 +400,7 @@ test('(q) a treatment with a warning is only saved after confirmation', async ()
 
 test('(r) « Hier » sends yesterday as the date of a maintenance entry', async () => {
   const { page, calls } = await open(dashApi('user'));
-  await page.getByRole('button', { name: '+ Entretien' }).click();
+  await add(page, 'Entretien');
   await page.getByLabel('Opération').selectOption('filter_wash');
   await page.getByRole('button', { name: 'Hier', exact: true }).click();
   await page.getByRole('button', { name: "Enregistrer l'entretien" }).click();
@@ -517,7 +533,7 @@ test('(x) measure: the AI reads the photo and pre-fills highlighted values, noth
     if (req.action === 'aiReadImage') return okData({ values: { ph: 7.9, phos: 3705 }, source: 'spintouch', taken_at: null, unreadable: ['Cuivre'], note: '' });
     return null;
   }));
-  await page.getByRole('button', { name: 'Mesurer' }).click();
+  await add(page, 'Mesure');
   await page.locator('input[type=file]').first().setInputFiles(ICON);
   await page.getByRole('button', { name: /Lire les valeurs de la photo/ }).click();
   await page.getByText(/2 valeur\(s\) lue\(s\)/).waitFor();
@@ -631,7 +647,7 @@ test('(ab) settings: season change with checklist, restart settings, iopool key 
   const r = calls.find((c) => c.action === 'updatePool' && c.payload.restart_threshold);
   assert.deepEqual([r.payload.restart_threshold, r.payload.restart_alert_days], [13.5, 21]);
   // iopool : la clé part au serveur, le champ est vidé, on choisit le bassin
-  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await page.locator('button.back').click();
   await page.getByRole('button', { name: 'Sonde iopool', exact: true }).click();
   await page.getByLabel('Clé API iopool').fill('io-secret-key-123');
   await page.getByRole('button', { name: 'Enregistrer la clé' }).click();
@@ -712,7 +728,8 @@ test('(af) measure: a pasted screenshot (Ctrl+V or « Coller une image ») is at
   const api = dashApi('user', (req) => (req.action === 'getPoolDetails' ? okData({ ...details('user'), ...DASH, ai_enabled: true }) : null));
   const { page, calls } = await open(api);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
-  await page.getByRole('button', { name: 'Mesurer' }).click();
+  await add(page, 'Mesure');
+  await page.getByRole('heading', { name: 'Nouvelle mesure' }).waitFor();
   const png = readFileSync(ICON).toString('base64');
   // 1. Ctrl+V / Cmd+V : événement de collage avec un fichier image.
   await page.evaluate(async (b64) => {
@@ -750,7 +767,7 @@ test('(ag) a measurement with only a photo and a date is saved; history shows th
     if (req.action === 'getAttachment') return okData({ mime: 'image/png', base64: png });
     return null;
   }));
-  await page.getByRole('button', { name: 'Mesurer' }).click();
+  await add(page, 'Mesure');
   await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
   await page.getByText(/au moins une valeur ou joignez une photo/).waitFor();
   await page.getByLabel('Choisir une image').setInputFiles(ICON);
@@ -776,11 +793,14 @@ test('(sh) navigation: tab bar only inside a pool; switcher and « Toutes les pi
   const tabs = page.locator('#tabbar');
   assert.equal(await tabs.getByRole('button', { name: 'Mesurer' }).count(), 0);
   assert.equal(await page.locator('.pool-switch').count(), 0);
-  await tabs.getByRole('button', { name: 'Plus' }).click();
-  await page.getByRole('heading', { name: 'Plus', level: 1 }).waitFor();
+  assert.ok(await tabs.getByRole('button', { name: 'Stock' }).count());
+  await page.getByRole('button', { name: "Réglages de l'application" }).click();
+  await page.getByRole('heading', { name: 'Réglages', level: 1 }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Admin' }).count(), 0);
-  assert.equal(await page.getByRole('button', { name: 'Toutes les piscines' }).count(), 0);
-  assert.ok(await tabs.locator('button[aria-current="page"]', { hasText: 'Plus' }).count());
+  // Les réglages de la piscine sont dans l'onglet Piscine.
+  await tabs.getByRole('button', { name: 'Piscine' }).click();
+  await page.getByRole('heading', { name: 'Seule', level: 1 }).waitFor();
+  assert.ok(await tabs.locator('button[aria-current="page"]', { hasText: 'Piscine' }).count());
   await page.close();
   // Propriétaire avec deux piscines : sélecteur dans l'en-tête, liste sans barre d'onglets.
   r = await open((req) => {
@@ -793,10 +813,69 @@ test('(sh) navigation: tab bar only inside a pool; switcher and « Toutes les pi
   await page.reload();
   await page.locator('.pool-switch').waitFor();
   assert.match(await page.locator('.pool-switch').textContent(), /Deux/);
-  await page.locator('#tabbar').getByRole('button', { name: 'Plus' }).click();
+  await page.getByRole('button', { name: "Réglages de l'application" }).click();
   assert.ok(await page.getByRole('button', { name: 'Admin' }).count());
-  await page.getByRole('button', { name: 'Toutes les piscines' }).click();
+  await page.getByRole('button', { name: 'Mes piscines' }).click();
   await page.getByRole('heading', { name: 'Mes piscines' }).waitFor();
   assert.ok(await page.locator('#tabbar').isHidden());
+  await page.close();
+});
+
+test('(ah) v1.1: health cards, cover toggle, stock restock, test strip, history calendar', async () => {
+  const now = new Date().toISOString();
+  const health = {
+    ...DASH,
+    latest: { ph: { value: 7.9, taken_at: now, color: 'red' }, ta: { value: 120, taken_at: now }, th: { value: 450, taken_at: now }, temp: { value: 26, taken_at: now }, fc: { value: 0.5, taken_at: now }, cya: { value: 40, taken_at: now } },
+    regime: 'chlorine_liquid',
+    equipment: { cover: { subtype: 'bubble_opaque', details: {} }, shelter: { subtype: 'high', details: {} }, robot: null, heat_pump: null, ph_regulation: null, treatment: { subtype: 'chlorine_liquid', details: {} } },
+    cover_state: null, shelter_state: { open: false, since: now },
+    products: [{ id: 'pr1', name: 'pH− liquide', category: 'ph_minus', form: 'liquid', brand: '', stock_qty: 2, stock_unit: 'L', stock_alert: 5 }],
+  };
+  const api = dashApi('admin', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('admin'), ...health });
+    if (req.action === 'addMaintenance' || req.action === 'addMeasurement') return okData({ id: 'x', warnings: [] });
+    if (req.action === 'restockProduct') return okData({ stock_qty: 7 });
+    if (req.action === 'listMeasurements') return okData([{ id: 'a', taken_at: '2026-12-10T10:00:00.000Z', source: 'strip', values: { ph: 7.9 }, created_by: 'x' }]);
+    return null;
+  });
+  const { page, calls } = await open(api);
+  // Accueil : balance de Taylor, efficacité du chlore (non stabilisé, CYA trop haut), risque d'algues.
+  const eq = page.locator('#equilibre');
+  await eq.locator('.verdict').waitFor();
+  assert.ok(await eq.locator('svg').count());
+  assert.match(await eq.textContent(), /entartrante/);
+  assert.match(await page.locator('#algues').textContent(), /0,5 < 1,5 mg\/L/);
+  assert.match(await page.locator('#chlore').textContent(), /non stabilisé/);
+  assert.match(await page.locator('#chlore').textContent(), /Cible 0 à 20 ppm/);
+  await page.locator('#algues').waitFor();
+  // Et si : baisser le pH change le verdict sans enregistrer.
+  await eq.getByText('Et si').click();
+  await eq.locator('input[data-k="ph"]').fill('7.2');
+  await eq.getByText('Simulation').waitFor();
+  // Bâche : « Poser » note une ligne d'entretien.
+  await page.locator('#couverture').getByRole('button', { name: 'Poser' }).click();
+  const [m] = await waitCall(page, calls, 'addMaintenance');
+  assert.equal(m.payload.maintenance.type, 'cover_on');
+  // Stock : produit sous le seuil, réapprovisionnement.
+  await page.locator('#tabbar').getByRole('button', { name: 'Stock' }).click();
+  await page.getByRole('heading', { name: 'Stock de produits' }).waitFor();
+  assert.match(await page.locator('#app').textContent(), /Stock bas/);
+  await page.getByLabel('Quantité ajoutée pour pH− liquide').fill('5');
+  await page.getByRole('button', { name: '+ Réapprovisionner' }).click();
+  const [r] = await waitCall(page, calls, 'restockProduct');
+  assert.deepEqual(r.payload.product, { id: 'pr1', quantity: 5, unit: 'L' });
+  // Bandelette : une couleur choisie remplit la valeur, source « strip ».
+  await add(page, 'Bandelettes');
+  await page.getByRole('heading', { name: 'Mesure par bandelette' }).waitFor();
+  await page.getByRole('button', { name: 'pH : 7,8' }).click();
+  assert.equal(await page.locator('#m-ph').inputValue(), '7,8');
+  await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
+  const [mm] = await waitCall(page, calls, 'addMeasurement');
+  assert.equal(mm.payload.measurement.source, 'strip');
+  assert.equal(mm.payload.measurement.values.ph, 7.8);
+  // Historique : onglet Calendrier.
+  await page.locator('#tabbar').getByRole('button', { name: 'Historique' }).click();
+  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await page.locator('.cal').first().waitFor();
   await page.close();
 });
