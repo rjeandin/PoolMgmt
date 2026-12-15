@@ -3,6 +3,7 @@ import { icon } from '../icons.js';
 import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
 import { geocode } from '../weather.js';
+import { importCard, bindImport } from './importcard.js';
 import { measurementsCsv, treatmentsCsv, maintenanceCsv, downloadCsv, safeName } from '../csv.js';
 import { PARAMS, fmt } from '../params.js';
 import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, CHECKLISTS, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
@@ -35,7 +36,7 @@ const SECTIONS = [
   ['targets', 'target', 'teal', 'Plages', () => 'Valeurs cibles (vert, orange)'],
   ['tasks', 'task', '', 'Tâches', (d) => `${(d.tasks || []).length} tâche(s) périodique(s)`],
   ['probe', 'probe', 'grey', 'Sonde iopool', (d) => (d.iopool?.linked ? `Associée : ${d.iopool.title}` : 'Non associée'), true],
-  ['data', 'download', 'red', 'Données', () => 'Exporter, supprimer la piscine', true],
+  ['data', 'download', 'red', 'Données', () => 'Importer des relevés, exporter, supprimer la piscine', true],
 ];
 
 export async function settingsView(el, app, { poolId, tab = '' }) {
@@ -75,6 +76,8 @@ export async function settingsView(el, app, { poolId, tab = '' }) {
 }
 
 const fail = (ctx) => (e) => showError(ctx.el, e.message);
+/** Prix de référence affiché en € par kg ou par litre (stocké par g ou mL). */
+const priceRef = (p) => (p.unit_price === '' || p.unit_price == null ? '' : String(Math.round(Number(p.unit_price) * 1000 * 100) / 100).replace('.', ','));
 const LOOKUP_KINDS = ['robot', 'heat_pump', 'ph_regulation', 'treatment', 'cover'];
 
 /** Sources citées par l'IA : liens externes (http/https uniquement, contrôlés par le serveur). */
@@ -205,6 +208,11 @@ const RENDER = {
             <div><label for="op-to-${i}">à</label><input type="time" id="op-to-${i}" value="${w.to || ''}" ${ctx.admin ? '' : 'disabled'}></div></div>`; })}
           <label for="fmin">Durée minimale de filtration (heures par jour)</label>
           <input id="fmin" inputmode="decimal" value="${pool.filtration_min_hours ?? 2}" ${ctx.admin ? '' : 'disabled'}>
+          <div class="row">
+            <div><label for="pump-w">Puissance de la pompe (W)</label><input id="pump-w" inputmode="numeric" value="${pool.pump_power_w ?? ''}" placeholder="ex. 750" ${ctx.admin ? '' : 'disabled'}></div>
+            <div><label for="kwh">Prix du kWh (€)</label><input id="kwh" inputmode="decimal" value="${pool.kwh_price === '' || pool.kwh_price == null ? '' : String(pool.kwh_price).replace('.', ',')}" placeholder="ex. 0,20" ${ctx.admin ? '' : 'disabled'}></div>
+          </div>
+          <p class="muted small">Pour estimer le coût électrique de la filtration (onglet Stock → Consommation).</p>
           ${ctx.admin ? html`<button type="submit">Enregistrer la filtration</button>` : ''}
         </form>
       </section>
@@ -222,6 +230,7 @@ const RENDER = {
           ${io.linked ? html`<button type="button" class="secondary" data-on="click:iosync">Importer maintenant</button><button type="button" class="secondary" data-on="click:iounlink">Dissocier</button>` : ''}
           ${io.has_key ? html`<button type="button" class="secondary" data-on="click:iodel">Supprimer la clé</button>` : ''}
         </div></section>` : ''}
+      ${ctx.admin && show('data') ? importCard() : ''}
       ${ctx.admin && show('data') ? html`<section class="card"><h2>Exporter les données</h2>
         <p class="muted">Trois fichiers CSV (mesures, traitements, entretien) pour l'année choisie, lisibles dans Excel ou Google Sheets.</p>
         <div class="row"><select id="exp-year" aria-label="Année à exporter"><option value="">Chargement…</option></select>
@@ -246,6 +255,7 @@ const RENDER = {
     }
     drawChecklist();
     if (ctx.admin && show('data')) {
+      bindImport(root, ctx);
       ctx.app.api.call('poolYears', { poolId: ctx.poolId }).then((years) => {
         const sel = root.querySelector('#exp-year');
         if (!sel) return;
@@ -287,7 +297,10 @@ const RENDER = {
         if (offpeak.some((w) => !w.from || !w.to)) return showError(ctx.el, 'Indiquez le début et la fin de chaque plage');
         const min = parseNum(root.querySelector('#fmin').value);
         if (!Number.isFinite(min)) return showError(ctx.el, 'Durée minimale : nombre attendu');
-        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, offpeak, filtration_min_hours: min }); ctx.reload(); } catch (x) { fail(ctx)(x); }
+        const pw = root.querySelector('#pump-w').value.trim(), kw = root.querySelector('#kwh').value.trim();
+        if (pw && !Number.isFinite(parseNum(pw))) return showError(ctx.el, 'Puissance : nombre attendu');
+        if (kw && !Number.isFinite(parseNum(kw))) return showError(ctx.el, 'Prix du kWh : nombre attendu');
+        try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, offpeak, filtration_min_hours: min, pump_power_w: pw ? parseNum(pw) : '', kwh_price: kw ? parseNum(kw) : '' }); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
       seasonto: drawChecklist,
       async export() {
@@ -550,6 +563,8 @@ const RENDER = {
           <label for="p-su">Unité</label><select id="p-su" name="stock_unit"><option value="">—</option>${['L', 'mL', 'kg', 'g', 'galet', 'dose'].map((u) => html`<option value="${u}" ${p.stock_unit === u ? 'selected' : ''}>${u}</option>`)}</select></div>
         <label for="p-sa">Alerte quand le stock descend sous</label><input id="p-sa" name="stock_alert" inputmode="decimal" value="${p.stock_alert ?? ''}" style="width:7rem">
         <p class="muted small">Le stock baisse tout seul à chaque traitement noté avec ce produit (si l'unité est compatible).</p>
+        <label for="p-price">Prix (€ par kg ou par litre)</label><input id="p-price" name="price_ref" inputmode="decimal" value="${priceRef(p)}" style="width:7rem">
+        <p class="muted small">Sert au bilan de consommation. Il est aussi mis à jour quand vous indiquez le prix payé en réapprovisionnant (onglet Stock).</p>
       </fieldset>
       <div class="row"><button type="submit">Enregistrer le produit</button>${p.id ? html`<button type="button" class="secondary" data-on="click:cancel">Annuler</button>` : ''}</div>
     </form>`;
@@ -588,6 +603,9 @@ const RENDER = {
         // Stock inchangé dans le formulaire : ne pas l'envoyer (il a pu être décompté depuis par un traitement).
         const orig = f.id && (ctx.d.products || []).find((x) => x.id === f.id);
         if (orig && String(f.stock_qty ?? '').trim() === String(orig.stock_qty ?? '').trim()) delete product.stock_qty;
+        if (orig && String(f.price_ref ?? '').trim() === priceRef(orig)) delete product.price_ref;
+        else if (product.price_ref !== undefined) product.price_ref = String(product.price_ref).trim() === '' ? '' : parseNum(product.price_ref);
+        if (Number.isNaN(product.price_ref)) return fail(ctx)({ message: 'Prix : nombre attendu' });
         try { await ctx.app.api.call('saveProduct', { poolId: ctx.poolId, product }); ctx.reload('products'); } catch (x) { fail(ctx)(x); }
       },
     };

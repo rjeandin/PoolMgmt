@@ -8,6 +8,7 @@ import { icon } from '../icons.js';
 import { waterStatus, gaugePos } from '../status.js';
 import { healthModel, healthTop, taylorCard, chlorineCard, algaeCard } from './healthcards.js';
 import { sparkPath, trend } from '../health.js';
+import { followUpCard } from './followup.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -140,6 +141,7 @@ export async function poolHomeView(el, app, { poolId }) {
     </section>
     <p class="error" id="err"></p>
     <div id="now"></div>
+    <div id="follow"></div>
     ${winter ? html`<div id="season"></div>` : ''}
     <div id="health"></div>
     <section class="card"><h2>${icon('drop', 20)} Valeurs</h2>
@@ -188,7 +190,8 @@ export async function poolHomeView(el, app, { poolId }) {
   taylorCard(el.querySelector('#taylor'), m.v);
   chlorineCard(el.querySelector('#chlore-slot'), m.v, d.regime);
   if (showSeasonCard(pool.season_state)) seasonCard(el.querySelector('#season'), app, poolId, d, canWrite);
-  smartCards({ now: el.querySelector('#now'), wx: el.querySelector('#wx'), advice: el.querySelector('#advice'), filt: el.querySelector('#filt'), onDraw: drawHealth },
+  smartCards({ now: el.querySelector('#now'), wx: el.querySelector('#wx'), advice: el.querySelector('#advice'), filt: el.querySelector('#filt'), onDraw: drawHealth,
+    onFollowUp: (f) => followUpCard(el.querySelector('#follow'), app, poolId, f, pool.volume_m3, canWrite) },
     app, poolId, { ...d, role: p.role }, canWrite);
   if (!winter && typeof pool.latitude === 'number') {
     app.api.call('waterForecast', { poolId }).then((fc) => { const w = el.querySelector('#wtemp'); if (w?.isConnected) mount(w, forecastCard(fc)); }, () => {});

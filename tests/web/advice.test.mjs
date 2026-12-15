@@ -106,3 +106,17 @@ test('review: heat advice suggests unstabilized chlorine for an unstabilized reg
   assert.equal(w.dose.product_id, 'p6');
   assert.equal(w.dose.unit, 'L');
 });
+
+test('v1.2: pH− dose follows the effect observed on this pool, bounded, after 3 corrections', () => {
+  const latest = L({ ph: [7.6, 'orange'] });
+  const plain = computeAdvice({ ...base, latest }).find((x) => x.param === 'ph');
+  // Observé : il faut 130 mL pour 10 m³ et 0,1 (référence 100) → dose ×1,3.
+  const tuned = computeAdvice({ ...base, latest, effects: { ph_minus_liquid: { n: 3, per10m3: 130 } } }).find((x) => x.param === 'ph');
+  assert.ok(Math.abs(tuned.dose.quantity / plain.dose.quantity - 1.3) < 0.08, `${tuned.dose.quantity} vs ${plain.dose.quantity}`);
+  assert.match(tuned.text, /3 dernières corrections/);
+  // Borné à ×1,5 ; ignoré avec moins de 3 observations.
+  const capped = computeAdvice({ ...base, latest, effects: { ph_minus_liquid: { n: 5, per10m3: 400 } } }).find((x) => x.param === 'ph');
+  assert.ok(capped.dose.quantity / plain.dose.quantity <= 1.55);
+  const few = computeAdvice({ ...base, latest, effects: { ph_minus_liquid: { n: 2, per10m3: 130 } } }).find((x) => x.param === 'ph');
+  assert.equal(few.dose.quantity, plain.dose.quantity);
+});

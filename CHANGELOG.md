@@ -6,6 +6,18 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.2.0] – 2026-12-15
+
+Import de relevés, saisie rapide, suivi après traitement, consommation et coûts. **Le serveur change : Code.gs à recoller** (schéma 9).
+
+### Ajouté
+- [web] **Saisie rapide** (Ajouter → Saisie rapide) : une phrase comme « pH 7,3 eau 26° ajout 1 L oxygène actif » devient une mesure et des traitements, avec un aperçu avant l'enregistrement. Analyse locale, sans IA.
+- [web] [server] **Import de relevés** (Piscine → Données) : fichier CSV ou tableau collé, colonnes reconnues par leur titre, aperçu, lignes fautives écartées, doublons ignorés, envoi par lots de 500. Action `importMeasurements` (admin).
+- [web] [server] **Suivi après traitement** : carte sur l'accueil (remesurer, effet obtenu avant → après), effet observé du pH− et du pH+ sur le bassin. Action `treatmentFollowUp`.
+- [web] **Doses de pH ajustées** d'après l'effet observé dès 3 corrections suivies, bornées de ×0,67 à ×1,5.
+- [web] [server] **Consommation et coûts** (Stock → Consommation et coûts) : produits par mois et par an, coût, électricité estimée de la filtration. Prix payé au réapprovisionnement, prix par kg ou par litre dans la fiche produit, puissance de la pompe et prix du kWh dans le bassin. Action `consumption`.
+- [schema] Schéma 9 : `products.unit_price`, `pools.pump_power_w`, `pools.kwh_price`.
+
 ## [1.1.0] – 2026-12-15
 
 Santé de l'eau, menus réorganisés, stock, bandelettes, chlore stabilisé ou non, bâche et abri. **Le serveur change : Code.gs à recoller** (schéma 8).

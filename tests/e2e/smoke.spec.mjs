@@ -893,3 +893,60 @@ test('(ai) the add sheet is modal: background inert, Tab stays inside, Escape cl
   assert.equal(await page.locator('#app').getAttribute('inert'), null);
   await page.close();
 });
+
+test('(aj) v1.2: quick entry, follow-up card, CSV import preview and send, consumption', async () => {
+  const ago = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const prods = [
+    { id: 'o', category: 'active_oxygen', form: 'liquid', name: 'Oxygène actif liquide', brand: '' },
+    { id: 'm', category: 'ph_minus', form: 'liquid', name: 'pH− liquide', brand: '' },
+  ];
+  const follow = {
+    recent: [{ treatment: { id: 't1', done_at: ago(20), product_name: 'pH− liquide', quantity: 1.5, unit: 'L' }, category: 'ph_minus', form: 'liquid', param: 'ph', direction: -1, before: { value: 7.9 }, after: null, status: 'due' }],
+    effects: { ph_minus_liquid: { n: 3, per10m3: 104 } },
+  };
+  const api = dashApi('admin', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('admin'), ...DASH, products: prods });
+    if (req.action === 'treatmentFollowUp') return okData(follow);
+    if (req.action === 'addMeasurement') return okData({ id: 'm1' });
+    if (req.action === 'addTreatment') return okData({ saved: true, warnings: [] });
+    if (req.action === 'importMeasurements') return okData({ imported: req.payload.rows.length, duplicates: 0, errors: [] });
+    if (req.action === 'poolYears') return okData([2026]);
+    if (req.action === 'consumption') return okData({ year: 2026, months: [{ month: '2026-12', cost: 3.75, items: [{ name: 'Chlore liquide', qty: 2.5, unit: 'L', cost: 3.75 }] }], totals: [{ product_id: 'c', name: 'Chlore liquide', qty: 2.5, unit: 'L', cost: 3.75, priced: true }], total_cost: 3.75, unpriced: 0, electricity: { hours_per_day: 6, kwh_per_month: 135, cost_per_month: 33.75 } });
+    return null;
+  });
+  const { page, calls } = await open(api);
+  // Suivi : remesure à faire et effet observé.
+  const card = page.locator('#suivi');
+  await card.waitFor();
+  assert.match(await card.textContent(), /Remesurer le pH/);
+  assert.match(await card.textContent(), /1 L de pH− liquide baisse le pH d'environ 0,2/);
+  // Saisie rapide.
+  await add(page, 'Saisie rapide');
+  await page.getByRole('heading', { name: 'Saisie rapide' }).waitFor();
+  await page.getByLabel('Tapez ce que vous avez mesuré et versé').fill('pH 7.3, eau 26°C, ajout 1L oxygène actif');
+  await page.locator('.quick-preview').getByText('Oxygène actif liquide').waitFor();
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  const [t] = await waitCall(page, calls, 'addTreatment');
+  const m = calls.find((c) => c.action === 'addMeasurement').payload.measurement;
+  assert.deepEqual(m.values, { ph: 7.3, temp: 26 });
+  assert.deepEqual([t.payload.treatment.product_id, t.payload.treatment.quantity, t.payload.treatment.unit], ['o', 1, 'L']);
+  // Import : aperçu puis envoi.
+  await page.locator('#follow').waitFor();
+  await openSettings(page, 'Données');
+  await page.getByLabel('ou collez le tableau').fill('Date;pH;TAC (ppm);Chlore combiné\n11/08/2026;7,9;;1,11\n31/08/2026;7,4;72;\n01/09/2026;abc;;\n');
+  const prev = page.locator('.import-preview');
+  await prev.getByText(/2\s*relevé\(s\) prêt/).waitFor();
+  assert.match(await prev.textContent(), /Ligne 4/);
+  assert.match(await prev.textContent(), /Ignorées : Chlore combiné/);
+  await prev.getByRole('button', { name: /Importer 2 relevé/ }).click();
+  const [imp] = await waitCall(page, calls, 'importMeasurements');
+  assert.equal(imp.payload.source, 'spintouch');
+  assert.equal(imp.payload.rows.length, 2);
+  await page.getByText(/2<\/strong>|2 relevé\(s\) importé/).first().waitFor();
+  // Consommation.
+  await page.locator('#tabbar').getByRole('button', { name: 'Stock' }).click();
+  await page.getByRole('tab', { name: 'Consommation et coûts' }).click();
+  await page.getByText('135 kWh par mois').waitFor();
+  assert.match(await page.locator('#panel').textContent(), /3,75 €/);
+  await page.close();
+});

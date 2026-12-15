@@ -49,13 +49,13 @@ const doseText = (a, pool) => html`<strong>${String(a.dose.quantity).replace('.'
 export function smartCards(slots, app, poolId, d, canWrite) {
   const pool = d.pool || {};
   const hasLoc = typeof pool.latitude === 'number' && typeof pool.longitude === 'number';
-  const state = { days: null, wxError: '' };
+  const state = { days: null, wxError: '', effects: null };
 
   const draw = () => {
     if (!slots.advice.isConnected) return;
     const bathing = localStorage.getItem(bathKey(poolId)) === today();
     const advice = computeAdvice({ latest: d.latest, bands: d.bands, regime: d.regime, volume: pool.volume_m3, products: d.products,
-      days: state.days, season: pool.season_state });
+      days: state.days, season: pool.season_state, effects: state.effects });
     const filt = computeFiltration({ waterTemp: d.latest?.temp?.value ?? null, days: state.days, season: pool.season_state,
       minHours: pool.filtration_min_hours ?? undefined, offpeak: pool.offpeak || [], bathing,
       continuous: continuousReason(advice), shelter: d.equipment?.shelter?.subtype });
@@ -119,6 +119,12 @@ export function smartCards(slots, app, poolId, d, canWrite) {
     for (const k of ['now', 'wx', 'advice', 'filt']) if (slots[k]) bind(slots[k], handlers);
   };
   draw();
+  // Suivi après traitement : carte dédiée et effet observé (doses de pH ajustées).
+  app.api.call('treatmentFollowUp', { poolId }).then((f) => {
+    state.effects = f.effects;
+    slots.onFollowUp?.(f);
+    draw();
+  }, () => {});
   if (hasLoc) {
     getForecast(pool.latitude, pool.longitude)
       .then((f) => { state.days = f.days; })

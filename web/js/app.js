@@ -14,6 +14,7 @@ import { aboutView, applyFontScale } from './views/about.js';
 import { settingsView } from './views/settings.js';
 import { measureView } from './views/measure.js';
 import { stockView } from './views/stock.js';
+import { quickView } from './views/quick.js';
 import { historyView } from './views/history.js';
 import { journalView, treatmentView, maintenanceView } from './views/journal.js';
 
@@ -22,7 +23,7 @@ const main = document.getElementById('app');
 const nav = document.getElementById('nav');
 const tabbar = document.getElementById('tabbar');
 const poolHead = document.getElementById('pool-head');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView, stock: stockView };
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView, stock: stockView, quick: quickView };
 
 const app = {
   state: { me: null },
@@ -88,7 +89,7 @@ const app = {
 };
 
 // Onglet actif selon l'écran affiché.
-const TAB_OF = { pool: 'pool', settings: 'settings', members: 'settings', measure: 'add', treatment: 'add', maintenance: 'add',
+const TAB_OF = { pool: 'pool', settings: 'settings', members: 'settings', measure: 'add', treatment: 'add', maintenance: 'add', quick: 'add',
   history: 'history', journal: 'history', stock: 'stock' };
 const NO_TABBAR = ['login', 'access', 'pools'];
 
@@ -176,6 +177,7 @@ function openAddSheet() {
     <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small>${sub}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`;
   mount(back, html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h2 id="sheet-t">Ajouter</h2>
     <ul class="list-menu">
+      ${opt('quick', 'sparkle', 'teal', 'Saisie rapide', 'Une phrase : « pH 7,3 eau 26° ajout 1 L oxygène actif »')}
       ${opt('measure', 'drop', 'teal', 'Mesure', 'Saisie, photo d\'analyseur (SpinTouch…), sonde')}
       ${opt('measure', 'clipboard', 'teal', 'Bandelettes', 'Choisir les couleurs lues sur la bandelette', 'strip')}
       ${opt('treatment', 'flask', 'orange', 'Traitement', 'Produit ajouté et quantité')}

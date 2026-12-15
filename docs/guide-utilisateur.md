@@ -35,9 +35,9 @@ Dans une piscine, une **barre d'onglets** reste en bas de l'écran :
 |---|---|
 | **Accueil** | L'état et la santé de l'eau, ce qu'il faut faire, la météo, la température prévue. |
 | **Piscine** | La fiche du bassin et ses paramètres (bassin, volume, équipements et traitement, saison, produits, plages, tâches, sonde, données), et les membres. |
-| **＋ Ajouter** | Mesure, **Bandelettes**, Traitement, Entretien (absent en lecture seule). |
+| **＋ Ajouter** | **Saisie rapide**, Mesure, **Bandelettes**, Traitement, Entretien (absent en lecture seule). |
 | **Historique** | Mesures (tableau, courbes, export), Traitements et entretien, Calendrier coloré de la saison. |
-| **Stock** | Quantités de produits, stock bas, réapprovisionnement. |
+| **Stock** | Quantités de produits, stock bas, réapprovisionnement ; **Consommation et coûts**. |
 
 L'icône ⚙ en haut à droite ouvre les **réglages de l'application** : Mes piscines (changer, créer), affichage, agenda et aide, Admin (propriétaire), déconnexion. Avec plusieurs piscines, touchez aussi leur nom en haut de l'écran pour en changer.
 
@@ -80,6 +80,10 @@ Les deux cas sont distincts ; choisissez le vôtre dans **Piscine → Équipemen
 
 Utiliser un produit stabilisé avec un traitement non stabilisé déclenche un avertissement (« ajoute du stabilisant »).
 
+## Saisie rapide
+
+**Ajouter → Saisie rapide** : tapez une phrase, par exemple « pH 7,3 chlore 1,2 eau 26° ajout 1 L oxygène actif ». L'application reconnaît les valeurs (pH, chlore libre ou total, eau ou 26°, TAC, TH, dureté calcique, stabilisant, phosphates, redox, sel…) et les traitements (une quantité, son unité mL, L, g, kg ou galet, puis le nom du produit). Un aperçu montre ce qui sera enregistré et ce qui n'a pas été compris ; rien n'est enregistré avant **Enregistrer**. Cette analyse se fait sur le téléphone, **sans IA** : elle ne consomme aucune demande.
+
 ## Saisir une mesure
 
 **Ajouter → Mesure** : la photo de l'analyse vient en premier, puis les valeurs. Saisissez les valeurs que vous avez, ou seulement une photo datée (les valeurs pourront être lues plus tard) ; la couleur apparaît pendant la saisie. Source : manuelle, SpinTouch, bandelette, photo… Vous pouvez joindre une photo ou une capture d'écran : **Prendre une photo**, **Choisir une image**, ou **Coller une image** (sur iPhone : faites la capture, touchez « Copier », puis le bouton et « Coller » ; sur ordinateur, Ctrl+V ou Cmd+V suffit) ; avec l'IA, **🤖 Lire les valeurs de la photo** pré-remplit le formulaire (rien n'est enregistré sans votre validation). Les mesures de la sonde iopool arrivent toutes seules.
@@ -87,6 +91,12 @@ Utiliser un produit stabilisé avec un traitement non stabilisé déclenche un a
 **Ajouter → Bandelettes** : pour chaque case de la bandelette (chlore libre, chlore total, pH, TAC, stabilisant, dureté), touchez la couleur la plus proche ; la valeur se reporte dans le formulaire et reste modifiable. La source est « Bandelette ».
 
 Après l'enregistrement, un **écran de résultat** montre l'état de l'eau et les conseils ; **Noter un traitement** ouvre la saisie déjà remplie.
+
+## Suivi après traitement
+
+Après un traitement (pH−, pH+, TAC+, chlore, oxygène actif, anti-phosphates), la carte **Suivi des traitements** de l'accueil indique quand remesurer (6 h après au plus tôt) puis l'effet obtenu, par exemple « pH 7,9 → 7,4 (−0,5) ». Si la valeur a bougé dans le mauvais sens, elle le signale.
+
+Avec la mesure d'avant (48 h au plus) et celle d'après (2 à 72 h), l'application apprend l'effet réel du pH− et du pH+ sur votre bassin : « 1 L de pH− liquide baisse le pH d'environ 0,2 sur 48 m³ ». **Dès 3 corrections suivies**, les doses de pH conseillées en tiennent compte, dans une limite de ×0,67 à ×1,5 de la dose de référence, et le conseil le précise.
 
 ## Traitements et entretien
 
@@ -104,14 +114,28 @@ Après l'enregistrement, un **écran de résultat** montre l'état de l'eau et l
 
 L'onglet **Stock** liste les produits suivis, ceux sous leur seuil d'alerte en premier (« Stock bas : à racheter »). **+ Réapprovisionner** ajoute une quantité (unités compatibles : g/kg, mL/L…). Chaque traitement noté décompte la quantité utilisée. Pour suivre un produit, saisissez sa quantité dans « Produits sans stock suivi » ou dans **Piscine → Produits** (quantité, unité, seuil d'alerte).
 
+## Consommation et coûts
+
+**Stock → Consommation et coûts** : pour l'année choisie, les produits utilisés (quantité et coût), le coût par mois, et une estimation de l'électricité de la filtration.
+- Le coût d'un produit vient du **prix payé** saisi en réapprovisionnant (onglet Stock, champ « Prix € »), ou du **prix par kg ou par litre** de sa fiche (Piscine → Produits).
+- L'électricité est estimée avec la **puissance de la pompe** et le **prix du kWh** (Piscine → Bassin → Filtration) et la durée minimale de filtration.
+
+## Importer d'anciens relevés (admin)
+
+**Piscine → Données → Importer des relevés** : choisissez un fichier CSV (export SpinTouch, iopool, ou tableur enregistré en CSV) ou collez un tableau copié depuis Excel ou Google Sheets.
+- Une colonne **Date** est nécessaire (jour/mois/année ou année-mois-jour, avec ou sans heure ; une colonne Heure séparée est acceptée).
+- Les colonnes sont reconnues par leur titre : pH, Chlore libre, Chlore total, Température, TAC, TH ou Dureté, Dureté calcique, Stabilisant, Phosphates, Redox, Sel, Commentaire… Les unités entre parenthèses sont ignorées. Le chlore combiné et l'indice de Langelier sont recalculés, pas importés.
+- Un aperçu montre les colonnes reconnues, les premières lignes et les lignes écartées (date illisible, valeur hors plage) avant l'envoi.
+- Un relevé déjà présent (même date à la minute, même source) n'est pas importé deux fois : on peut relancer l'import du même fichier sans risque.
+
 ## Paramètres (admin)
 
 L'onglet **Piscine** affiche la fiche du bassin puis les rubriques ; chacune s'ouvre sur son écran, et le bouton retour (nom de la piscine) ramène à la liste.
 
-- **Bassin** : nom, localisation (pour la météo), heures creuses et durée minimale de filtration, photo.
+- **Bassin** : nom, localisation (pour la météo), heures creuses et durée minimale de filtration, puissance de la pompe et prix du kWh, photo.
 - **Saison** : changer d'état, avec une date et une liste de contrôle ; seuil et alerte de remise en service.
 - **Sonde iopool** : clé et bassin associé.
-- **Données** : **export de l'année en CSV** (mesures, traitements, entretien), suppression de la piscine.
+- **Données** : **import d'anciens relevés**, **export de l'année en CSV** (mesures, traitements, entretien), suppression de la piscine.
 - **Volume** : calculateur selon la forme (fond plat, incliné, pentes variables, rond, ovale, en L, forme libre).
 - **Équipements et traitement** : bâche, abri, robot, pompe à chaleur, régulation pH, traitement (chlore stabilisé ou non, oxygène actif…), avec leur date. Les plages et les conseils en tiennent compte. **🤖** remplit la fiche d'après la référence.
 - **Produits** : le catalogue utilisé pour les traitements et les doses, avec le stock (quantité, unité, seuil d'alerte).

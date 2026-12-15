@@ -46,6 +46,14 @@ function dose(products, category, form, rawQty, rawUnit, reason) {
 
 const fmtN = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 
+/** Effet observé sur ce bassin (suivi après traitement) : facteur borné ×0,67 à ×1,5, dès 3 corrections. */
+function observedFactor(effects, key, ref) {
+  const e = effects?.[key];
+  if (!e || e.n < 3 || !(e.per10m3 > 0)) return null;
+  return { factor: Math.min(1.5, Math.max(0.67, e.per10m3 / ref)), n: e.n };
+}
+const tunedText = (f) => (f ? ` Dose ajustée d'après vos ${f.n} dernières corrections (×${fmtN(f.factor)}).` : '');
+
 /**
  * @param o.latest   { ph: {value, color, taken_at}, ... } (getPoolDetails)
  * @param o.bands    plages effectives
@@ -77,15 +85,17 @@ export function computeAdvice(o) {
     const delta = Math.min(ph - PH_TARGET, MAX_PH_STEP);
     const liquid = (o.products || []).some((p) => !p.deleted && p.category === 'ph_minus' && p.form === 'liquid');
     const ref = liquid ? DOSES.ph_minus_liquid : DOSES.ph_minus_powder;
-    const d = V ? dose(o.products, 'ph_minus', liquid ? 'liquid' : 'powder', ref.per10m3 * (V / 10) * (delta / ref.step), ref.unit, 'catch_up') : null;
+    const tf = observedFactor(o.effects, liquid ? 'ph_minus_liquid' : 'ph_minus_powder', ref.per10m3);
+    const d = V ? dose(o.products, 'ph_minus', liquid ? 'liquid' : 'powder', ref.per10m3 * (tf?.factor ?? 1) * (V / 10) * (delta / ref.step), ref.unit, 'catch_up') : null;
     const split = ph - PH_TARGET > MAX_PH_STEP ? ' Écart important : faites une première dose, filtrez 6 h, remesurez, puis recommencez.' : '';
     push(color('ph') === 'red' ? 'red' : 'orange', 'ph', `pH trop haut (${fmtN(ph)})`,
-      `Ajouter du pH− pour revenir vers ${fmtN(PH_TARGET)}, filtration en marche, devant un refoulement.${split} Un pH haut réduit fortement l'efficacité du désinfectant et favorise le calcaire et les algues.`, d);
+      `Ajouter du pH− pour revenir vers ${fmtN(PH_TARGET)}, filtration en marche, devant un refoulement.${split}${tunedText(tf)} Un pH haut réduit fortement l'efficacité du désinfectant et favorise le calcaire et les algues.`, d);
   } else if (ph !== null && ph < 7.0) {
     const delta = Math.min(PH_TARGET - ph, MAX_PH_STEP);
-    const d = V ? dose(o.products, 'ph_plus', null, DOSES.ph_plus.per10m3 * (V / 10) * (delta / 0.1), 'g', 'catch_up') : null;
+    const tf = observedFactor(o.effects, 'ph_plus_powder', DOSES.ph_plus.per10m3);
+    const d = V ? dose(o.products, 'ph_plus', null, DOSES.ph_plus.per10m3 * (tf?.factor ?? 1) * (V / 10) * (delta / 0.1), 'g', 'catch_up') : null;
     push(color('ph') === 'red' ? 'red' : 'orange', 'ph', `pH trop bas (${fmtN(ph)})`,
-      `Ajouter du pH+ pour revenir vers ${fmtN(PH_TARGET)}. Vérifiez d'abord le TAC : s'il est bas, corrigez-le en premier, le pH sera plus stable.`, d);
+      `Ajouter du pH+ pour revenir vers ${fmtN(PH_TARGET)}.${tunedText(tf)} Vérifiez d'abord le TAC : s'il est bas, corrigez-le en premier, le pH sera plus stable.`, d);
   }
 
   // TAC
