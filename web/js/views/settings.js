@@ -14,11 +14,11 @@ export const EQUIPMENT_LABELS = {
   robot: ['Robot', { none: 'Aucun', robot: 'Robot' }],
   heat_pump: ['Pompe à chaleur', { none: 'Aucune', simple: 'Simple', reversible: 'Réversible' }],
   ph_regulation: ['Régulation pH automatique', { none: 'Aucune', dosing_pump: 'Pompe doseuse + bidon' }],
-  treatment: ['Traitement principal', { active_oxygen_liquid: 'Oxygène actif liquide', chlorine_tablets: 'Chlore (galets)', chlorine_dosing: 'Chlore (doseur)', salt_electrolysis: 'Électrolyse au sel', bromine: 'Brome', other: 'Autre' }],
+  treatment: ['Traitement principal', { active_oxygen_liquid: 'Oxygène actif liquide', chlorine_tablets: 'Chlore stabilisé (galets, dichlore)', chlorine_liquid: 'Chlore non stabilisé (liquide, hypochlorite)', chlorine_dosing: 'Chlore non stabilisé (pompe doseuse)', salt_electrolysis: 'Électrolyse au sel', bromine: 'Brome', other: 'Autre' }],
 };
 
 export const CATEGORY_LABELS = {
-  ph_minus: 'pH−', ph_plus: 'pH+', chlorine_shock: 'Chlore choc', chlorine_slow: 'Chlore lent', active_oxygen: 'Oxygène actif',
+  ph_minus: 'pH−', ph_plus: 'pH+', chlorine_liquid: 'Chlore liquide (non stabilisé)', chlorine_calhypo: 'Chlore choc non stabilisé', chlorine_shock: 'Chlore choc stabilisé', chlorine_slow: 'Chlore lent stabilisé', active_oxygen: 'Oxygène actif',
   active_oxygen_activator: 'Activateur oxygène actif', alkalinity_plus: 'TAC+', algaecide: 'Anti-algues', flocculant: 'Floculant',
   phosphate_remover: 'Anti-phosphates', sequestrant: 'Séquestrant', other: 'Autre',
 };
@@ -29,7 +29,7 @@ const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const SECTIONS = [
   ['general', 'pools', '', 'Bassin', (d) => [d.pool.name, d.pool.address].filter(Boolean).join(' · ') || 'Nom, localisation, filtration, photo'],
   ['volume', 'calc', 'teal', 'Volume', (d) => (d.pool.volume_m3 ? `${String(d.pool.volume_m3).replace('.', ',')} m³` : 'Calculateur de volume')],
-  ['equipment', 'wrench', 'grey', 'Équipements', () => 'Couverture, abri, robot, pompe à chaleur, traitement'],
+  ['equipment', 'wrench', 'grey', 'Équipements et traitement', () => 'Bâche, abri, robot, pompe à chaleur, traitement (chlore stabilisé ou non…)'],
   ['season', 'snow', '', 'Saison', (d) => SEASON_STATES[d.pool.season_state || 'in_service']],
   ['products', 'flask', 'orange', 'Produits', (d) => `${(d.products || []).length} produit(s)`],
   ['targets', 'target', 'teal', 'Plages', () => 'Valeurs cibles (vert, orange)'],
@@ -44,14 +44,28 @@ export async function settingsView(el, app, { poolId, tab = '' }) {
   const ctx = { el, app, poolId, d, admin, section: tab, reload: (t = tab) => settingsView(el, app, { poolId, tab: t }) };
   const sec = SECTIONS.find((x) => x[0] === tab);
   if (!sec) {
-    mount(el, html`<h1>Paramètres</h1>
+    const eq = d.equipment || {};
+    const summary = Object.entries(EQUIPMENT_LABELS).filter(([k]) => eq[k] && eq[k].subtype !== 'none')
+      .map(([k, [label, subs]]) => `${label} : ${subs[eq[k].subtype] || eq[k].subtype}`);
+    const ROLE = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
+    mount(el, html`<h1>${d.pool.name}</h1>
+      <section class="card fiche">
+        ${d.pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${d.pool.photo_id}">` : ''}
+        <p>Votre rôle : <span class="pill">${ROLE[d.role] || d.role}</span>${d.pool.volume_m3 ? html` · <strong>${String(d.pool.volume_m3).replace('.', ',')} m³</strong>` : ''}
+          ${d.pool.filtration_min_hours ? html` · filtration ${d.pool.filtration_min_hours} h min.` : ''}</p>
+        ${summary.length ? html`<ul>${summary.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted">Équipements non renseignés.</p>`}
+      </section>
       ${admin ? '' : html`<p class="notice">Lecture seule : seuls les admins de la piscine modifient ces paramètres.</p>`}
+      <p class="section-title">Paramètres de la piscine</p>
       <ul class="list-menu">${SECTIONS.filter((x) => admin || !x[5]).map(([k, ic, color, label, sum]) => html`<li><button data-on="click:tab" data-tab="${k}" aria-label="${label}" aria-describedby="lm-${k}">
-        <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small id="lm-${k}">${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}</ul>`);
-    bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab) });
+        <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small id="lm-${k}">${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}
+        <li><button data-on="click:members" aria-label="Membres" aria-describedby="lm-members"><span class="lm-icon teal">${icon('users', 20)}</span>
+          <span class="lm-text">Membres<small id="lm-members">${admin ? 'Inviter, changer les rôles' : 'Qui a accès à cette piscine'}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li></ul>`);
+    bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab), members: () => app.go('members', { poolId }) });
+    loadImages(el, app, poolId);
     return;
   }
-  mount(el, html`<button class="back" data-on="click:home">${icon('back', 18)} Paramètres</button>
+  mount(el, html`<button class="back" data-on="click:home">${icon('back', 18)} ${d.pool.name}</button>
     <h1>${sec[3]}</h1>
     ${admin ? '' : html`<p class="notice">Lecture seule : seuls les admins de la piscine modifient ces paramètres.</p>`}
     <p class="error" id="err"></p>
@@ -61,7 +75,7 @@ export async function settingsView(el, app, { poolId, tab = '' }) {
 }
 
 const fail = (ctx) => (e) => showError(ctx.el, e.message);
-const LOOKUP_KINDS = ['robot', 'heat_pump', 'ph_regulation', 'treatment'];
+const LOOKUP_KINDS = ['robot', 'heat_pump', 'ph_regulation', 'treatment', 'cover'];
 
 /** Sources citées par l'IA : liens externes (http/https uniquement, contrôlés par le serveur). */
 const sourcesBlock = (r) => html`<p class="notice small">${r.found === false ? "Fiche introuvable : vérifiez la référence. " : 'Champs pré-remplis (surlignés) : vérifiez puis enregistrez. '}
@@ -419,6 +433,12 @@ const RENDER = {
         ${num('cycle_min', 'Durée d\'un cycle (min)')}
         <p>Jours prévus</p><div class="row">${DAYS.map((d, i) => html`<label class="check"><input type="checkbox" data-day="${i + 1}" ${(det.days || []).includes(i + 1) ? 'checked' : ''} ${dis}>${d}</label>`)}</div>`;
       if (kind === 'heat_pump') return html`${num('power_kw', 'Puissance (kW)')}${num('setpoint_c', 'Consigne (°C)')}`;
+      if (kind === 'cover') return html`<label for="cover-model">Modèle</label><input id="cover-model" data-det="model" data-text="1" maxlength="60" value="${det.model ?? ''}" placeholder="ex. GeoBubble EnergyGuard 500 µm" ${dis}>
+        <label for="cover-color">Couleur</label><input id="cover-color" data-det="color" data-text="1" maxlength="30" value="${det.color ?? ''}" placeholder="noire, bleue, transparente…" ${dis}>
+        ${num('thickness_um', 'Épaisseur (microns)')}${num('heat_gain_c', 'Gain de température annoncé (°C)')}${num('evaporation_pct', 'Réduction de l\'évaporation (%)')}
+        <p class="muted small">Une bâche opaque (noire) bloque la lumière : PoolMgmt en tient compte dans le risque d'algues et la température prévue. Notez « Pose / Retrait de la bâche » depuis l'accueil.</p>`;
+      if (kind === 'shelter') return html`<label for="shelter-model">Modèle</label><input id="shelter-model" data-det="model" data-text="1" maxlength="60" value="${det.model ?? ''}" ${dis}>
+        <p class="muted small">Abri fermé = effet de serre (eau plus chaude, chlore protégé du soleil). Notez « Ouverture / Fermeture de l'abri » depuis l'accueil.</p>`;
       if (kind === 'ph_regulation') return html`<label for="ph-prod">Produit du bidon</label><select id="ph-prod" data-det="product_id" data-text="1" ${dis}>${productOptions(det.product_id, ['ph_minus', 'ph_plus'])}</select>${num('container_l', 'Contenance du bidon (L)')}`;
       if (kind === 'treatment') return html`<label for="tr-prod">Produit</label><select id="tr-prod" data-det="product_id" data-text="1" ${dis}>${productOptions(det.product_id)}</select>${num('container_l', 'Contenance du bidon (L), si dosage automatique')}`;
       return '';
@@ -525,6 +545,12 @@ const RENDER = {
       <label for="p-conc">Concentration</label><input id="p-conc" name="concentration" maxlength="40" value="${p.concentration || ''}" placeholder="ex. 15 %">
       <label for="p-dose">Dose de référence (notice)</label><input id="p-dose" name="ref_dose" maxlength="200" value="${p.ref_dose || ''}" placeholder="ex. 100 mL pour 10 m³ → −0,1 pH">
       <label for="p-notes">Remarques</label><textarea id="p-notes" name="notes" maxlength="500" rows="2">${p.notes || ''}</textarea>
+      <fieldset><legend>Stock</legend>
+        <div class="row"><label for="p-sq">Quantité en stock</label><input id="p-sq" name="stock_qty" inputmode="decimal" value="${p.stock_qty ?? ''}" style="width:7rem">
+          <label for="p-su">Unité</label><select id="p-su" name="stock_unit"><option value="">—</option>${['L', 'mL', 'kg', 'g', 'galet', 'dose'].map((u) => html`<option value="${u}" ${p.stock_unit === u ? 'selected' : ''}>${u}</option>`)}</select></div>
+        <label for="p-sa">Alerte quand le stock descend sous</label><input id="p-sa" name="stock_alert" inputmode="decimal" value="${p.stock_alert ?? ''}" style="width:7rem">
+        <p class="muted small">Le stock baisse tout seul à chaque traitement noté avec ce produit (si l'unité est compatible).</p>
+      </fieldset>
       <div class="row"><button type="submit">Enregistrer le produit</button>${p.id ? html`<button type="button" class="secondary" data-on="click:cancel">Annuler</button>` : ''}</div>
     </form>`;
     const draw = (editing) => {

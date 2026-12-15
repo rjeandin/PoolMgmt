@@ -14,11 +14,30 @@ const field = (p) => html`<div class="mfield">
     <span class="unit">${p.unit}</span><span class="dot none" id="dot-${p.key}"></span></div>
 </div>`;
 
-export async function measureView(el, app, { poolId }) {
+// Nuancier type d'une bandelette 6 en 1 : [paramètre, libellé, [[valeur, couleur]…]].
+export const STRIP = [
+  ['fc', 'Chlore libre (mg/L)', [[0, '#fbfaf2'], [0.5, '#efe3f0'], [1, '#e0c6e6'], [3, '#c99bd6'], [5, '#a66bc1'], [10, '#7b3a9e']]],
+  ['tc', 'Chlore total (mg/L)', [[0, '#fbfaf2'], [0.5, '#efe3f0'], [1, '#e0c6e6'], [3, '#c99bd6'], [5, '#a66bc1'], [10, '#7b3a9e']]],
+  ['ph', 'pH', [[6.2, '#f6c143'], [6.8, '#f2a03a'], [7.2, '#ec7a3a'], [7.8, '#e2563e'], [8.4, '#cc2e4f']]],
+  ['ta', 'TAC (ppm)', [[0, '#e9d95a'], [40, '#b8c955'], [80, '#8ab85c'], [120, '#5fa36a'], [180, '#3c8c78'], [240, '#2a6e80']]],
+  ['cya', 'Stabilisant (ppm)', [[0, '#f0c58b'], [30, '#e6a37f'], [50, '#d9857c'], [100, '#c86a7d'], [150, '#b0547f'], [300, '#8e3f7f']]],
+  ['th', 'Dureté totale (ppm)', [[0, '#2f7fc1'], [100, '#4a6fb8'], [250, '#6a5fae'], [500, '#8a4fa0'], [1000, '#a43f8f']]],
+];
+
+const stripCard = () => html`<section class="card strip"><h2>${icon('clipboard', 20)} Bandelette</h2>
+  <p class="muted small">Trempez la bandelette, attendez le temps indiqué sur la boîte, puis touchez pour chaque case la couleur la plus proche. Les valeurs se reportent dans le formulaire ; vous pouvez les ajuster.</p>
+  ${STRIP.map(([k, label, scale]) => html`<div class="strip-row"><strong>${label}</strong><div class="chips" role="group" aria-label="${label}">
+    ${scale.map(([v, c]) => html`<button type="button" style="background:${c}" aria-pressed="false" data-on="click:chip" data-k="${k}" data-v="${v}" aria-label="${label} : ${String(v).replace('.', ',')}">${String(v).replace('.', ',')}</button>`)}
+  </div></div>`)}
+</section>`;
+
+export async function measureView(el, app, { poolId, mode = '' }) {
   const d = await app.api.call('getPoolDetails', { poolId });
   const state = { attachment: null };
-  mount(el, html`<h1>Nouvelle mesure</h1>
+  const strip = mode === 'strip';
+  mount(el, html`<h1>${strip ? 'Mesure par bandelette' : 'Nouvelle mesure'}</h1>
     <form data-on="submit:save">
+      ${strip ? stripCard() : ''}
       <section class="card photo-block"><h2>${icon('camera', 20)} Photo de l'analyse <small class="muted">(facultatif)</small></h2>
         <p class="muted small">Photo du SpinTouch ou de la bandelette, image, ou capture d'écran copiée.${d.ai_enabled ? " L'IA peut ensuite lire les valeurs." : ''}</p>
         ${photoPicker('measure')}
@@ -103,8 +122,16 @@ export async function measureView(el, app, { poolId }) {
   bindPhotoPickers(el, (name, img) => attach(img), onError);
   bindDateFields(el);
 
+  if (strip && SOURCES.strip) el.querySelector('#m-source').value = 'strip';
   bind(el, {
     value: paint,
+    chip(ev, b) {
+      const input = el.querySelector(`#m-${b.dataset.k}`);
+      if (!input) return;
+      input.value = b.dataset.v.replace('.', ',');
+      b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      paint();
+    },
     cancel: () => app.go('pool', { poolId }),
     async save() {
       const values = read();

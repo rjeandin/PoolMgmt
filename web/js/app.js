@@ -13,6 +13,7 @@ import { adminView } from './views/admin.js';
 import { aboutView, applyFontScale } from './views/about.js';
 import { settingsView } from './views/settings.js';
 import { measureView } from './views/measure.js';
+import { stockView } from './views/stock.js';
 import { historyView } from './views/history.js';
 import { journalView, treatmentView, maintenanceView } from './views/journal.js';
 
@@ -21,7 +22,7 @@ const main = document.getElementById('app');
 const nav = document.getElementById('nav');
 const tabbar = document.getElementById('tabbar');
 const poolHead = document.getElementById('pool-head');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView };
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView, stock: stockView };
 
 const app = {
   state: { me: null },
@@ -87,8 +88,8 @@ const app = {
 };
 
 // Onglet actif selon l'écran affiché.
-const TAB_OF = { pool: 'pool', journal: 'journal', treatment: 'journal', maintenance: 'journal', measure: 'measure', history: 'history',
-  more: 'more', settings: 'more', members: 'more', admin: 'more', about: 'more' };
+const TAB_OF = { pool: 'pool', settings: 'settings', members: 'settings', measure: 'add', treatment: 'add', maintenance: 'add',
+  history: 'history', journal: 'history', stock: 'stock' };
 const NO_TABBAR = ['login', 'access', 'pools'];
 
 app.logout = async () => { await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); };
@@ -108,9 +109,13 @@ function renderNav() {
   } else mount(poolHead, withTabs ? html`<span class="pool-name">${pool.name}</span>` : html``);
   bind(poolHead, { pools: () => app.go('pools') });
   // Menu du haut : seulement quand il n'y a pas de barre d'onglets (liste des piscines, demande d'accès).
-  nav.hidden = !me || !getToken() || withTabs;
+  nav.hidden = !me || !getToken();
   if (nav.hidden) mount(nav, html``);
-  else {
+  else if (withTabs) {
+    // Réglages de l'application (texte, agenda, admin, autres piscines, déconnexion) : icône ⚙.
+    mount(nav, html`<button data-on="click:more" aria-label="Réglages de l'application" ${view === 'more' || view === 'about' || view === 'admin' ? html`aria-current="page"` : ''}>${icon('gear', 18)}</button>`);
+    bind(nav, { more: () => app.go('more', { poolId: app.state.poolId }) });
+  } else {
     mount(nav, html`${me.isOwner && approved ? html`<button data-on="click:admin">Admin</button>` : ''}
       <button data-on="click:about" aria-label="Réglages et aide">${icon('gear', 18)}</button>
       <button data-on="click:logout" aria-label="Déconnexion">${icon('logout', 18)}</button>`);
@@ -122,10 +127,10 @@ function renderNav() {
   const tab = (key, ic, label, extra = '') => html`<button class="${active === key ? 'active' : ''} ${extra}" data-on="click:t" data-v="${key}"
     ${active === key ? html`aria-current="page"` : ''}>${icon(ic, 24)}<span class="lbl">${label}</span></button>`;
   tabbar.style.gridTemplateColumns = `repeat(${canWrite ? 5 : 4}, 1fr)`;
-  mount(tabbar, html`${tab('pool', 'home', 'Accueil')}${tab('journal', 'book', 'Journal')}
-    ${canWrite ? html`<button class="fab ${active === 'measure' ? 'active' : ''}" data-on="click:t" data-v="measure" ${active === 'measure' ? html`aria-current="page"` : ''}><span class="fab-in">${icon('plus', 28)}</span><span class="lbl">Mesurer</span></button>` : ''}
-    ${tab('history', 'chart', 'Historique')}${tab('more', 'more', 'Plus')}`);
-  bind(tabbar, { t: (e, n) => app.go(n.dataset.v, { poolId: app.state.poolId }) });
+  mount(tabbar, html`${tab('pool', 'home', 'Accueil')}${tab('settings', 'pools', 'Piscine')}
+    ${canWrite ? html`<button class="fab ${active === 'add' ? 'active' : ''}" data-on="click:add" aria-haspopup="dialog" ${active === 'add' ? html`aria-current="page"` : ''}><span class="fab-in">${icon('plus', 28)}</span><span class="lbl">Ajouter</span></button>` : ''}
+    ${tab('history', 'chart', 'Historique')}${tab('stock', 'flask', 'Stock')}`);
+  bind(tabbar, { t: (e, n) => app.go(n.dataset.v, { poolId: app.state.poolId }), add: () => openAddSheet() });
 }
 
 /** a > b en SemVer ? */
@@ -159,3 +164,30 @@ async function start() {
 }
 
 start();
+
+/** Feuille du bouton ＋ : mesure, bandelettes, traitement, entretien. */
+function openAddSheet() {
+  document.querySelector('.sheet-back')?.remove();
+  const poolId = app.state.poolId;
+  const back = document.createElement('div');
+  back.className = 'sheet-back';
+  const opt = (v, ic, color, label, sub, mode = '') => html`<li><button data-on="click:pick" data-v="${v}" data-mode="${mode}" aria-label="${label}">
+    <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small>${sub}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`;
+  mount(back, html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h2 id="sheet-t">Ajouter</h2>
+    <ul class="list-menu">
+      ${opt('measure', 'drop', 'teal', 'Mesure', 'Saisie, photo d\'analyseur (SpinTouch…), sonde')}
+      ${opt('measure', 'clipboard', 'teal', 'Bandelettes', 'Choisir les couleurs lues sur la bandelette', 'strip')}
+      ${opt('treatment', 'flask', 'orange', 'Traitement', 'Produit ajouté et quantité')}
+      ${opt('maintenance', 'wrench', 'grey', 'Entretien', 'Filtre, robot, bâche, abri, nettoyage…')}
+    </ul><button class="ghost block" data-on="click:close">Annuler</button></div>`);
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); tabbar.querySelector('.fab')?.focus(); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  document.addEventListener('keydown', onKey);
+  bind(back, {
+    pick: (e, n) => { close(); app.go(n.dataset.v, { poolId, ...(n.dataset.mode ? { mode: n.dataset.mode } : {}) }); },
+    close,
+  });
+  document.body.append(back);
+  back.querySelector('button')?.focus();
+}

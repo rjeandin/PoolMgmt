@@ -99,6 +99,7 @@ export function smartCards(slots, app, poolId, d, canWrite) {
           <label class="check"><input type="checkbox" data-on="change:bath" ${bathing ? 'checked' : ''}> Baignade intense aujourd'hui</label>
           ${(pool.offpeak || []).length ? '' : html`<p class="muted small">Renseignez vos heures creuses (Plus → Paramètres → Bassin) pour filtrer quand l'électricité est moins chère.</p>`}`}
       </section>`);
+    slots.onDraw?.(state.days, filt);
     const handlers = {
       loc: () => app.go('settings', { poolId, tab: 'general' }),
       async expert() {
@@ -115,7 +116,7 @@ export function smartCards(slots, app, poolId, d, canWrite) {
         draw();
       },
     };
-    for (const k of ['now', 'wx', 'advice', 'filt']) bind(slots[k], handlers);
+    for (const k of ['now', 'wx', 'advice', 'filt']) if (slots[k]) bind(slots[k], handlers);
   };
   draw();
   if (hasLoc) {

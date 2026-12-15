@@ -303,3 +303,81 @@ button.busy::after { content: ' …'; }
 
 /* Ancres : ne pas finir sous l'en-tête collant. */
 [id] { scroll-margin-top: 4.5rem; }
+
+/* ---------- Santé de l'eau (v1.1) ---------- */
+.health-top { display: flex; align-items: center; justify-content: space-around; gap: .5rem; flex-wrap: wrap; }
+.ring .ring-bg { fill: none; stroke: var(--line); stroke-width: 9; }
+.ring .ring-fg { fill: none; stroke-width: 9; stroke-linecap: round; stroke: var(--muted); transition: stroke-dasharray .5s; }
+.ring.ok .ring-fg { stroke: var(--ok); } .ring.warn .ring-fg { stroke: var(--warn); } .ring.bad .ring-fg { stroke: var(--bad); }
+.ring .ring-txt { font-size: 22px; font-weight: 800; fill: var(--text); }
+.health-look { text-align: center; font-weight: 600; margin: .2rem 0 .6rem; }
+ul.subs, ul.factors, ul.kv { list-style: none; padding: 0; margin: .3rem 0; display: grid; gap: .45rem; }
+ul.subs li { display: grid; grid-template-columns: 7rem 1fr 2rem; align-items: center; gap: .5rem; }
+ul.subs small { text-align: right; }
+.bar { display: block; height: .55rem; border-radius: 99px; background: var(--line); overflow: hidden; min-width: 4rem; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: var(--muted); }
+.bar i.ok { background: var(--ok); } .bar i.warn { background: var(--warn); } .bar i.bad { background: var(--bad); }
+ul.factors li { display: grid; grid-template-columns: 1fr 5.5rem; align-items: center; gap: .6rem; }
+ul.kv li { display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem; border-radius: 10px; background: var(--bg-2); border-left: 4px solid var(--line); }
+ul.kv li.lvl-ok { border-left-color: var(--ok); } ul.kv li.lvl-warn { border-left-color: var(--warn); } ul.kv li.lvl-bad { border-left-color: var(--bad); }
+.verdict { padding: .55rem .7rem; border-radius: 12px; background: var(--bg-2); border-left: 5px solid var(--muted); }
+.verdict.ok { background: var(--ok-bg); border-left-color: var(--ok); }
+.verdict.warn { background: var(--warn-bg); border-left-color: var(--warn); }
+.verdict.bad { background: var(--bad-bg); border-left-color: var(--bad); }
+/* Illustration du bassin */
+.poolpic .pp-rim { fill: #d9cfc0; } .poolpic .pp-wave { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 2; }
+.poolpic .pp-water { fill: #8a9aa3; }
+.poolpic.look-clear .pp-water { fill: #2fb3e0; } .poolpic.look-hazy .pp-water { fill: #8fc6c2; } .poolpic.look-green .pp-water { fill: #6f9b3c; }
+.poolpic .pp-cover { fill: rgba(40, 110, 200, .55); } .poolpic .pp-cover.opaque { fill: rgba(20, 24, 28, .85); }
+.poolpic .pp-shelter { fill: rgba(180, 220, 255, .25); stroke: #9fb8c8; stroke-width: 2; }
+.poolpic .pp-shelter.open { stroke-dasharray: 6 5; fill: none; }
+/* Balance de Taylor */
+svg.taylor { width: 100%; max-width: 360px; display: block; margin: .3rem auto; }
+.taylor .tax { stroke: var(--text); stroke-width: 2; } .taylor .tk { stroke: var(--muted); }
+.taylor .tl { font-size: 10px; fill: var(--muted); } .taylor .th { font-size: 12px; font-weight: 700; fill: var(--text); }
+.taylor .tz { fill: var(--ok); opacity: .25; }
+.taylor .tline { stroke: var(--water-2); stroke-width: 2.5; }
+.taylor .tpt { fill: var(--water-2); } .taylor .teq { fill: var(--accent); }
+.taylor .tph { fill: #fff; stroke-width: 3; stroke: var(--ok); } .taylor .tph.aggressive, .taylor .tph.scaling { stroke: var(--warn); }
+.legend-t { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .85rem; }
+.legend-t i { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
+.legend-t .k-eq { background: var(--accent); transform: rotate(45deg) scale(.8); } .legend-t .k-ph { border: 3px solid var(--ok); border-radius: 50%; }
+.legend-t .k-z { background: var(--ok); opacity: .35; }
+label.slider { display: grid; grid-template-columns: 1fr auto; gap: .1rem .6rem; margin: .4rem 0; }
+label.slider input { grid-column: 1 / -1; width: 100%; }
+/* Tuiles : tendance et mini-courbe */
+.tile .trend { font-size: .95rem; color: var(--muted); }
+.tile .spark svg { display: block; }
+.tile .spark path { fill: none; stroke: var(--water-2); stroke-width: 1.6; }
+/* Température prévue */
+.bars7 { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: .35rem; height: 9rem; }
+.bars7 > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: .15rem; }
+.bars7 i { display: block; width: 70%; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #f39a4a, var(--water-2)); }
+/* Calendrier de saison */
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; max-width: 22rem; }
+.cal span { aspect-ratio: 1; border-radius: 4px; background: var(--line); font-size: .6rem; display: grid; place-items: center; color: var(--muted); }
+.cal span.green { background: var(--ok); color: #fff; } .cal span.orange { background: var(--warn); color: #fff; } .cal span.red { background: var(--bad); color: #fff; }
+.cal span.empty { background: transparent; }
+.cal-month { margin: .8rem 0 .3rem; font-weight: 700; text-transform: capitalize; }
+/* Bandelettes */
+.strip-row { margin: .6rem 0; }
+.strip-row .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .25rem; }
+.strip-row .chips button { min-width: 3rem; min-height: 2.6rem; padding: .2rem .4rem; border-radius: 10px; color: #1b2a33; font-weight: 700;
+  border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.strip-row .chips button[aria-pressed="true"] { border-color: var(--text); transform: scale(1.06); }
+/* Feuille d'ajout (bouton ＋) */
+.sheet-back { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .35); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 34rem; background: var(--card); border-radius: 20px 20px 0 0; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); box-shadow: var(--shadow); }
+.sheet h2 { margin: 0 0 .6rem; font-size: 1.05rem; }
+.sheet .list-menu { margin: 0; }
+/* Stock */
+.stock-item { display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; align-items: center; }
+.stock-item .qty { font-size: 1.25rem; font-weight: 800; }
+.stock-item.low .qty { color: var(--bad); }
+.stock-item form { grid-column: 1 / -1; display: flex; gap: .4rem; flex-wrap: wrap; }
+.stock-item form input { width: 6rem; }
+.seg { display: flex; gap: .3rem; background: var(--bg-2); padding: .25rem; border-radius: 12px; margin: .2rem 0 .8rem; overflow-x: auto; }
+.seg button { flex: 1; background: none; color: var(--muted); min-height: 2.3rem; padding: 0 .6rem; border-radius: 9px; white-space: nowrap; }
+.seg button.active { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+.strip .chips button { min-width: 2.6rem; min-height: 2.2rem; border: 2px solid transparent; border-radius: 8px; color: #222; font-size: .8rem; padding: 0 .3rem; }
+.strip .chips button[aria-pressed="true"] { border-color: var(--ink, #111); box-shadow: 0 0 0 2px var(--accent, #19b5c4); }

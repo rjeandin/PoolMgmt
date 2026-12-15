@@ -173,6 +173,7 @@ function getPoolDetails(ctx, poolId) {
       offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours),
       season_since: String(p.season_since || ''), restart_threshold: restartThreshold(p), restart_alert_days: restartAlertDays(p) },
     iopool: iopoolView(ctx, p),
+    last_shock_at: lastShockAt(ctx, poolId),
     cover_state: cs.cover,
     shelter_state: cs.shelter,
     role: member.role,
@@ -197,4 +198,14 @@ function deletePool(ctx, poolId, confirmName) {
   if (ctx.secrets) ctx.secrets.del(iopoolKeyName(poolId));
   audit(ctx, 'pool.delete', poolId, pool.name);
   return true;
+}
+
+/** Date du dernier traitement choc (180 derniers jours), '' sinon. */
+function lastShockAt(ctx, poolId) {
+  var to = ctx.now().toISOString(), from = new Date(ctx.now().getTime() - 180 * 86400000).toISOString();
+  var last = '';
+  partRange(ctx, poolId, 'treatments', 'done_at', from, to).forEach(function (t) {
+    if (t.reason === 'shock' && String(t.done_at) > last) last = String(t.done_at);
+  });
+  return last;
 }

@@ -120,7 +120,7 @@ export function algaeRisk(o) {
   // Soleil et chaleur annoncés
   const days = (o.days || []).slice(0, 3);
   const hot = days.filter((d) => num(d.tmax) !== null && d.tmax >= 28).length;
-  const sunny = days.filter((d) => num(d.radiation) !== null && d.radiation >= 20).length;
+  const sunny = days.filter((d) => (num(d.uv) !== null && d.uv >= 7) || (num(d.radiation) !== null && d.radiation >= 20)).length;
   let sun = (hot * 2 + sunny * 2) * lightCut;
   if (o.shelter?.present && o.shelter.closed && hot) sun += 3; // effet de serre
   add('forecast', 'Météo à venir', sun, 10,

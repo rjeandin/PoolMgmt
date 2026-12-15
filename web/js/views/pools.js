@@ -1,5 +1,4 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
-import { EQUIPMENT_LABELS } from './settings.js';
 import { loadImages } from './photo.js';
 import { smartCards } from './smart.js';
 import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
@@ -7,6 +6,8 @@ import { TASK_STATUS, SEASON_STATES, isWinter, frDay } from '../labels.js';
 import { seasonCard, showSeasonCard, iopoolLine } from './season.js';
 import { icon } from '../icons.js';
 import { waterStatus, gaugePos } from '../status.js';
+import { healthModel, healthTop, taylorCard, chlorineCard, algaeCard } from './healthcards.js';
+import { sparkPath, trend } from '../health.js';
 
 const ROLE_LABEL = { admin: 'Admin', user: 'Utilisateur', reader: 'Lecture seule' };
 export const roleLabel = (r) => ROLE_LABEL[r] || r;
@@ -72,6 +73,35 @@ export function poolsView(el, app) {
   });
 }
 
+const ARROW = { 1: '↗', '-1': '↘', 0: '→' };
+
+/** Carte bâche et abri : état et boutons pour le changer (une ligne d'entretien est notée). */
+function coverCard(m, canWrite) {
+  if (!m.cover && !m.shelter) return html``;
+  const since = (x) => (x ? ` depuis ${age(x.since)}` : '');
+  return html`<section class="card" id="couverture"><h2>${icon('snow', 20)} Bâche et abri</h2>
+    <ul class="kv">
+      ${m.cover ? html`<li><span class="grow">Bâche${m.cover.opaque ? ' opaque' : ''}<br><small class="muted">${m.cover.known ? (m.cover.on ? 'Posée' : 'Retirée') + since(m.coverState) : 'État non renseigné'}</small></span>
+        ${canWrite ? html`<button class="small secondary" data-on="click:toggle" data-t="${m.cover.on ? 'cover_off' : 'cover_on'}">${m.cover.on ? 'Retirer' : 'Poser'}</button>` : ''}</li>` : ''}
+      ${m.shelter ? html`<li><span class="grow">Abri<br><small class="muted">${m.shelter.known ? (m.shelter.closed ? 'Fermé' : 'Ouvert') + since(m.shelterState) : 'État non renseigné (supposé fermé)'}</small></span>
+        ${canWrite ? html`<button class="small secondary" data-on="click:toggle" data-t="${m.shelter.closed ? 'shelter_open' : 'shelter_close'}">${m.shelter.closed ? 'Ouvrir' : 'Fermer'}</button>` : ''}</li>` : ''}
+    </ul>
+    <p class="muted small">${m.cover?.on && m.cover.opaque ? 'Bâche opaque posée : la lumière ne passe plus, les algues ne peuvent pas se développer ; l\'eau se réchauffe et s\'évapore beaucoup moins.' : ''}
+      ${m.shelter?.closed ? 'Abri fermé : effet de serre (eau plus chaude, chlore protégé du soleil) ; aérez par forte chaleur.' : ''}</p>
+  </section>`;
+}
+
+/** Température de l'eau prévue (7 jours). */
+function forecastCard(fc) {
+  if (!fc || fc.status !== 'ok' || !fc.days.length) return html``;
+  const vs = fc.days.map((x) => x.value), lo = Math.floor(Math.min(...vs, fc.last.value)), hi = Math.ceil(Math.max(...vs, fc.last.value));
+  const span = Math.max(1, hi - lo);
+  return html`<section class="card" id="prevision"><h2>${icon('thermo', 20)} Température de l'eau prévue</h2>
+    <div class="bars7">${fc.days.map((x) => html`<div><small>${String(x.value).replace('.', ',')}°</small><i style="height:${Math.round(20 + ((x.value - lo) / span) * 60)}%"></i><small class="muted">${frDay(x.day).split(' ')[0]}</small></div>`)}</div>
+    <p class="muted small">Depuis le relevé du ${frDay(fc.last.day)} (${String(fc.last.value).replace('.', ',')} °C), selon la météo, l'abri et la bâche${fc.calibrated ? ', modèle recalé sur vos relevés' : ''}.</p>
+  </section>`;
+}
+
 export async function poolHomeView(el, app, { poolId }) {
   const p = app.state.me.pools.find((x) => x.id === poolId);
   if (!p) return app.go('pools');
@@ -80,10 +110,6 @@ export async function poolHomeView(el, app, { poolId }) {
   let d = null;
   try { d = await app.api.call('getPoolDetails', { poolId }); } catch (e) { if (e.code === 'UNAUTHENTICATED') return; }
   const pool = d?.pool || {};
-  const eq = d?.equipment || {};
-  const summary = Object.entries(EQUIPMENT_LABELS)
-    .filter(([k]) => eq[k] && eq[k].subtype !== 'none')
-    .map(([k, [label, subs]]) => `${label} : ${subs[eq[k].subtype] || eq[k].subtype}`);
   const latest = d?.latest || {};
   // Tâches à afficher : en retard et bientôt, puis les prochaines (5 au plus).
   const tasks = (d?.tasks || []).filter((t) => t.status !== 'suspended').slice(0, 5);
@@ -99,10 +125,13 @@ export async function poolHomeView(el, app, { poolId }) {
     const g0 = gaugePos(band?.g?.[0] ?? null, band), g1 = gaugePos(band?.g?.[1] ?? null, band);
     return html`<div class="tile"><span class="dot ${l.color || 'none'}" title="${COLOR_LABEL[l.color] || 'Informatif'}"></span>
       <span class="t-label">${x.label}</span>
-      <span class="t-value">${fmt(l.value)} <small>${x.unit}</small></span>
+      <span class="t-value">${fmt(l.value)} <small>${x.unit}</small> <span class="trend" data-trend="${x.key}"></span></span>
       ${pos === null ? '' : html`<span class="gauge" style="--g0:${g0 ?? 0}%;--g1:${g1 ?? 100}%" aria-hidden="true"><i style="left:${pos}%"></i></span>`}
+      <span class="spark" data-spark="${x.key}" aria-hidden="true"></span>
       <small class="muted">${age(l.taken_at)} · ${SOURCES[l.source] || l.source}</small></div>`;
   };
+  const m = d ? healthModel(d) : null;
+  if (m) { m.coverState = d.cover_state; m.shelterState = d.shelter_state; }
   mount(el, html`<section class="hero ${st.level}">
       <div class="h-top"><span class="h-icon">${icon(HERO_ICON[st.level], 26)}</span>
         <div><h1 class="h-pool">${p.name}</h1><div class="h-label">${st.label}</div></div></div>
@@ -112,33 +141,32 @@ export async function poolHomeView(el, app, { poolId }) {
     <p class="error" id="err"></p>
     <div id="now"></div>
     ${winter ? html`<div id="season"></div>` : ''}
+    <div id="health"></div>
     <section class="card"><h2>${icon('drop', 20)} Valeurs</h2>
       ${shown.length ? html`<div class="tiles">${shown.map(tile)}</div>` : html`<p class="muted">Aucune mesure pour l'instant.</p>`}
       ${latest.aspect ? html`<p>Aspect : ${latest.aspect.value}</p>` : ''}
       ${iopoolLine(d?.iopool, canWrite)}
     </section>
+    ${m ? coverCard(m, canWrite) : ''}
+    <div id="algae"></div>
     ${tasks.length ? html`<section class="card"><h2>${icon('task', 20)} Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
       <span class="grow"><strong>${t.title}</strong><br><small>${TASK_STATUS[t.status]} · ${frDay(t.next_due)}</small></span>
       ${canWrite ? html`<button class="tick" aria-label="Fait : ${t.title}" title="Marquer comme fait" data-on="click:done" data-id="${t.id}">${icon('check', 20)}</button>` : ''}
     </li>`)}</ul></section>` : ''}
+    <div id="taylor"></div>
+    <div id="chlore-slot"></div>
     ${winter ? '' : html`<div id="season"></div>`}
     <div id="wx"></div>
+    <div id="wtemp"></div>
     <div id="filt"></div>
-    <div id="advice"></div>
-    ${canWrite ? html`<div class="quick">
-      <button data-on="click:go" data-view="treatment">${icon('flask', 20)} + Traitement</button>
-      <button data-on="click:go" data-view="maintenance">${icon('wrench', 20)} + Entretien</button></div>` : ''}
-    <details class="card"><summary>Fiche du bassin</summary>
-      ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : ''}
-      <p>Votre rôle : <span class="pill">${roleLabel(p.role)}</span>
-      ${pool.volume_m3 ? html` · Volume : <strong>${String(pool.volume_m3).replace('.', ',')} m³</strong>` : ''}</p>
-      ${summary.length ? html`<ul>${summary.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted">Équipements non renseignés.</p>`}
-    </details>`);
+    <div id="advice"></div>`);
   bind(el, {
-    measure: () => app.go('measure', { poolId }),
     go: (e, n) => app.go(n.dataset.view, { poolId }),
     async done(e, n) {
       try { await app.api.call('completeTask', { poolId, id: n.dataset.id }); await poolHomeView(el, app, { poolId }); } catch (x) { showError(el, x.message); }
+    },
+    async toggle(e, n) {
+      try { await app.api.call('addMaintenance', { poolId, maintenance: { type: n.dataset.t } }); await poolHomeView(el, app, { poolId }); } catch (x) { showError(el, x.message); }
     },
     async iosync() {
       try {
@@ -147,13 +175,35 @@ export async function poolHomeView(el, app, { poolId }) {
         else await poolHomeView(el, app, { poolId });
       } catch (x) { showError(el, x.message); }
     },
-    history: () => app.go('history', { poolId }),
-    settings: () => app.go('settings', { poolId }),
-    members: () => app.go('members', { poolId }),
-    back: () => app.go('pools'),
   });
-  if (d && showSeasonCard(pool.season_state)) seasonCard(el.querySelector('#season'), app, poolId, d, canWrite);
-  if (d) smartCards({ now: el.querySelector('#now'), wx: el.querySelector('#wx'), advice: el.querySelector('#advice'), filt: el.querySelector('#filt') },
+  if (!d) return;
+  const drawHealth = (days, filt) => {
+    const hm = healthModel(d, { days, filtration: filt && filt.hours ? { needed: filt.hours, planned: pool.filtration_min_hours ?? null } : null });
+    const hEl = el.querySelector('#health'), aEl = el.querySelector('#algae');
+    if (!hEl || !hEl.isConnected) return;
+    healthTop(hEl, hm);
+    if (!winter && Object.keys(hm.v).length) algaeCard(aEl, hm.risk); else mount(aEl, html``);
+  };
+  drawHealth(null, null);
+  taylorCard(el.querySelector('#taylor'), m.v);
+  chlorineCard(el.querySelector('#chlore-slot'), m.v, d.regime);
+  if (showSeasonCard(pool.season_state)) seasonCard(el.querySelector('#season'), app, poolId, d, canWrite);
+  smartCards({ now: el.querySelector('#now'), wx: el.querySelector('#wx'), advice: el.querySelector('#advice'), filt: el.querySelector('#filt'), onDraw: drawHealth },
     app, poolId, { ...d, role: p.role }, canWrite);
+  if (!winter && typeof pool.latitude === 'number') {
+    app.api.call('waterForecast', { poolId }).then((fc) => { const w = el.querySelector('#wtemp'); if (w?.isConnected) mount(w, forecastCard(fc)); }, () => {});
+  }
+  // Mini-courbes des 14 derniers jours.
+  const from = new Date(Date.now() - 14 * 86400000).toISOString();
+  app.api.call('listMeasurements', { poolId, from }).then((list) => {
+    if (!el.isConnected) return;
+    for (const x of shown) {
+      const pts = list.filter((r) => typeof r.values?.[x.key] === 'number').map((r) => ({ t: Date.parse(r.taken_at), v: r.values[x.key] })).sort((a, b) => a.t - b.t);
+      const path = sparkPath(pts);
+      const sp = el.querySelector(`[data-spark="${x.key}"]`), tr = el.querySelector(`[data-trend="${x.key}"]`);
+      if (sp && path) mount(sp, html`<svg viewBox="0 0 80 22" width="80" height="22"><path d="${path}"/></svg>`);
+      if (tr && pts.length >= 2) { const k = trend(pts); tr.textContent = ARROW[k]; tr.title = k > 0 ? 'En hausse sur 14 jours' : k < 0 ? 'En baisse sur 14 jours' : 'Stable sur 14 jours'; }
+    }
+  }, () => {});
   loadImages(el, app, poolId);
 }

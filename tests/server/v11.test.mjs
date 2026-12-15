@@ -105,3 +105,10 @@ test('migration 8 adds stock columns and only the missing chlorine products to a
   assert.ok(s.tables.products.columns.includes('stock_alert'));
   assert.equal(store.getMeta('schema_version'), '8');
 });
+
+test('pool details give the date of the last shock treatment', () => {
+  const { g, p, owner, user, prod } = setup();
+  assert.equal(g.getPoolDetails(owner, p.id).last_shock_at, '');
+  g.addTreatment(user, p.id, { product_id: prod('chlorine_liquid'), quantity: 2, unit: 'L', reason: 'shock', taken_at: '2026-12-10T19:00:00Z' });
+  assert.equal(g.getPoolDetails(owner, p.id).last_shock_at, '2026-12-10T19:00:00.000Z');
+});

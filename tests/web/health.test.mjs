@@ -49,7 +49,7 @@ test('chlorine efficiency: FC/CYA ratio and stabilizer note depend on the chlori
 
 test('algae risk: high with low chlorine, phosphates, heat and a closed shelter; a black cover lowers it', () => {
   const base = { values: { fc: 0.2, phos: 1200, temp: 29 }, bands: { fc: { g: [1, 3] } }, regime: 'chlorine_liquid',
-    days: [{ tmax: 31, radiation: 25 }, { tmax: 30, radiation: 24 }], filtration: { needed: 14, planned: 8 }, daysSinceShock: 30,
+    days: [{ tmax: 31, uv: 8 }, { tmax: 30, uv: 7 }], filtration: { needed: 14, planned: 8 }, daysSinceShock: 30,
     shelter: { present: true, closed: true }, cover: { on: false, opaque: true } };
   const r = algaeRisk(base);
   assert.equal(r.level, 'high');
