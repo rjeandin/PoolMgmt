@@ -165,6 +165,7 @@ function getPoolDetails(ctx, poolId) {
   var member = requirePoolRole(ctx, poolId, 'reader');
   var p = getPool(ctx, poolId);
   var dash = latestWithColors(ctx, poolId);
+  var cs = coverShelterState(ctx, poolId);
   return {
     latest: dash.latest, bands: dash.bands, regime: dash.regime, overrides: dash.overrides, tasks: poolTasks(ctx, p),
     pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, season_state: p.season_state || 'in_service', shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '',
@@ -172,6 +173,8 @@ function getPoolDetails(ctx, poolId) {
       offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours),
       season_since: String(p.season_since || ''), restart_threshold: restartThreshold(p), restart_alert_days: restartAlertDays(p) },
     iopool: iopoolView(ctx, p),
+    cover_state: cs.cover,
+    shelter_state: cs.shelter,
     role: member.role,
     ai_enabled: !!(ctx.secrets && aiEnabled(ctx)),
     equipment: currentEquipment(ctx, poolId),

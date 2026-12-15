@@ -13,7 +13,7 @@ var AI_DEFAULTS = {
   price_claude_in: 3.7, price_claude_out: 18.5, price_claude_search: 0.0093,
 };
 var AI_KEY_NAMES = { gemini: 'GEMINI_API_KEY', claude: 'ANTHROPIC_API_KEY' };
-var AI_LOOKUP_KINDS = ['product', 'robot', 'heat_pump', 'ph_regulation', 'treatment'];
+var AI_LOOKUP_KINDS = ['product', 'robot', 'heat_pump', 'ph_regulation', 'treatment', 'cover'];
 var AI_IMAGE_SOURCES = ['spintouch', 'iopool', 'strip', 'other'];
 
 function aiSettings(ctx) {
@@ -364,6 +364,7 @@ function aiLookupFields() {
   heat_pump: '{"power_kw": puissance de chauffe en kW ou null, "notes": "modèle, COP, plage de fonctionnement"}',
   ph_regulation: '{"container_l": contenance du bidon en L ou null, "notes": "débit, produit compatible"}',
   treatment: '{"container_l": contenance en L ou null, "notes": "dosage, compatibilités"}',
+  cover: '{"model": "", "color": "couleur", "thickness_um": épaisseur en microns ou null, "heat_gain_c": gain de température annoncé en °C ou null, "evaporation_pct": réduction de l\'évaporation en % ou null, "notes": "effet sur les algues (photosynthèse), usage été / hiver"}',
   };
 }
 
@@ -392,6 +393,10 @@ function aiLookup(ctx, poolId, payload) {
     if (p.kind === 'robot') { f.model = str(j.model, 60) || q.slice(0, 60); f.cycle_min = num(j.cycle_min, 1, 600); }
     if (p.kind === 'heat_pump') f.power_kw = num(j.power_kw, 0, 100);
     if (p.kind === 'ph_regulation' || p.kind === 'treatment') f.container_l = num(j.container_l, 0, 1000);
+    if (p.kind === 'cover') {
+      f.model = str(j.model, 60) || q.slice(0, 60); f.color = str(j.color, 30);
+      f.thickness_um = num(j.thickness_um, 0, 5000); f.heat_gain_c = num(j.heat_gain_c, 0, 15); f.evaporation_pct = num(j.evaporation_pct, 0, 100);
+    }
   }
   return { fields: f, found: j.found !== false, sources: cleanSources(r.sources), provider: r.provider, model: r.model };
 }

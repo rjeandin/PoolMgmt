@@ -34,6 +34,8 @@ var PARTITION_TABLES = {
 var PARTITION_SCHEMA = 2;
 
 var POOL_COLUMNS_V2 = ['shape', 'dimensions', 'photo_id'];
+// Schéma 8 : stock des produits
+var PRODUCT_COLUMNS_V8 = ['stock_qty', 'stock_unit', 'stock_alert'];
 // Schéma 5 : localisation (météo) et filtration
 var POOL_COLUMNS_V5 = ['address', 'latitude', 'longitude', 'offpeak', 'filtration_min_hours'];
 // Schéma 7 : saisons (date, seuil et alerte de remise en service) et iopool
@@ -89,6 +91,14 @@ var MIGRATIONS = [
     to: 7,
     run: function (store) {
       store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2, POOL_COLUMNS_V5, POOL_COLUMNS_V7));
+    },
+  },
+  {
+    to: 8,
+    run: function (store, ctx) {
+      store.ensureTable('products', TABLES.products.concat(PRODUCT_COLUMNS_V8));
+      // Chlore non stabilisé : ajouté aux piscines qui ne l'ont pas encore.
+      store.select('pools').forEach(function (p) { seedMissingProducts(ctx, store, p.id); });
     },
   },
 ];

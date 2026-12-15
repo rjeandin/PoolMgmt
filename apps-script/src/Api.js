@@ -34,6 +34,8 @@ var ACTIONS = {
   setEquipment: function (ctx, p) { return setEquipment(ctx, p.poolId, p.kind, p); },
   listProducts: function (ctx, p) { return listProducts(ctx, p.poolId); },
   saveProduct: function (ctx, p) { return saveProduct(ctx, p.poolId, p.product); },
+  restockProduct: function (ctx, p) { return restockProduct(ctx, p.poolId, p.product); },
+  waterForecast: function (ctx, p) { return waterForecast(ctx, p.poolId); },
   deleteProduct: function (ctx, p) { return deleteProduct(ctx, p.poolId, p.id); },
   uploadAttachment: function (ctx, p) { return uploadAttachment(ctx, p.poolId, p); },
   getAttachment: function (ctx, p) { return getAttachment(ctx, p.poolId, p.id); },

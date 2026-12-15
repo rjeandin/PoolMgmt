@@ -23,9 +23,30 @@ function meanDepth(dims) {
   return ok(v) ? v : 1.3;
 }
 
+/**
+ * État courant de la bâche (posée ?) et de l'abri (ouvert ?), d'après le dernier entretien
+ * « bâche posée / retirée » et « abri ouvert / fermé » de l'année écoulée ; null si inconnu.
+ */
+function coverShelterState(ctx, poolId) {
+  var to = ctx.now().toISOString(), from = new Date(ctx.now().getTime() - 365 * 86400000).toISOString();
+  var last = { cover: null, shelter: null };
+  partRange(ctx, poolId, 'maintenance', 'done_at', from, to).forEach(function (m) {
+    var k = m.type === 'cover_on' || m.type === 'cover_off' ? 'cover' : m.type === 'shelter_open' || m.type === 'shelter_close' ? 'shelter' : null;
+    if (k && (!last[k] || String(m.done_at) >= String(last[k].done_at))) last[k] = m;
+  });
+  return {
+    cover: last.cover ? { on: last.cover.type === 'cover_on', since: String(last.cover.done_at) } : null,
+    shelter: last.shelter ? { open: last.shelter.type === 'shelter_open', since: String(last.shelter.done_at) } : null,
+  };
+}
+
 function thermalConfig(ctx, pool) {
   var eq = currentEquipment(ctx, pool.id);
   var shelter = (eq.shelter && eq.shelter.subtype) || 'none', cover = (eq.cover && eq.cover.subtype) || 'none';
+  // L'état réel l'emporte : bâche retirée = pas de bâche ; abri ouvert = effet de serre perdu.
+  var st = coverShelterState(ctx, pool.id);
+  if (st.cover && !st.cover.on) cover = 'none';
+  if (st.shelter && st.shelter.open) shelter = 'none';
   var base = SHELTER_COEF[shelter] || SHELTER_COEF.none, f = COVER_FACTOR[cover] || COVER_FACTOR.none;
   var depth = meanDepth(parseJsonField(pool.dimensions));
   return { shelter: shelter, cover: cover, depth: depth, k: base.k * f.k / depth, s: base.s * f.s / depth };
@@ -206,6 +227,27 @@ function computeRestart(ctx, pool) {
   var spread = late.reached ? (Date.parse(late.reached) - Date.parse(early.reached || mid.reached)) / 86400000 : 30;
   return Object.assign(base, { status: 'estimated', date: mid.reached, early: early.reached || mid.reached, late: late.reached,
     plus_minus: Math.max(2, Math.ceil(spread / 2)) });
+}
+
+/** Température de l'eau prévue sur 7 jours, depuis le dernier relevé (modèle recalé sur les relevés). */
+function waterForecast(ctx, poolId) {
+  requirePoolRole(ctx, poolId, 'reader');
+  var pool = getPool(ctx, poolId);
+  if (pool.latitude === '' || pool.latitude == null) return { status: 'no_location', days: [] };
+  var today = localDay(ctx.now(), pool.timezone);
+  var readings = waterReadings(ctx, pool, today);
+  if (!readings.length) return { status: 'no_reading', days: [] };
+  var last = readings[readings.length - 1];
+  if (last.day < addDays(today, -30)) return { status: 'too_old', last: last, days: [] };
+  var lat = Number(pool.latitude), lon = Number(pool.longitude);
+  var cfg = thermalConfig(ctx, pool);
+  var forecast = pastAndForecast(ctx, lat, lon);
+  var normals = seasonalNormals(ctx, lat, lon, today);
+  var model = calibrate(readings, forecast, cfg);
+  var curve = project(last, today, forecast, normals, lat, model, -100, 0, 1).curve;
+  var end = addDays(today, 7);
+  return { status: 'ok', last: last, calibrated: model.calibrated, config: { shelter: cfg.shelter, cover: cfg.cover },
+    days: curve.filter(function (c) { return c.day > today && c.day <= end; }) };
 }
 
 function restartEstimate(ctx, poolId) {

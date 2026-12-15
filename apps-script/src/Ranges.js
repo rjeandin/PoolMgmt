@@ -102,6 +102,9 @@ function effectiveBands(ctx, poolId, at, cya) {
   Object.keys(DEFAULT_BANDS).forEach(function (k) { bands[k] = DEFAULT_BANDS[k]; });
   var regime = treatmentAt(ctx, poolId, at);
   if (regime === 'active_oxygen_liquid') delete bands.fc; else bands.fc = fcBands(cya);
+  // Stabilisant : cible selon le chlore utilisé (stabilisé ou non).
+  if (regime === 'chlorine_tablets') bands.cya = { g: [30, 50], o: [20, 80] };
+  if (regime === 'chlorine_liquid' || regime === 'chlorine_dosing') bands.cya = { g: [0, 20], o: [0, 40] };
   var over = targetOverrides(ctx, poolId);
   Object.keys(over).forEach(function (k) { bands[k] = { g: over[k].g, o: over[k].o }; });
   return { bands: bands, regime: regime, overrides: Object.keys(over) };

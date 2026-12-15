@@ -9,9 +9,9 @@ function setup() {
   return { ...w, owner, p: w.g.createPool(owner, { name: 'A', volume_m3: 48 }), q: w.g.createPool(owner, { name: 'B', volume_m3: 30 }) };
 }
 
-test('a new pool gets the 12 default products', () => {
+test('a new pool gets the 14 default products', () => {
   const { g, owner, p } = setup();
-  assert.equal(g.listProducts(owner, p.id).length, 12);
+  assert.equal(g.listProducts(owner, p.id).length, 14);
 });
 
 test('add then edit a product', () => {
@@ -33,7 +33,7 @@ test('delete hides the product', () => {
   const { g, owner, p } = setup();
   const x = g.listProducts(owner, p.id)[0];
   g.deleteProduct(owner, p.id, x.id);
-  assert.equal(g.listProducts(owner, p.id).length, 11);
+  assert.equal(g.listProducts(owner, p.id).length, 13);
 });
 
 test('invalid category or form is VALIDATION', () => {

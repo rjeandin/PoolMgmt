@@ -5,12 +5,13 @@ var EQUIPMENT = {
   robot: ['none', 'robot'],
   heat_pump: ['none', 'simple', 'reversible'],
   ph_regulation: ['none', 'dosing_pump'],
-  treatment: ['active_oxygen_liquid', 'chlorine_tablets', 'chlorine_dosing', 'salt_electrolysis', 'bromine', 'other'],
+  treatment: ['active_oxygen_liquid', 'chlorine_tablets', 'chlorine_liquid', 'chlorine_dosing', 'salt_electrolysis', 'bromine', 'other'],
 };
 
 // Clés autorisées dans details, par type : [genre, min, max].
 var EQUIPMENT_DETAILS = {
-  cover: {}, shelter: {},
+  cover: { model: ['text', 0, 60], color: ['text', 0, 30], thickness_um: ['num', 0, 5000], heat_gain_c: ['num', 0, 15], evaporation_pct: ['num', 0, 100] },
+  shelter: { model: ['text', 0, 60] },
   robot: { model: ['text', 0, 60], cycle_min: ['num', 1, 600], days: ['days'] },
   heat_pump: { power_kw: ['num', 0, 100], setpoint_c: ['num', 5, 40] },
   ph_regulation: { product_id: ['product'], container_l: ['num', 0, 1000] },

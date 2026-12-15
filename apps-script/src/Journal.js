@@ -3,7 +3,9 @@ var TREATMENT_UNITS = ['mL', 'L', 'g', 'kg', 'galet', 'dose'];
 var TREATMENT_REASONS = ['maintenance', 'catch_up', 'shock', 'preventive', 'wintering', 'restart'];
 var MAINTENANCE_TYPES = ['filter_wash', 'baskets', 'vacuum', 'brush', 'robot', 'top_up', 'shelter_open', 'shelter_close',
   'cover_on', 'cover_off', 'probe_check', 'probe_calibration', 'container_change', 'full_analysis', 'purge', 'season', 'other'];
-var CHLORINE_CATS = ['chlorine_shock', 'chlorine_slow'];
+var CHLORINE_CATS = ['chlorine_shock', 'chlorine_slow', 'chlorine_liquid', 'chlorine_calhypo'];
+// Traitements au chlore non stabilisé.
+var UNSTABILIZED_REGIMES = ['chlorine_liquid', 'chlorine_dosing'];
 var OXYGEN_CATS = ['active_oxygen', 'active_oxygen_activator'];
 
 function treatmentView(r) {
@@ -38,6 +40,9 @@ function treatmentWarnings(ctx, poolId, product, at) {
   if (OXYGEN_CATS.indexOf(product.category) >= 0 && (regime.indexOf('chlorine') === 0 || recentCat(CHLORINE_CATS, 7))) {
     warnings.push('Oxygène actif et chlore ne se mélangent pas : attendez que le chlore libre soit proche de 0 avant de passer à l\'oxygène actif.');
   }
+  if (UNSTABILIZED_REGIMES.indexOf(regime) >= 0 && STABILIZED_CHLORINE.indexOf(product.category) >= 0) {
+    warnings.push('Ce chlore est stabilisé : il ajoute du stabilisant (CYA, environ 0,6 à 0,9 ppm par ppm de chlore) alors que votre traitement est au chlore non stabilisé. Le stabilisant ne s\'élimine qu\'en renouvelant l\'eau.');
+  }
   if ((product.category === 'ph_plus' && recentCat(['ph_minus'], 1)) || (product.category === 'ph_minus' && recentCat(['ph_plus'], 1))) {
     warnings.push('pH− et pH+ à moins de 24 h d\'écart : remesurez le pH avant de corriger dans l\'autre sens.');
   }
@@ -62,6 +67,7 @@ function addTreatment(ctx, poolId, payload) {
     pool_id: poolId, done_at: at.toISOString(), product_id: product.id, product_name: product.name, quantity: qty, unit: p.unit,
     reason: p.reason, note: shortText(p.note, 500, 'Remarque'), obs_d1: '', obs_d2: '', attachment_id: p.attachment_id || '',
   }));
+  adjustStock(ctx, product, qty, p.unit, -1);
   return { saved: true, warnings: warnings, treatment: treatmentView(row) };
 }
 

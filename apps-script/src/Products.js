@@ -3,8 +3,10 @@ var DEFAULT_PRODUCTS = [
   ['ph_minus', 'liquid', 'pH− liquide'],
   ['ph_minus', 'powder', 'pH− poudre'],
   ['ph_plus', 'powder', 'pH+'],
-  ['chlorine_shock', 'powder', 'Chlore choc (dichlore)'],
-  ['chlorine_slow', 'tablet', 'Chlore lent (galets trichlore)'],
+  ['chlorine_liquid', 'liquid', 'Chlore liquide (non stabilisé)'],
+  ['chlorine_calhypo', 'powder', 'Chlore choc non stabilisé (hypochlorite de calcium)'],
+  ['chlorine_shock', 'powder', 'Chlore choc stabilisé (dichlore)'],
+  ['chlorine_slow', 'tablet', 'Chlore lent stabilisé (galets trichlore)'],
   ['active_oxygen', 'liquid', 'Oxygène actif liquide'],
   ['active_oxygen_activator', 'liquid', 'Activateur oxygène actif'],
   ['alkalinity_plus', 'powder', 'TAC+'],
@@ -16,9 +18,66 @@ var DEFAULT_PRODUCTS = [
 
 /** Ajoute le catalogue par défaut à une piscine. */
 function seedProducts(ctx, store, poolId) {
-  DEFAULT_PRODUCTS.forEach(function (d) {
-    store.insert('products', newRow(ctx, { pool_id: poolId, category: d[0], form: d[1], name: d[2], brand: '', active_ingredient: '', concentration: '', ref_dose: '', notes: '' }));
-  });
+  DEFAULT_PRODUCTS.forEach(function (d) { insertDefaultProduct(ctx, store, poolId, d); });
+}
+
+function insertDefaultProduct(ctx, store, poolId, d) {
+  store.insert('products', newRow(ctx, { pool_id: poolId, category: d[0], form: d[1], name: d[2], brand: '', active_ingredient: '', concentration: '', ref_dose: '', notes: '',
+    stock_qty: '', stock_unit: '', stock_alert: '' }));
+}
+
+/** Ajoute les produits par défaut dont la catégorie manque (migration 8). */
+function seedMissingProducts(ctx, store, poolId) {
+  var have = {};
+  store.select('products', function (x) { return x.pool_id === poolId; }).forEach(function (x) { have[x.category] = true; });
+  DEFAULT_PRODUCTS.forEach(function (d) { if (!have[d[0]]) { insertDefaultProduct(ctx, store, poolId, d); have[d[0]] = true; } });
+}
+
+// Chlore : stabilisé (ajoute du stabilisant, CYA) ou non stabilisé.
+var STABILIZED_CHLORINE = ['chlorine_shock', 'chlorine_slow'];
+var UNSTABILIZED_CHLORINE = ['chlorine_liquid', 'chlorine_calhypo'];
+// Unités de stock compatibles : même famille, facteur vers l'unité de base.
+var UNIT_FAMILY = { g: ['mass', 1], kg: ['mass', 1000], mL: ['volume', 1], L: ['volume', 1000], galet: ['count', 1], dose: ['dose', 1] };
+
+/** Quantité convertie d'une unité à l'autre ; null si incompatibles. */
+function convertUnit(qty, from, to) {
+  var a = UNIT_FAMILY[from], b = UNIT_FAMILY[to];
+  if (!a || !b || a[0] !== b[0]) return null;
+  return qty * a[1] / b[1];
+}
+
+function stockNumber(v, label) {
+  if (v === '' || v === null || v === undefined) return '';
+  var n = typeof v === 'number' ? v : parseNumber(v);
+  check(typeof n === 'number' && isFinite(n) && n >= 0 && n <= 100000, label + ' invalide');
+  return Math.round(n * 1000) / 1000;
+}
+
+/** Retire (ou ajoute, delta > 0) une quantité au stock d'un produit, sans descendre sous 0. */
+function adjustStock(ctx, product, qty, unit, sign) {
+  if (product.stock_qty === '' || product.stock_qty === null || product.stock_qty === undefined || !product.stock_unit) return false;
+  var q = convertUnit(qty, unit, product.stock_unit);
+  if (q === null) return false;
+  var next = Math.max(0, Math.round((Number(product.stock_qty) + sign * q) * 1000) / 1000);
+  ctx.store.update('products', product.id, touched(ctx, { stock_qty: next }));
+  return true;
+}
+
+function restockProduct(ctx, poolId, payload) {
+  requirePoolRole(ctx, poolId, 'user');
+  var p = payload || {};
+  var product = ctx.store.select('products', function (x) { return x.id === p.id && x.pool_id === poolId; })[0];
+  if (!product) throw new AppError('NOT_FOUND', 'Produit introuvable');
+  var qty = typeof p.quantity === 'number' ? p.quantity : parseNumber(p.quantity);
+  check(isFinite(qty) && qty > 0 && qty <= 100000, 'Quantité invalide');
+  check(UNIT_FAMILY[p.unit], 'Unité inconnue');
+  if (product.stock_qty === '' || product.stock_qty == null || !product.stock_unit) {
+    product = ctx.store.update('products', product.id, touched(ctx, { stock_qty: 0, stock_unit: p.unit }));
+  }
+  check(convertUnit(qty, p.unit, product.stock_unit) !== null, 'Unité incompatible avec le stock (' + product.stock_unit + ')');
+  adjustStock(ctx, product, qty, p.unit, 1);
+  audit(ctx, 'product.restock', poolId, product.id);
+  return ctx.store.select('products', function (x) { return x.id === product.id; })[0];
 }
 
 var PRODUCT_CATEGORIES = DEFAULT_PRODUCTS.map(function (d) { return d[0]; })
@@ -38,7 +97,10 @@ function saveProduct(ctx, poolId, payload) {
   check(name.length >= 1 && name.length <= 80, 'Nom du produit : 1 à 80 caractères');
   check(PRODUCT_CATEGORIES.indexOf(p.category) >= 0, 'Catégorie inconnue');
   check(PRODUCT_FORMS.indexOf(p.form) >= 0, 'Forme inconnue');
-  var fields = { name: name, category: p.category, form: p.form };
+  var fields = { name: name, category: p.category, form: p.form,
+    stock_qty: stockNumber(p.stock_qty, 'Stock'), stock_unit: p.stock_unit || '', stock_alert: stockNumber(p.stock_alert, 'Seuil d\'alerte') };
+  check(!fields.stock_unit || UNIT_FAMILY[fields.stock_unit], 'Unité de stock inconnue');
+  if (fields.stock_qty !== '' && !fields.stock_unit) throw new AppError('VALIDATION', 'Précisez l\'unité du stock');
   Object.keys(PRODUCT_TEXT_FIELDS).forEach(function (k) {
     var v = String(p[k] == null ? '' : p[k]).trim();
     check(v.length <= PRODUCT_TEXT_FIELDS[k], 'Champ trop long : ' + k);
