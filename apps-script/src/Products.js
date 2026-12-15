@@ -111,11 +111,13 @@ function saveProduct(ctx, poolId, payload) {
   check(PRODUCT_FORMS.indexOf(p.form) >= 0, 'Forme inconnue');
   var fields = { name: name, category: p.category, form: p.form,
     stock_qty: stockNumber(p.stock_qty, 'Stock'), stock_unit: p.stock_unit || '', stock_alert: stockNumber(p.stock_alert, 'Seuil d\'alerte') };
-  // Prix de référence en € par kg (poudre, galets en g) ou par L (liquide) : stocké par unité de base.
+  // Prix de référence en € par kg ou par L (stock en masse ou volume), sinon par galet ou dose : stocké par unité de base.
   if (p.price_ref !== undefined) {
     var pr = p.price_ref === '' || p.price_ref === null ? '' : (typeof p.price_ref === 'number' ? p.price_ref : parseNumber(p.price_ref));
     check(pr === '' || (isFinite(pr) && pr >= 0 && pr <= 10000), 'Prix de référence invalide');
-    fields.unit_price = pr === '' ? '' : Math.round(pr / 1000 * 1e6) / 1e6;
+    var fam = UNIT_FAMILY[fields.stock_unit];
+    var per = fam && (fam[0] === 'mass' || fam[0] === 'volume') ? 1000 : 1;
+    fields.unit_price = pr === '' ? '' : Math.round(pr / per * 1e6) / 1e6;
   }
   check(!fields.stock_unit || UNIT_FAMILY[fields.stock_unit], 'Unité de stock inconnue');
   if (fields.stock_qty !== '' && !fields.stock_unit) throw new AppError('VALIDATION', 'Précisez l\'unité du stock');

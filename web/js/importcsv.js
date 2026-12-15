@@ -55,7 +55,8 @@ export function parseCsv(text) {
 
 const pad = (n) => String(n).padStart(2, '0');
 /** Date du fichier : ISO (avec ou sans fuseau) ou jour/mois/année, heure facultative. Heure locale si pas de fuseau. */
-function parseDate(d, t) {
+function parseDate(d, t, minuteOffset = 0) {
+  let noTime = false;
   const s = String(d || '').trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
   let y, mo, da, h = 0, mi = 0, se = 0, zone = null;
@@ -68,13 +69,15 @@ function parseDate(d, t) {
   }
   if (h === null) {
     const tm = String(t || '').trim().match(/^(\d{1,2})[:h](\d{2})(?::(\d{2}))?$/i);
-    if (tm) { h = tm[1]; mi = tm[2]; se = tm[3] || 0; } else h = 12;
+    if (tm) { h = tm[1]; mi = tm[2]; se = tm[3] || 0; } else { h = 12; noTime = true; }
   }
   const [Y, M, D, H, I, S] = [y, mo, da, h, mi, se].map(Number);
   if (M < 1 || M > 12 || D < 1 || D > 31 || H > 23 || I > 59) return null;
   const date = zone ? new Date(`${Y}-${pad(M)}-${pad(D)}T${pad(H)}:${pad(I)}:${pad(S)}${zone.toUpperCase() === 'Z' ? 'Z' : zone.replace(/^([+-]\d{2})(\d{2})$/, '$1:$2')}`)
     : new Date(Y, M - 1, D, H, I, S);
-  return isNaN(date.getTime()) || date.getDate() !== (zone ? date.getDate() : D) ? null : date.toISOString();
+  if (isNaN(date.getTime())) return null;
+  if (zone ? new Date(Date.UTC(Y, M - 1, D)).getUTCDate() !== D : date.getDate() !== D) return null;
+  return new Date(date.getTime() + (noTime ? minuteOffset * 60000 : 0)).toISOString();
 }
 
 /** Colonnes reconnues et lignes prêtes à importer ; une ligne fautive est signalée, pas importée. */
@@ -85,8 +88,13 @@ export function mapRows(table) {
   const ti = columns.findIndex((c) => c.param === 'time');
   const ni = columns.findIndex((c) => c.param === 'note');
   const rows = [], errors = [];
+  const perDay = {};
   table.rows.forEach(({ line, cells }) => {
-    const taken = parseDate(cells[di], ti >= 0 ? cells[ti] : '');
+    // Sans heure, les relevés d'un même jour sont placés à 12:00, 12:01… pour ne pas être pris pour des doublons.
+    const hasTime = (ti >= 0 && String(cells[ti] || '').trim()) || /\d[:h]\d{2}/i.test(String(cells[di] || ''));
+    const dayKey = String(cells[di] || '').trim();
+    const offset = hasTime ? 0 : (perDay[dayKey] = (perDay[dayKey] ?? -1) + 1);
+    const taken = parseDate(cells[di], ti >= 0 ? cells[ti] : '', offset);
     if (!taken) { errors.push({ line, message: `Date illisible : « ${String(cells[di] || '').trim()} »` }); return; }
     const values = {};
     let bad = null;

@@ -39,3 +39,8 @@ test('a product named without quantity is not a treatment; empty text gives noth
   assert.deepEqual(parseQuick('floculant', products).treatments, []);
   assert.deepEqual(parseQuick('', products), { values: {}, treatments: [], unknown: [] });
 });
+
+test('a short product word does not match a longer product name by containment', () => {
+  const r = parseQuick('1 L ph 7,3', [{ id: 'p1', name: 'pH moins liquide', category: 'ph_minus', form: 'liquid' }]);
+  assert.equal(r.values.ph, 7.3);
+});

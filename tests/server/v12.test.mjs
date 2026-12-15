@@ -100,3 +100,17 @@ test('migration 9 adds price and pump columns', () => {
   assert.ok(store.tables.pools.columns.includes('kwh_price'));
   assert.equal(store.getMeta('schema_version'), '9');
 });
+
+test('pump power and kWh price come back in the pool details; price per galet is stored per unit', () => {
+  const { g, p, owner, prod } = setup();
+  g.updatePool(owner, p.id, { pump_power_w: 750, kwh_price: '0,25' });
+  const d = g.getPoolDetails(owner, p.id).pool;
+  assert.equal(d.pump_power_w, 750);
+  assert.equal(d.kwh_price, 0.25);
+  const slow = g.listProducts(owner, p.id).find((x) => x.category === 'chlorine_slow');
+  g.saveProduct(owner, p.id, { ...slow, stock_qty: 10, stock_unit: 'galet', price_ref: '1,2' });
+  assert.equal(Number(g.listProducts(owner, p.id).find((x) => x.id === slow.id).unit_price), 1.2);
+  const cl = prod('chlorine_liquid');
+  g.saveProduct(owner, p.id, { ...g.listProducts(owner, p.id).find((x) => x.id === cl), stock_qty: 5, stock_unit: 'L', price_ref: '1,5' });
+  assert.equal(Number(g.listProducts(owner, p.id).find((x) => x.id === cl).unit_price), 0.0015);
+});

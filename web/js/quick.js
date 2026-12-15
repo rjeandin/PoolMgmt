@@ -41,7 +41,7 @@ function findProduct(text, unit, products) {
   const form = FORM_OF_UNIT[unit];
   const pick = (list) => list.find((p) => p.form === form) || list[0] || null;
   // 1. Nom du produit contenu dans le texte, ou l'inverse.
-  const byName = live.filter((p) => { const n = norm(p.name); return n && (t.includes(n) || n.includes(t)); });
+  const byName = live.filter((p) => { const n = norm(p.name); return n && (t.includes(n) || (t.length >= 3 && n.includes(t))); });
   if (byName.length) return pick(byName);
   // 2. Mots-clés de catégorie, du plus long au plus court.
   const pairs = Object.entries(PRODUCT_WORDS).flatMap(([cat, words]) => words.map((w) => [w, cat])).sort((a, b) => b[0].length - a[0].length);
@@ -69,9 +69,11 @@ export function parseQuick(text, products) {
     const unit = UNITS[m[3]];
     const label = m[4].trim();
     const prod = findProduct(label, unit, products);
-    if (prod) out.treatments.push({ product_id: prod.id, product_name: prod.name, quantity: num(m[2]), unit, text: m[0].trim() });
-    else out.unknown.push(`Produit non reconnu : « ${(label || m[0]).trim()} »`);
-    blank(m.index, m[0].length);
+    if (prod) { out.treatments.push({ product_id: prod.id, product_name: prod.name, quantity: num(m[2]), unit, text: m[0].trim() }); blank(m.index, m[0].length); continue; }
+    // Produit inconnu : seule la quantité est écartée, le reste peut être une valeur (« 1 L ph 7,3 »).
+    out.unknown.push(`Produit non reconnu pour ${m[2]} ${m[3]}${label ? ` (« ${label} »)` : ''}`);
+    const qtyLen = m[0].length - m[0].slice(m[0].indexOf(m[3]) + m[3].length).length;
+    blank(m.index, qtyLen);
   }
   // 2. Température écrite « 26° » ou « 26 °C ».
   for (const m of [...s.matchAll(new RegExp(`(?:(?:eau|temperature|temp)\\s*[=:]?\\s*)?${N}\\s*°\\s*c?(?![a-z])`, 'g'))]) {

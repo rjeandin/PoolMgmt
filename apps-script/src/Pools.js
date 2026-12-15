@@ -181,6 +181,7 @@ function getPoolDetails(ctx, poolId) {
     pool: { id: p.id, name: p.name, volume_m3: p.volume_m3, season_state: p.season_state || 'in_service', shape: p.shape || '', dimensions: parseJsonField(p.dimensions), photo_id: p.photo_id || '',
       address: p.address || '', latitude: numOrNull(p.latitude), longitude: numOrNull(p.longitude),
       offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours),
+      pump_power_w: numOrNull(p.pump_power_w), kwh_price: numOrNull(p.kwh_price),
       season_since: String(p.season_since || ''), restart_threshold: restartThreshold(p), restart_alert_days: restartAlertDays(p) },
     iopool: iopoolView(ctx, p),
     last_shock_at: lastShockAt(ctx, poolId),

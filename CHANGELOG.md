@@ -18,6 +18,12 @@ Import de relevés, saisie rapide, suivi après traitement, consommation et coû
 - [web] [server] **Consommation et coûts** (Stock → Consommation et coûts) : produits par mois et par an, coût, électricité estimée de la filtration. Prix payé au réapprovisionnement, prix par kg ou par litre dans la fiche produit, puissance de la pompe et prix du kWh dans le bassin. Action `consumption`.
 - [schema] Schéma 9 : `products.unit_price`, `pools.pump_power_w`, `pools.kwh_price`.
 
+### Corrigé (relecture)
+- La puissance de la pompe et le prix du kWh n'étaient pas relus par la page : un enregistrement de la filtration les effaçait.
+- Saisie rapide : la confirmation d'un avertissement ne vaut plus que pour le traitement concerné ; modifier le texte repart de zéro ; un mot court comme « ph » ne désigne plus un produit par erreur.
+- Prix de référence d'un produit compté en galets ou en doses : il est maintenant par galet ou par dose, plus par kg.
+- Import : plusieurs relevés sans heure le même jour ne sont plus pris pour des doublons ; une date impossible avec fuseau est refusée.
+
 ## [1.1.0] – 2026-12-15
 
 Santé de l'eau, menus réorganisés, stock, bandelettes, chlore stabilisé ou non, bâche et abri. **Le serveur change : Code.gs à recoller** (schéma 8).

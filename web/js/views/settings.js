@@ -77,7 +77,9 @@ export async function settingsView(el, app, { poolId, tab = '' }) {
 
 const fail = (ctx) => (e) => showError(ctx.el, e.message);
 /** Prix de référence affiché en € par kg ou par litre (stocké par g ou mL). */
-const priceRef = (p) => (p.unit_price === '' || p.unit_price == null ? '' : String(Math.round(Number(p.unit_price) * 1000 * 100) / 100).replace('.', ','));
+const perBulk = (u) => ['g', 'kg', 'mL', 'L'].includes(u);
+const priceLabel = (u) => (u === 'galet' ? 'Prix (€ par galet)' : u === 'dose' ? 'Prix (€ par dose)' : ['mL', 'L'].includes(u) ? 'Prix (€ par litre)' : ['g', 'kg'].includes(u) ? 'Prix (€ par kg)' : 'Prix (€ par kg ou par litre)');
+const priceRef = (p) => (p.unit_price === '' || p.unit_price == null ? '' : String(Math.round(Number(p.unit_price) * (perBulk(p.stock_unit) || !p.stock_unit ? 1000 : 1) * 100) / 100).replace('.', ','));
 const LOOKUP_KINDS = ['robot', 'heat_pump', 'ph_regulation', 'treatment', 'cover'];
 
 /** Sources citées par l'IA : liens externes (http/https uniquement, contrôlés par le serveur). */
@@ -563,7 +565,7 @@ const RENDER = {
           <label for="p-su">Unité</label><select id="p-su" name="stock_unit"><option value="">—</option>${['L', 'mL', 'kg', 'g', 'galet', 'dose'].map((u) => html`<option value="${u}" ${p.stock_unit === u ? 'selected' : ''}>${u}</option>`)}</select></div>
         <label for="p-sa">Alerte quand le stock descend sous</label><input id="p-sa" name="stock_alert" inputmode="decimal" value="${p.stock_alert ?? ''}" style="width:7rem">
         <p class="muted small">Le stock baisse tout seul à chaque traitement noté avec ce produit (si l'unité est compatible).</p>
-        <label for="p-price">Prix (€ par kg ou par litre)</label><input id="p-price" name="price_ref" inputmode="decimal" value="${priceRef(p)}" style="width:7rem">
+        <label for="p-price">${priceLabel(p.stock_unit)}</label><input id="p-price" name="price_ref" inputmode="decimal" value="${priceRef(p)}" style="width:7rem">
         <p class="muted small">Sert au bilan de consommation. Il est aussi mis à jour quand vous indiquez le prix payé en réapprovisionnant (onglet Stock).</p>
       </fieldset>
       <div class="row"><button type="submit">Enregistrer le produit</button>${p.id ? html`<button type="button" class="secondary" data-on="click:cancel">Annuler</button>` : ''}</div>

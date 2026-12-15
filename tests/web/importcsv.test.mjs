@@ -35,3 +35,11 @@ test('tab-separated text pasted from a spreadsheet; no date column is an error',
   assert.equal(m.rows.length, 1);
   assert.throws(() => mapRows(parseCsv('pH;TAC\n7,2;80\n')), /date/i);
 });
+
+test('rows without a time on the same day get distinct minutes; zoned impossible days are rejected', () => {
+  const t = mapRows(parseCsv('Date;pH\n11/08/2026;7,9\n11/08/2026;7,6\n2026-02-30T10:00Z;7,2'));
+  assert.equal(t.rows.length, 2);
+  assert.notEqual(t.rows[0].taken_at, t.rows[1].taken_at);
+  assert.equal(new Date(t.rows[1].taken_at) - new Date(t.rows[0].taken_at), 60000);
+  assert.equal(t.errors.length, 1);
+});

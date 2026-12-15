@@ -25,8 +25,12 @@ export async function quickView(el, app, { poolId }) {
     </form>`);
   bindDateFields(el);
   let parsed = { values: {}, treatments: [], unknown: [] };
+  let measured = false, lastText = null, confirmIdx = -1;
+  const done = new Set();
   const preview = () => {
-    parsed = parseQuick(el.querySelector('#q-text').value, d.products);
+    const txt = el.querySelector('#q-text').value;
+    if (txt !== lastText) { lastText = txt; measured = false; done.clear(); confirmIdx = -1; mount(el.querySelector('#warn'), html``); }
+    parsed = parseQuick(txt, d.products);
     const vals = Object.entries(parsed.values);
     mount(el.querySelector('#q-preview'), vals.length || parsed.treatments.length || parsed.unknown.length ? html`<div class="quick-preview">
       ${vals.length ? html`<p><strong>Mesure :</strong> ${vals.map(([k, v], i) => html`${i ? ' · ' : ''}${PARAM[k].label} ${fr(v)}${PARAM[k].unit ? ' ' + PARAM[k].unit : ''}`)}</p>` : ''}
@@ -34,9 +38,7 @@ export async function quickView(el, app, { poolId }) {
       ${parsed.unknown.length ? html`<ul class="warn-list">${parsed.unknown.map((u) => html`<li>${u}</li>`)}</ul>` : ''}
     </div>` : html``);
   };
-  let measured = false;
-  const done = new Set();
-  const send = async (confirm) => {
+  const send = async () => {
     if (!Object.keys(parsed.values).length && !parsed.treatments.length) return showError(el, 'Rien de reconnu à enregistrer');
     const at = readDate(el, 'q-at');
     try {
@@ -50,19 +52,20 @@ export async function quickView(el, app, { poolId }) {
         if (done.has(i)) continue;
         const treatment = { product_id: t.product_id, quantity: t.quantity, unit: t.unit, reason: el.querySelector('#q-reason').value, note: '' };
         if (at) treatment.taken_at = at;
-        if (confirm) treatment.confirm = true;
+        if (i === confirmIdx) treatment.confirm = true;
         const r = await app.api.call('addTreatment', { poolId, treatment });
         if (!r.saved) {
           mount(el.querySelector('#warn'), html`<div class="warnbox" role="alert"><strong>Attention : ${t.product_name}</strong>
             ${r.warnings.map((w) => html`<p>${w}</p>`)}
             <button type="button" class="danger" data-on="click:force">Enregistrer quand même</button></div>`);
-          bind(el.querySelector('#warn'), { force: () => send(true) });
+          bind(el.querySelector('#warn'), { force: () => { confirmIdx = i; send(); } });
           return;
         }
         done.add(i);
+        confirmIdx = -1;
       }
       app.go('pool', { poolId });
     } catch (x) { showError(el, x.message); }
   };
-  bind(el, { parse: preview, save: () => send(false), cancel: () => app.go('pool', { poolId }) });
+  bind(el, { parse: preview, save: () => send(), cancel: () => app.go('pool', { poolId }) });
 }
