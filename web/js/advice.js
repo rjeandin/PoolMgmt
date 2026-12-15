@@ -7,8 +7,20 @@ export const DOSES = {
   ph_minus_powder: { per10m3: 150, unit: 'g', step: 0.1, label: 'pH− poudre' },
   ph_plus: { per10m3: 100, unit: 'g', step: 0.1, label: 'pH+' },
   alkalinity_plus: { perM3: 17, unit: 'g', step: 10, label: 'TAC+' },
-  chlorine_shock: { perM3: 1.8, unit: 'g', step: 1, label: 'Chlore choc (dichlore 56 %)' },
+  chlorine_shock: { perM3: 1.8, unit: 'g', step: 1, label: 'Chlore choc stabilisé (dichlore 56 %)' },
+  chlorine_liquid: { perM3: 8, unit: 'mL', step: 1, label: 'Chlore liquide non stabilisé (12,5 %)' },
+  chlorine_calhypo: { perM3: 1.54, unit: 'g', step: 1, label: 'Chlore choc non stabilisé (hypochlorite de calcium 65 %)' },
 };
+const UNSTAB_REGIMES = ['chlorine_liquid', 'chlorine_dosing'];
+
+/** Produit chloré adapté au traitement : non stabilisé si le traitement l'est, sinon dichlore. Quantité par m³ et par mg/L. */
+function chlorineFor(products, regime, shock) {
+  if (UNSTAB_REGIMES.includes(regime)) {
+    const cat = shock && pickProduct(products, 'chlorine_calhypo') ? 'chlorine_calhypo' : 'chlorine_liquid';
+    return { cat, ...DOSES[cat] };
+  }
+  return { cat: 'chlorine_shock', ...DOSES.chlorine_shock };
+}
 const PH_TARGET = 7.2;
 const MAX_PH_STEP = 0.4; // au-delà, fractionner en plusieurs fois
 
@@ -53,6 +65,7 @@ export function computeAdvice(o) {
   const out = [];
   const push = (level, param, title, text, d, continuous) => out.push({ level, param, title, text, ...(d ? { dose: d } : {}), ...(continuous && level === 'red' ? { continuous: true } : {}) });
   const oxygen = o.regime === 'active_oxygen_liquid';
+  const unstab = UNSTAB_REGIMES.includes(o.regime);
   const winter = o.season === 'winter' || o.season === 'winter_active';
   const now = o.now ?? Date.now();
 
@@ -95,9 +108,12 @@ export function computeAdvice(o) {
     if (gLo !== null && fc < gLo) {
       // Viser le bas de la plage verte (un quart de la plage), pas son milieu : moins de produit.
       const target = Math.round((gHi !== null ? gLo + (gHi - gLo) / 4 : gLo) * 10) / 10;
-      const d = V && target > fc ? dose(o.products, 'chlorine_shock', null, DOSES.chlorine_shock.perM3 * V * (target - fc), 'g', 'catch_up') : null;
+      const ch = chlorineFor(o.products, o.regime, false);
+      const d = V && target > fc ? dose(o.products, ch.cat, null, ch.perM3 * V * (target - fc), ch.unit, 'catch_up') : null;
+      const extra = unstab ? ' Chlore non stabilisé : il agit vite mais se dégrade à la lumière ; à doser plus souvent (abri fermé ou bâche posée, il dure plus longtemps).'
+        : ` Vérifiez aussi la consommation des galets.${(v('cya') ?? 0) > 75 ? ' Stabilisant déjà trop haut : préférez un chlore non stabilisé (la dose indiquée est celle du dichlore).' : ''}`;
       push(color('fc') === 'red' ? 'red' : 'orange', 'fc', `Chlore libre trop bas (${fmtN(fc)} mg/L)`,
-        `Remonter le chlore libre vers ${fmtN(target)} mg/L (cible liée au stabilisant). Ajouter le soir, filtration en marche. Vérifiez aussi la consommation des galets.${(v('cya') ?? 0) > 75 ? ' Stabilisant déjà trop haut : utilisez de préférence un chlore non stabilisé (hypochlorite liquide), la dose indiquée est celle du dichlore.' : ''}`, d, true);
+        `Remonter le chlore libre vers ${fmtN(target)} mg/L. Ajouter le soir, filtration en marche.${extra}`, d, true);
     } else if (shock !== null && fc > shock) {
       push('red', 'fc', `Chlore libre très haut (${fmtN(fc)} mg/L)`, "Ne plus ajouter de chlore ; retirer les galets ; baignade déconseillée jusqu'au retour dans la plage. Le soleil et l'aération le font baisser.");
     }
@@ -108,7 +124,8 @@ export function computeAdvice(o) {
       push(level, 'cc', `Chloramines (${fmtN(cc)} mg/L)`, "Faire une dose choc d'oxygène actif avec activateur (selon la notice), filtration continue 24 h, bâche retirée et abri aéré.", null, true);
     } else {
       const raise = Math.max(0, cc * 10 - (fc || 0));
-      const d = V && raise > 0 ? dose(o.products, 'chlorine_shock', null, DOSES.chlorine_shock.perM3 * V * raise, 'g', 'shock') : null;
+      const ch = chlorineFor(o.products, o.regime, true);
+      const d = V && raise > 0 ? dose(o.products, ch.cat, null, ch.perM3 * V * raise, ch.unit, 'shock') : null;
       push(level, 'cc', `Chloramines (${fmtN(cc)} mg/L)`, `Chloration choc : monter le chlore libre à environ 10 × les chloramines (${fmtN(cc * 10)} mg/L), le soir, filtration continue 24 h, abri ouvert.`, d, true);
     }
   }
@@ -118,11 +135,16 @@ export function computeAdvice(o) {
 
   // Stabilisant
   const cya = v('cya');
-  if (cya !== null && cya > 75) {
-    const pct = Math.round((1 - 40 / cya) * 100);
+  const cyaMax = unstab ? 20 : (o.bands?.cya?.g?.[1] ?? 50);
+  const cyaHigh = unstab ? 20 : 75;
+  if (cya !== null && cya > cyaHigh && !oxygen) {
+    const pct = Math.round((1 - cyaMax / cya) * 100);
+    const m3 = V ? ` (environ ${Math.round((V * pct) / 100)} m³)` : '';
     push(color('cya') === 'red' ? 'red' : 'orange', 'cya', `Stabilisant trop haut (${fmtN(cya)} ppm)`,
-      `Seule une dilution le fait baisser : renouveler environ ${pct} % de l'eau pour revenir vers 40 ppm. En attendant, éviter le chlore stabilisé (galets trichlore, dichlore) et préférer un chlore non stabilisé.`);
-  } else if (cya !== null && cya < 20 && !oxygen && !winter) {
+      `Seule une dilution le fait baisser : renouveler environ ${pct} % de l'eau${m3} pour revenir vers ${cyaMax} ppm.` +
+      (unstab ? ' Votre traitement est au chlore non stabilisé : ce stabilisant vient de produits stabilisés (galets, dichlore) à ne plus utiliser.'
+        : ' En attendant, éviter le chlore stabilisé (galets trichlore, dichlore) et préférer un chlore non stabilisé.'));
+  } else if (cya !== null && cya < 20 && !oxygen && !unstab && !winter) {
     push('info', 'cya', `Stabilisant bas (${fmtN(cya)} ppm)`, "Sans stabilisant, le chlore est détruit en quelques heures par les UV. Sous abri fermé l'effet est limité ; à découvert, viser 30 ppm.");
   }
 
