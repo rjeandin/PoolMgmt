@@ -110,3 +110,19 @@ test('advice: stabilizer above 20 ppm in an unstabilized regime asks for a dilut
   const none = computeAdvice({ latest: L({ cya: [5, 'green'] }), bands: {}, regime: 'chlorine_liquid', volume: 48, products: PRODUCTS });
   assert.equal(none.find((x) => x.param === 'cya'), undefined);
 });
+
+test('review: zero calcium hardness falls back to TH; salt moves the ruler like the diamond', () => {
+  const t = taylor({ ta: 100, ch: 0, th: 300, ph: 7.4, temp: 25 });
+  assert.ok(t && t.hardnessKind === 'th');
+  const s = taylor({ ta: 100, ch: 300, ph: 7.4, temp: 25, salt: 4 });
+  const g = taylorGeometry(s);
+  // Le pH d'équilibre est au milieu de la droite TAC–dureté.
+  const mid = (g.yTA(s.ta) + g.yH(s.hardness)) / 2;
+  assert.ok(Math.abs(g.yPH(s.phEq) - mid) < 0.5, `${g.yPH(s.phEq)} vs ${mid}`);
+});
+
+test('review: no chlorine card for bromine or an unset treatment', () => {
+  assert.equal(chlorineEfficiency({ fc: 2 }, 'bromine').relevant, false);
+  assert.equal(chlorineEfficiency({ fc: 2 }, '').relevant, false);
+  assert.equal(chlorineEfficiency({ fc: 2 }, 'salt_electrolysis').relevant, true);
+});

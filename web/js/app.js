@@ -166,8 +166,9 @@ async function start() {
 start();
 
 /** Feuille du bouton ＋ : mesure, bandelettes, traitement, entretien. */
+let closeAddSheet = null;
 function openAddSheet() {
-  document.querySelector('.sheet-back')?.remove();
+  closeAddSheet?.();
   const poolId = app.state.poolId;
   const back = document.createElement('div');
   back.className = 'sheet-back';
@@ -180,8 +181,24 @@ function openAddSheet() {
       ${opt('treatment', 'flask', 'orange', 'Traitement', 'Produit ajouté et quantité')}
       ${opt('maintenance', 'wrench', 'grey', 'Entretien', 'Filtre, robot, bâche, abri, nettoyage…')}
     </ul><button class="ghost block" data-on="click:close">Annuler</button></div>`);
-  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); tabbar.querySelector('.fab')?.focus(); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  // Fenêtre modale : le reste de la page est inerte, Tab reste dans la feuille.
+  const behind = [document.getElementById('app'), tabbar, document.querySelector('header')].filter(Boolean);
+  behind.forEach((n) => n.setAttribute('inert', ''));
+  const close = () => {
+    back.remove(); document.removeEventListener('keydown', onKey);
+    behind.forEach((n) => n.removeAttribute('inert'));
+    closeAddSheet = null;
+    tabbar.querySelector('.fab')?.focus();
+  };
+  closeAddSheet = close;
+  const onKey = (e) => {
+    if (e.key === 'Escape') return close();
+    if (e.key !== 'Tab') return;
+    const f = [...back.querySelectorAll('button')];
+    const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  };
   back.addEventListener('click', (e) => { if (e.target === back) close(); });
   document.addEventListener('keydown', onKey);
   bind(back, {

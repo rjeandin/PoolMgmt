@@ -879,3 +879,17 @@ test('(ah) v1.1: health cards, cover toggle, stock restock, test strip, history 
   await page.locator('.cal').first().waitFor();
   await page.close();
 });
+
+test('(ai) the add sheet is modal: background inert, Tab stays inside, Escape closes', async () => {
+  const { page } = await open(dashApi('user'));
+  await page.locator('#tabbar').getByRole('button', { name: 'Ajouter' }).click();
+  const dlg = page.getByRole('dialog');
+  await dlg.waitFor();
+  assert.equal(await page.locator('#app').getAttribute('inert'), '');
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest('.sheet')));
+  await page.keyboard.press('Escape');
+  await dlg.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#app').getAttribute('inert'), null);
+  await page.close();
+});

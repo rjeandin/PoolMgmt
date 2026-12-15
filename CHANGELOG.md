@@ -26,6 +26,14 @@ Santé de l'eau, menus réorganisés, stock, bandelettes, chlore stabilisé ou n
 - [web] **Navigation** : Accueil, **Piscine** (fiche et paramètres, membres), **＋ Ajouter** (Mesure, Bandelettes, Traitement, Entretien), Historique, **Stock**. Les réglages de l'application passent sous l'icône ⚙.
 - [web] [server] **Chlore stabilisé et non stabilisé distingués** : traitements séparés, plages de stabilisant propres (0–20 ppm ou 30–50 ppm), doses avec le bon produit, dilution conseillée au bon seuil, avertissement si un produit stabilisé est utilisé en traitement non stabilisé.
 
+### Corrigé (relecture)
+- Le conseil « Chaleur » propose le chlore non stabilisé quand le traitement l'est.
+- La migration n'ajoute que les deux nouveaux chlores : un produit supprimé par l'admin ne revient pas.
+- Modifier un produit sans toucher à sa quantité ne réécrit plus le stock (décompté entre-temps par un traitement).
+- Feuille « Ajouter » vraiment modale (fond inerte, Tab reste dedans).
+- Balance de Taylor : dureté calcique à 0 → dureté totale ; ligne et pH d'équilibre tous deux corrigés du sel.
+- Pas de carte « Efficacité du chlore » pour le brome ou un traitement non renseigné.
+
 ## [1.0.2] – 2026-12-14
 
 Refonte de l'interface (page seulement : le serveur 1.0.1 reste valable, pas de Code.gs à recoller).

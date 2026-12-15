@@ -181,9 +181,12 @@ export function computeAdvice(o) {
     const temp = v('temp');
     if (hot >= 30 || (temp !== null && temp >= 28)) {
       const risk = phos !== null && phos > 100 ? ' Avec des phosphates élevés, le risque d\'algues est fort.' : '';
+      const cl = chlorineFor(o.products, o.regime, false);
+      const cat = oxygen ? 'active_oxygen' : cl.cat;
+      const prod = pickProduct(o.products, cat);
       push('orange', 'weather', `Chaleur (${Math.round(Math.max(hot, temp ?? -99))} °C)`,
         `Prévenir les algues : ${oxygen ? "dose d'entretien d'oxygène actif en plus" : 'garder le chlore libre en haut de plage'}, filtrer plus longtemps, aérer l'abri aux heures chaudes, brosser parois et escaliers.${risk}`,
-        { category: oxygen ? 'active_oxygen' : 'chlorine_shock', product_id: pickProduct(o.products, oxygen ? 'active_oxygen' : 'chlorine_shock')?.id || '', product_name: pickProduct(o.products, oxygen ? 'active_oxygen' : 'chlorine_shock')?.name || '', quantity: null, unit: oxygen ? 'L' : 'g', reason: 'preventive' });
+        { category: cat, product_id: prod?.id || '', product_name: prod?.name || '', quantity: null, unit: oxygen || cl.unit === 'mL' ? 'L' : cl.unit, reason: 'preventive' });
     }
     if (storm) push('orange', 'weather', 'Orage ou forte pluie prévue', "Avant : fermer l'abri. Après : contrôler le pH (la pluie le fait varier) et faire un traitement préventif ; nettoyer les paniers.");
   }

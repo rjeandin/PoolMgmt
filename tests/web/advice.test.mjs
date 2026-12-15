@@ -97,3 +97,12 @@ test('hivernage actif : mêmes règles qu\'en hivernage passif', () => {
   const w = computeAdvice({ ...base, season: 'winter_active', latest: L({ ph: [7.6, 'orange'] }) });
   assert.ok(!w.some((x) => x.param === 'ph'));
 });
+
+test('review: heat advice suggests unstabilized chlorine for an unstabilized regime', () => {
+  const days = [{ tmax: 32, tmin: 18, code: 2, rain: 0 }];
+  const prods = [...products, { id: 'p6', category: 'chlorine_liquid', form: 'liquid', name: 'Chlore liquide' }];
+  const w = computeAdvice({ ...base, products: prods, regime: 'chlorine_liquid', latest: L({ ph: [7.2, 'green'] }), days }).find((x) => x.param === 'weather');
+  assert.equal(w.dose.category, 'chlorine_liquid');
+  assert.equal(w.dose.product_id, 'p6');
+  assert.equal(w.dose.unit, 'L');
+});

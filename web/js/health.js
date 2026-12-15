@@ -23,7 +23,7 @@ function lsiK(temp, salt) {
 export function taylor(v) {
   const ta = num(v.ta);
   const ch = num(v.ch), th = num(v.th);
-  const hardness = ch ?? th;
+  const hardness = ch !== null && ch > 0 ? ch : th;
   if (ta === null || hardness === null || hardness <= 0) return null;
   const alk = ta - (num(v.cya) ?? 0) / 3;
   if (alk <= 0) return null;
@@ -32,7 +32,7 @@ export function taylor(v) {
   const ph = num(v.ph);
   const lsi = ph === null ? null : round(ph - phEq);
   const verdict = lsi === null ? null : lsi < -0.3 ? 'aggressive' : lsi > 0.3 ? 'scaling' : 'balanced';
-  return { phEq: round(phEq), ph, lsi, verdict, hardness, hardnessKind: ch !== null ? 'ch' : 'th', alk: round(alk, 0), ta, temp, tempAssumed: num(v.temp) === null };
+  return { phEq: round(phEq), ph, lsi, verdict, hardness, hardnessKind: ch !== null && ch > 0 ? 'ch' : 'th', alk: round(alk, 0), ta, temp, salt: num(v.salt), tempAssumed: num(v.temp) === null };
 }
 
 export const VERDICT = {
@@ -62,7 +62,7 @@ export function taylorGeometry(t, h = 200, top = 20) {
   const a = h / 1.6; // pixels par décade
   const yTA = (ta) => top + a * (Math.log10(400) - Math.log10(ta));
   const yH = (x) => top + a * (Math.log10(1600) - Math.log10(x));
-  const K = lsiK(t?.temp ?? 25, null) + 0.4;
+  const K = lsiK(t?.temp ?? 25, t?.salt ?? null) + 0.4;
   // log TA + log H = K − pH ; y_milieu = (yTA + yH)/2
   const yPH = (ph) => top + a * (Math.log10(400) + Math.log10(1600) - (K - ph)) / 2;
   return { yTA, yH, yPH };
@@ -71,7 +71,7 @@ export function taylorGeometry(t, h = 200, top = 20) {
 /** Efficacité du chlore : rapport chlore libre / stabilisant, chloramines, redox. */
 export function chlorineEfficiency(v, regime) {
   const kind = chlorineKind(regime);
-  if (kind === 'oxygen') return { kind, relevant: false };
+  if (kind === 'oxygen' || !regime || regime === 'bromine') return { kind, relevant: false };
   const fc = num(v.fc), cya = num(v.cya), cc = num(v.cc), orp = num(v.orp);
   let ratio = null, ratioLevel = null;
   if (fc !== null && cya !== null && cya > 0) {

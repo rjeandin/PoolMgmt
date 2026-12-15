@@ -585,6 +585,9 @@ const RENDER = {
       async save(e) {
         const f = formData(e.target);
         const product = { ...f, id: f.id || undefined };
+        // Stock inchangé dans le formulaire : ne pas l'envoyer (il a pu être décompté depuis par un traitement).
+        const orig = f.id && (ctx.d.products || []).find((x) => x.id === f.id);
+        if (orig && String(f.stock_qty ?? '').trim() === String(orig.stock_qty ?? '').trim()) delete product.stock_qty;
         try { await ctx.app.api.call('saveProduct', { poolId: ctx.poolId, product }); ctx.reload('products'); } catch (x) { fail(ctx)(x); }
       },
     };

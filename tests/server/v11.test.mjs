@@ -101,6 +101,9 @@ test('migration 8 adds stock columns and only the missing chlorine products to a
   assert.equal(JSON.stringify([...g.migrate(s, ctx).ran]), '[8]');
   const cats = s.select('products', (p) => p.pool_id === 'p1').map((p) => p.category);
   assert.equal(cats.filter((c) => c === 'chlorine_shock').length, 1);
+  // Un produit supprimé par l'admin (pH+ ici, absent du magasin v7) ne revient pas : seuls les deux chlores nouveaux sont ajoutés.
+  assert.equal(cats.includes('ph_plus'), false);
+  assert.equal(cats.length, 3);
   assert.ok(cats.includes('chlorine_liquid') && cats.includes('chlorine_calhypo'));
   assert.ok(s.tables.products.columns.includes('stock_alert'));
   assert.equal(store.getMeta('schema_version'), '8');
@@ -111,4 +114,21 @@ test('pool details give the date of the last shock treatment', () => {
   assert.equal(g.getPoolDetails(owner, p.id).last_shock_at, '');
   g.addTreatment(user, p.id, { product_id: prod('chlorine_liquid'), quantity: 2, unit: 'L', reason: 'shock', taken_at: '2026-12-10T19:00:00Z' });
   assert.equal(g.getPoolDetails(owner, p.id).last_shock_at, '2026-12-10T19:00:00.000Z');
+});
+
+test('editing a product without touching its stock keeps the stock decremented meanwhile', () => {
+  const { g, p, owner, user, prod } = setup();
+  const id = prod('chlorine_liquid');
+  const before = g.listProducts(owner, p.id).find((x) => x.id === id);
+  g.saveProduct(owner, p.id, { ...before, stock_qty: 10, stock_unit: 'L', stock_alert: 2 });
+  g.addTreatment(user, p.id, { product_id: id, quantity: 3, unit: 'L', reason: 'maintenance' });
+  // Formulaire ouvert avant le traitement : renommage seul, la page n'envoie pas stock_qty.
+  const form = { id, name: 'Javel 12,5 %', category: 'chlorine_liquid', form: 'liquid', stock_unit: 'L', stock_alert: 2 };
+  g.saveProduct(owner, p.id, form);
+  const after = g.listProducts(owner, p.id).find((x) => x.id === id);
+  assert.equal(after.name, 'Javel 12,5 %');
+  assert.equal(Number(after.stock_qty), 7);
+  // Une quantité envoyée explicitement remplace le stock.
+  g.saveProduct(owner, p.id, { ...form, stock_qty: 20 });
+  assert.equal(Number(g.listProducts(owner, p.id).find((x) => x.id === id).stock_qty), 20);
 });

@@ -26,11 +26,17 @@ function insertDefaultProduct(ctx, store, poolId, d) {
     stock_qty: '', stock_unit: '', stock_alert: '' }));
 }
 
-/** Ajoute les produits par défaut dont la catégorie manque (migration 8). */
+// Catégories apparues avec le schéma 8 : seules celles-ci sont ajoutées aux piscines existantes
+// (un produit par défaut supprimé par l'admin ne doit pas revenir).
+var SCHEMA8_PRODUCT_CATEGORIES = ['chlorine_liquid', 'chlorine_calhypo'];
+
+/** Ajoute aux piscines existantes les produits par défaut des catégories nouvelles (migration 8). */
 function seedMissingProducts(ctx, store, poolId) {
   var have = {};
   store.select('products', function (x) { return x.pool_id === poolId; }).forEach(function (x) { have[x.category] = true; });
-  DEFAULT_PRODUCTS.forEach(function (d) { if (!have[d[0]]) { insertDefaultProduct(ctx, store, poolId, d); have[d[0]] = true; } });
+  DEFAULT_PRODUCTS.forEach(function (d) {
+    if (SCHEMA8_PRODUCT_CATEGORIES.indexOf(d[0]) >= 0 && !have[d[0]]) { insertDefaultProduct(ctx, store, poolId, d); have[d[0]] = true; }
+  });
 }
 
 // Chlore : stabilisé (ajoute du stabilisant, CYA) ou non stabilisé.
@@ -110,6 +116,15 @@ function saveProduct(ctx, poolId, payload) {
   if (p.id) {
     var existing = ctx.store.select('products', function (x) { return x.id === p.id && x.pool_id === poolId; })[0];
     if (!existing) throw new AppError('NOT_FOUND', 'Produit introuvable');
+    // Quantité non envoyée : garder le stock actuel (décompté par les traitements depuis l'ouverture du formulaire).
+    if (p.stock_qty === undefined) {
+      fields.stock_qty = existing.stock_qty;
+      if (fields.stock_qty !== '' && fields.stock_qty != null && !fields.stock_unit) fields.stock_unit = existing.stock_unit;
+      if (fields.stock_unit !== existing.stock_unit && existing.stock_qty !== '' && existing.stock_qty != null) {
+        check(UNIT_FAMILY[existing.stock_unit] && UNIT_FAMILY[fields.stock_unit] && UNIT_FAMILY[existing.stock_unit][0] === UNIT_FAMILY[fields.stock_unit][0], 'Unité de stock incompatible avec la quantité actuelle');
+        fields.stock_qty = convertUnit(Number(existing.stock_qty), existing.stock_unit, fields.stock_unit);
+      }
+    }
     row = ctx.store.update('products', p.id, touched(ctx, fields));
   } else {
     row = ctx.store.insert('products', newRow(ctx, Object.assign({ pool_id: poolId }, fields)));
