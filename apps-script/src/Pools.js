@@ -149,6 +149,16 @@ function updatePool(ctx, poolId, payload) {
     }
     patch.offpeak = JSON.stringify(windows);
   }
+  if (p.pump_power_w !== undefined) {
+    var pw = p.pump_power_w === '' || p.pump_power_w === null ? '' : Number(p.pump_power_w);
+    check(pw === '' || (isFinite(pw) && pw >= 0 && pw <= 10000), 'Puissance de la pompe : de 0 à 10 000 W');
+    patch.pump_power_w = pw;
+  }
+  if (p.kwh_price !== undefined) {
+    var kp = p.kwh_price === '' || p.kwh_price === null ? '' : (typeof p.kwh_price === 'number' ? p.kwh_price : parseNumber(p.kwh_price));
+    check(kp === '' || (isFinite(kp) && kp >= 0 && kp <= 5), 'Prix du kWh : de 0 à 5 €');
+    patch.kwh_price = kp;
+  }
   if (p.filtration_min_hours !== undefined) {
     var mh = Number(p.filtration_min_hours);
     check(isFinite(mh) && mh >= 0 && mh <= 24, 'Filtration minimale : de 0 à 24 h');

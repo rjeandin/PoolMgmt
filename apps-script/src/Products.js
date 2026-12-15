@@ -81,6 +81,12 @@ function restockProduct(ctx, poolId, payload) {
     product = ctx.store.update('products', product.id, touched(ctx, { stock_qty: 0, stock_unit: p.unit }));
   }
   check(convertUnit(qty, p.unit, product.stock_unit) !== null, 'Unité incompatible avec le stock (' + product.stock_unit + ')');
+  // Prix payé (facultatif, en € pour la quantité ajoutée) : devient le prix de référence du produit.
+  if (p.price !== undefined && p.price !== '' && p.price !== null) {
+    var price = typeof p.price === 'number' ? p.price : parseNumber(p.price);
+    check(isFinite(price) && price >= 0 && price <= 100000, 'Prix invalide');
+    ctx.store.update('products', product.id, touched(ctx, { unit_price: Math.round(price / (qty * UNIT_FAMILY[p.unit][1]) * 1e6) / 1e6 }));
+  }
   adjustStock(ctx, product, qty, p.unit, 1);
   audit(ctx, 'product.restock', poolId, product.id);
   return ctx.store.select('products', function (x) { return x.id === product.id; })[0];
@@ -105,6 +111,12 @@ function saveProduct(ctx, poolId, payload) {
   check(PRODUCT_FORMS.indexOf(p.form) >= 0, 'Forme inconnue');
   var fields = { name: name, category: p.category, form: p.form,
     stock_qty: stockNumber(p.stock_qty, 'Stock'), stock_unit: p.stock_unit || '', stock_alert: stockNumber(p.stock_alert, 'Seuil d\'alerte') };
+  // Prix de référence en € par kg (poudre, galets en g) ou par L (liquide) : stocké par unité de base.
+  if (p.price_ref !== undefined) {
+    var pr = p.price_ref === '' || p.price_ref === null ? '' : (typeof p.price_ref === 'number' ? p.price_ref : parseNumber(p.price_ref));
+    check(pr === '' || (isFinite(pr) && pr >= 0 && pr <= 10000), 'Prix de référence invalide');
+    fields.unit_price = pr === '' ? '' : Math.round(pr / 1000 * 1e6) / 1e6;
+  }
   check(!fields.stock_unit || UNIT_FAMILY[fields.stock_unit], 'Unité de stock inconnue');
   if (fields.stock_qty !== '' && !fields.stock_unit) throw new AppError('VALIDATION', 'Précisez l\'unité du stock');
   Object.keys(PRODUCT_TEXT_FIELDS).forEach(function (k) {

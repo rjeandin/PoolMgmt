@@ -88,6 +88,20 @@ var SheetStore = class SheetStore {
     return out;
   }
 
+  /** Ajout de plusieurs lignes en une seule écriture (import). */
+  insertMany(name, rows) {
+    if (!rows.length) return [];
+    var sh = this._sheet(name);
+    var header = this.cache[name] ? this.cache[name].header : this._header(sh);
+    var lines = rows.map(function (row) { return header.map(function (c) { return SheetStore.encode(row[c]); }); });
+    var start = sh.getLastRow() + 1;
+    var max = sh.getMaxRows();
+    if (start + lines.length - 1 > max) sh.insertRowsAfter(max, Math.max(500, start + lines.length - 1 - max));
+    sh.getRange(start, 1, lines.length, header.length).setValues(lines);
+    delete this.cache[name];
+    return rows.map(function (row) { var out = {}; header.forEach(function (c) { out[c] = row[c] === undefined ? '' : row[c]; }); return out; });
+  }
+
   update(name, id, patch) {
     var t = this._load(name);
     var found = t.rows.find(function (r) { return r.obj.id === id; });

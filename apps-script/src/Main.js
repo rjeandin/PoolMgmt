@@ -177,7 +177,7 @@ function buildContext() {
 
 // Sans verrou global : les lectures pures, et les appels IA (longs) qui prennent un verrou court pour leurs compteurs.
 var READ_ONLY_ACTIONS = { getPoolDetails: true, listProducts: true, listEquipmentHistory: true, getAttachment: true, listMembers: true, listMeasurements: true, listJournal: true,
-  aiReadImage: true, aiExpert: true, aiLookup: true, aiTest: true, restartEstimate: true, waterForecast: true, listIopoolPools: true, poolsOverview: true, poolYears: true };
+  aiReadImage: true, aiExpert: true, aiLookup: true, aiTest: true, restartEstimate: true, waterForecast: true, listIopoolPools: true, poolsOverview: true, poolYears: true, treatmentFollowUp: true, consumption: true };
 
 function schemaUpToDate() {
   return props().getProperty('SCHEMA_APPLIED') === String(SCHEMA_VERSION);

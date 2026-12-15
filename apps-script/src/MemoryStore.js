@@ -16,6 +16,10 @@ var MemoryStore = class MemoryStore {
       .filter(function (r) { return r.deleted !== true && (!filter || filter(r)); })
       .map(function (r) { return Object.assign({}, r); });
   }
+  insertMany(name, rows) {
+    var self = this;
+    return rows.map(function (r) { return self.insert(name, r); });
+  }
   insert(name, row) {
     var t = this._table(name);
     var clean = {};
