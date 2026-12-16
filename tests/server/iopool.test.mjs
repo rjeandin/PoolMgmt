@@ -138,11 +138,14 @@ test('conseils iopool : durée de filtration et action requise, e-mail une seule
   io = w.g.getPoolDetails(w.reader, w.p.id).iopool;
   assert.equal(io.action_required, true);
   assert.equal(io.filtration_hours, 6.5);
-  const sent = w.mails.slice(before);
+  w.g.runNotifications(w.as('system'));
+  const sent = w.mails.slice(before).filter((m) => /action à faire/.test(m.subject));
   assert.equal(sent.length, 2); // propriétaire (admin) et utilisateur, pas le lecteur
-  assert.ok(sent.every((m) => /action à faire/.test(m.subject) && m.to !== 'r@gmail.com'));
+  assert.ok(sent.every((m) => m.to !== 'r@gmail.com'));
   w.g.iopoolSync(w.user, w.p.id);
-  assert.equal(w.mails.length, before + 2);
+  w.days(2);
+  w.g.runNotifications(w.as('system'));
+  assert.equal(w.mails.filter((m) => /action à faire/.test(m.subject)).length, 2, 'une seule fois tant qu\'elle reste signalée');
   assert.equal(w.g.poolsOverview(w.owner).find((x) => x.id === w.p.id).iopool_problem, true);
   w.io.action = false;
   w.g.iopoolSync(w.user, w.p.id);

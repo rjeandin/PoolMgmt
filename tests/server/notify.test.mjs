@@ -164,3 +164,15 @@ test('agenda : rappel à l\'heure choisie, piscines coupées absentes', () => {
   w.prefs(w.u, (p) => { p.muted_pools = [w.p.id]; });
   assert.doesNotMatch(w.g.calendarFeed(w.u, token), /BEGIN:VEVENT/);
 });
+
+test('relevé hors plage ancien : pas de répétition chaque jour ; plus de 5 alertes téléphone regroupées', () => {
+  const w = setup();
+  w.prefs(w.u, (p) => { p.alerts.value = { email: false, push: true, mode: 'now', level: 'orange' }; p.quiet_from = null; p.quiet_to = null; });
+  w.measure({ ph: 8.4, orp: 400, cya: 120, ta: 200, ch: 900, phos: 900, cu: 1, fe: 1 });
+  w.run();
+  assert.equal(w.pushes.length, 5);
+  assert.match(w.pushes[4].title, /\d+ autres alertes/);
+  w.days(3);
+  w.run();
+  assert.equal(w.pushes.length, 5, 'le même relevé ne revient pas');
+});

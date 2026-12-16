@@ -20,6 +20,12 @@ Alertes et notifications réglables par chacun. **Le serveur change : Code.gs à
 ### Modifié
 - [server] Le résumé du matin remplace l'ancien e-mail « tâches en retard » ; une sonde iopool muette est signalée aux admins tout de suite (réglable).
 
+### Corrigé (relecture)
+- [server] L'alerte « action iopool » ne part qu'une fois tant qu'elle reste signalée (elle partait deux fois, puis chaque jour).
+- [server] Un relevé hors plage n'est signalé qu'une fois (il revenait chaque jour tant qu'on ne remesurait pas).
+- [server] Une condition qui oscille (chaleur autour du seuil, risque d'algues) ne renvoie plus d'alerte avant le délai choisi ; une évaluation en échec ne fait plus repartir les alertes.
+- [server] Au-delà de 5 alertes téléphone d'un coup, les suivantes sont regroupées dans une notification au lieu d'être perdues.
+
 ## [1.5.0] – 2026-12-16
 
 Saisie hors réseau, rappels conseillés, fiche de saison ; reprend aussi tout le contenu de la 1.4.0 (jamais publiée seule). **Le serveur change : Code.gs à recoller** (schéma 11).

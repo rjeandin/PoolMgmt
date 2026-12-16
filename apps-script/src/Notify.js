@@ -102,7 +102,10 @@ function deliver(ctx, acc, prefs, msgs, digest) {
     try { ctx.mailer.send({ to: acc.email, subject: subject, body: lines.join('\n') }); } catch (e) { console.error('E-mail ' + acc.email + ' : ' + (e && e.message)); }
   }
   if (push.length && acc.ntfy_topic) {
-    var list = digest ? [{ title: 'Résumé du jour (' + push.length + ')', text: push.map(function (m) { return (m.pool ? m.pool + ' : ' : '') + m.title; }).join('\n') }] : push.slice(0, PUSH_PER_RUN);
+    var line = function (m) { return (m.pool ? m.pool + ' : ' : '') + m.title; };
+    var list = digest ? [{ title: 'Résumé du jour (' + push.length + ')', text: push.map(line).join('\n') }]
+      : push.length <= PUSH_PER_RUN ? push
+      : push.slice(0, PUSH_PER_RUN - 1).concat([{ title: (push.length - PUSH_PER_RUN + 1) + ' autres alertes', text: push.slice(PUSH_PER_RUN - 1).map(line).join('\n') }]);
     list.forEach(function (m) {
       try { sendPush(ctx, String(acc.ntfy_topic), (m.pool ? m.pool + ' – ' : '') + m.title, m.text || m.title); } catch (e) { console.error('ntfy : ' + (e && e.message)); }
     });
@@ -200,7 +203,7 @@ function poolConditions(ctx, pool) {
     if (winter || (x.color !== 'orange' && x.color !== 'red')) return;
     var p = PARAM_INDEX[k];
     var label = p ? p[1] : k;
-    out.push({ type: 'value', key: 'value:' + k + ':' + x.taken_at, level: x.color,
+    out.push({ type: 'value', key: 'value:' + k + ':' + x.taken_at, level: x.color, once: true,
       title: label + ' ' + (x.color === 'red' ? 'à corriger' : 'à surveiller') + ' : ' + x.value + (p && p[2] ? ' ' + p[2] : ''),
       text: 'Mesuré le ' + frDay(localDay(new Date(x.taken_at), pool.timezone)) + '. Les conseils et les doses sont sur l\'accueil de la piscine.' });
   });
@@ -210,7 +213,7 @@ function poolConditions(ctx, pool) {
       title: since === null ? 'Aucun relevé enregistré' : 'Pas de relevé depuis ' + since + ' jour(s)', text: 'Pensez à mesurer l\'eau.' });
   }
   var io = iopoolView(ctx, pool);
-  if (io.linked && io.action_required) out.push({ type: 'iopool', key: 'io:action', title: 'iopool signale une action à faire', text: 'Ouvrez l\'application iopool pour le détail, et PoolMgmt pour les conseils et les doses.' });
+  if (io.linked && io.action_required) out.push({ type: 'iopool', key: 'io:action', once: true, title: 'iopool signale une action à faire', text: 'Ouvrez l\'application iopool pour le détail, et PoolMgmt pour les conseils et les doses.' });
   if (io.linked && io.status && io.status !== 'ok') out.push({ type: 'iopool', key: 'io:error', admin: true, title: 'Sonde iopool en erreur', text: io.status });
   else if (io.stale) out.push({ type: 'iopool', key: 'io:stale', admin: true, title: 'Sonde iopool muette', text: 'Aucune nouvelle mesure depuis ' + (io.last_at ? 'le ' + frDay(localDay(new Date(io.last_at), pool.timezone)) : 'l\'association') + ' (sonde en panne ou hors réseau ?).' });
   ctx.store.select('products', function (x) { return x.pool_id === pool.id; }).forEach(function (p) {
@@ -245,9 +248,12 @@ function conditionWanted(c, prefs, role) {
 
 /** Passage horaire (et quotidien) : alertes « tout de suite », attentes de fin de silence, résumé du matin. */
 function runNotifications(ctx) {
-  var conds = {};
+  var conds = {}, failed = {};
   var getConds = function (pool) {
-    if (!conds[pool.id]) { try { conds[pool.id] = poolConditions(ctx, pool); } catch (e) { console.error('Alertes ' + pool.id + ' : ' + (e && e.message)); conds[pool.id] = []; } }
+    if (!conds[pool.id]) {
+      try { conds[pool.id] = poolConditions(ctx, pool); }
+      catch (e) { console.error('Alertes ' + pool.id + ' : ' + (e && e.message)); conds[pool.id] = []; failed[pool.id] = true; }
+    }
     return conds[pool.id];
   };
   var sent = 0;
@@ -272,7 +278,8 @@ function runNotifications(ctx) {
         var msg = { type: c.type, pool: pool.name, pool_id: pool.id, title: c.title, text: c.text };
         if (prefs.alerts[c.type].mode === 'digest') { digest.push(msg); return; }
         var last = st.sent[key] ? Date.parse(st.sent[key]) : 0;
-        if (last && nowMs - last < prefs.cooldown_h * 3600000) return;
+        // « Une fois » (relevé hors plage, action iopool) : pas de répétition tant que la condition dure.
+        if (last && (c.once || nowMs - last < prefs.cooldown_h * 3600000)) return;
         if (quiet) return; // repartira après la plage de silence (la condition est réévaluée)
         now.push(msg);
         st.sent[key] = ctx.now().toISOString();
@@ -288,8 +295,12 @@ function runNotifications(ctx) {
       st.digest = [];
       st.digest_day = today;
     }
-    // On oublie les conditions disparues : si elles reviennent, elles repartent tout de suite.
-    Object.keys(st.sent).forEach(function (k) { if (!active[k]) delete st.sent[k]; });
+    // On oublie une condition disparue une fois le délai passé (une valeur qui oscille ne renvoie pas d'alerte à chaque passage) ;
+    // rien n'est oublié pour une piscine dont l'évaluation a échoué.
+    Object.keys(st.sent).forEach(function (k) {
+      if (active[k] || failed[k.split(':')[0]]) return;
+      if (nowMs - Date.parse(st.sent[k]) >= prefs.cooldown_h * 3600000) delete st.sent[k];
+    });
     var after = JSON.stringify(st);
     if (after !== before) ctx.store.update('accounts', acc.id, { notif_state: after });
   });
