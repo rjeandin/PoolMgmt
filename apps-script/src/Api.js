@@ -31,6 +31,7 @@ var ACTIONS = {
   completeTask: function (ctx, p) { return completeTask(ctx, p.poolId, p.id, { taken_at: p.taken_at, note: p.note }); },
   getCalendarLink: function (ctx, p) { return getCalendarLink(ctx, p && p.renew === true); },
   updatePool: function (ctx, p) { return updatePool(ctx, p.poolId, p); },
+  setRestartProgress: function (ctx, p) { return setRestartProgress(ctx, p.poolId, p); },
   setEquipment: function (ctx, p) { return setEquipment(ctx, p.poolId, p.kind, p); },
   listProducts: function (ctx, p) { return listProducts(ctx, p.poolId); },
   saveProduct: function (ctx, p) { return saveProduct(ctx, p.poolId, p.product); },

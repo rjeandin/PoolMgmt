@@ -69,6 +69,30 @@ function parseJsonField(v) {
   try { return JSON.parse(v); } catch (e) { return null; }
 }
 
+/** Avancement du guide de remise en service : { started: 'AAAA-MM-JJ' | '', done: [identifiants d'étapes] }. */
+function restartProgressView(p) {
+  var v = parseJsonField(p.restart_progress) || {};
+  return { started: typeof v.started === 'string' ? v.started : '', done: Array.isArray(v.done) ? v.done : [] };
+}
+
+/** Coche ou décoche les étapes du guide ; ouvert aux utilisateurs (pas seulement aux admins). */
+function setRestartProgress(ctx, poolId, payload) {
+  requirePoolRole(ctx, poolId, 'user');
+  var p = payload || {};
+  var started = p.started === undefined || p.started === null ? '' : String(p.started);
+  check(started === '' || /^\d{4}-\d{2}-\d{2}$/.test(started), 'Date de début invalide');
+  check(Array.isArray(p.done) && p.done.length <= 60, 'Étapes : liste attendue (60 au plus)');
+  var seen = {};
+  var done = p.done.filter(function (id) {
+    check(typeof id === 'string' && /^[a-z0-9_]{1,40}$/.test(id), 'Identifiant d\'étape invalide');
+    if (seen[id]) return false;
+    seen[id] = true;
+    return true;
+  });
+  var pool = ctx.store.update('pools', poolId, touched(ctx, { restart_progress: started || done.length ? JSON.stringify({ started: started, done: done }) : '' }));
+  return restartProgressView(pool);
+}
+
 function updatePool(ctx, poolId, payload) {
   requirePoolRole(ctx, poolId, 'admin');
   var p = payload || {};
@@ -182,6 +206,7 @@ function getPoolDetails(ctx, poolId) {
       address: p.address || '', latitude: numOrNull(p.latitude), longitude: numOrNull(p.longitude),
       offpeak: parseJsonField(p.offpeak) || [], filtration_min_hours: numOrNull(p.filtration_min_hours),
       pump_power_w: numOrNull(p.pump_power_w), kwh_price: numOrNull(p.kwh_price),
+      restart_progress: restartProgressView(p),
       season_since: String(p.season_since || ''), restart_threshold: restartThreshold(p), restart_alert_days: restartAlertDays(p) },
     iopool: iopoolView(ctx, p),
     last_shock_at: lastShockAt(ctx, poolId),

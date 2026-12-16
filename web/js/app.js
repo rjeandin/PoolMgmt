@@ -15,6 +15,8 @@ import { settingsView } from './views/settings.js';
 import { measureView } from './views/measure.js';
 import { stockView } from './views/stock.js';
 import { quickView } from './views/quick.js';
+import { restartView } from './views/restart.js';
+import { searchView } from './views/search.js';
 import { historyView } from './views/history.js';
 import { journalView, treatmentView, maintenanceView } from './views/journal.js';
 
@@ -23,7 +25,7 @@ const main = document.getElementById('app');
 const nav = document.getElementById('nav');
 const tabbar = document.getElementById('tabbar');
 const poolHead = document.getElementById('pool-head');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView, stock: stockView, quick: quickView };
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView, stock: stockView, quick: quickView, restart: restartView, search: searchView };
 
 const app = {
   state: { me: null },
@@ -90,7 +92,7 @@ const app = {
 
 // Onglet actif selon l'écran affiché.
 const TAB_OF = { pool: 'pool', settings: 'settings', members: 'settings', measure: 'add', treatment: 'add', maintenance: 'add', quick: 'add',
-  history: 'history', journal: 'history', stock: 'stock' };
+  history: 'history', journal: 'history', stock: 'stock', restart: 'pool' };
 const NO_TABBAR = ['login', 'access', 'pools'];
 
 app.logout = async () => { await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); };
@@ -114,8 +116,9 @@ function renderNav() {
   if (nav.hidden) mount(nav, html``);
   else if (withTabs) {
     // Réglages de l'application (texte, agenda, admin, autres piscines, déconnexion) : icône ⚙.
-    mount(nav, html`<button data-on="click:more" aria-label="Réglages de l'application" ${view === 'more' || view === 'about' || view === 'admin' ? html`aria-current="page"` : ''}>${icon('gear', 18)}</button>`);
-    bind(nav, { more: () => app.go('more', { poolId: app.state.poolId }) });
+    mount(nav, html`<button data-on="click:search" aria-label="Rechercher dans l'application" ${view === 'search' ? html`aria-current="page"` : ''}>${icon('search', 18)}</button>
+      <button data-on="click:more" aria-label="Réglages de l'application" ${view === 'more' || view === 'about' || view === 'admin' ? html`aria-current="page"` : ''}>${icon('gear', 18)}</button>`);
+    bind(nav, { search: () => app.go('search', { poolId: app.state.poolId }), more: () => app.go('more', { poolId: app.state.poolId }) });
   } else {
     mount(nav, html`${me.isOwner && approved ? html`<button data-on="click:admin">Admin</button>` : ''}
       <button data-on="click:about" aria-label="Réglages et aide">${icon('gear', 18)}</button>

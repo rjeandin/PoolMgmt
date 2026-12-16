@@ -484,7 +484,7 @@ test('(v) settings: find the commune, then save off-peak hours', async () => {
     body: JSON.stringify({ results: [{ name: 'Lyon', postcodes: ['69001'], admin1: 'Auvergne-Rhône-Alpes', country: 'France', latitude: 45.748457, longitude: 4.84671 }] }) }));
   await openSettings(page, 'Bassin');
   await page.getByLabel('Commune').fill('Lyon');
-  await page.getByRole('button', { name: 'Rechercher' }).click();
+  await page.getByRole('button', { name: 'Rechercher', exact: true }).click();
   await page.getByRole('button', { name: /Lyon, 69001/ }).click();
   for (let i = 0; i < 30 && !calls.some((c) => c.action === 'updatePool' && c.payload.location); i++) await page.waitForTimeout(100);
   assert.deepEqual(calls.find((c) => c.action === 'updatePool' && c.payload.location).payload.location,
@@ -948,5 +948,37 @@ test('(aj) v1.2: quick entry, follow-up card, CSV import preview and send, consu
   await page.getByRole('tab', { name: 'Consommation et coûts' }).click();
   await page.getByText('135 kWh par mois').waitFor();
   assert.match(await page.locator('#panel').textContent(), /3,75 €/);
+  await page.close();
+});
+
+test('(ak) v1.3: search finds a setting from the header; restart guide ticks steps and pre-fills treatments', async () => {
+  let progress = { started: '', done: [] };
+  const api = dashApi('admin', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('admin', { season_state: 'restart', restart_threshold: 12, restart_progress: progress }), ...DASH, regime: 'chlorine_liquid' });
+    if (req.action === 'setRestartProgress') { progress = { started: req.payload.started, done: req.payload.done }; return okData(progress); }
+    if (req.action === 'restartEstimate') return okData({ status: 'reached', threshold: 12, last: { value: 13, day: '2026-12-14' } });
+    return null;
+  });
+  const { page, calls } = await open(api);
+  // Recherche : loupe de l'en-tête, mot avec accent et pluriel.
+  await page.getByRole('button', { name: 'Rechercher dans l\'application' }).click();
+  await page.getByLabel('Que cherchez-vous ?').fill('bâches');
+  await page.locator('#s-res').getByRole('button', { name: 'Équipements et traitement' }).first().waitFor();
+  await page.getByLabel('Que cherchez-vous ?').press('Enter');
+  await page.getByRole('heading', { name: /Équipements/ }).first().waitFor();
+  // Guide : depuis la carte de saison de l'accueil.
+  await page.locator('#tabbar').getByRole('button', { name: 'Accueil' }).click();
+  await page.getByRole('button', { name: 'Guide de remise en service' }).click();
+  await page.getByRole('heading', { name: 'Remise en service' }).waitFor();
+  await page.getByLabel('Retirer et nettoyer la bâche').check();
+  const [s] = await waitCall(page, calls, 'setRestartProgress');
+  assert.deepEqual(s.payload.done, ['cover']);
+  assert.match(s.payload.started, /^\d{4}-\d{2}-\d{2}$/);
+  await page.getByText(/1\s*étape\(s\) sur/).waitFor();
+  // pH à 7,9 : la correction est pré-remplie dans la saisie du traitement, motif « remise en route ».
+  const ph = page.locator('.restart-steps li', { hasText: 'pH trop haut' });
+  await ph.getByRole('button', { name: 'Noter ce traitement' }).click();
+  await page.getByRole('heading', { name: /traitement/i }).first().waitFor();
+  assert.equal(await page.locator('#t-reason').inputValue(), 'restart');
   await page.close();
 });

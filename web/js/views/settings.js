@@ -185,6 +185,7 @@ const RENDER = {
       </section>
       <section class="card"><h2>Remise en service</h2>
         <p class="muted">Pendant l'hivernage, l'accueil estime la date où l'eau atteindra ce seuil, d'après vos relevés de température et la météo.</p>
+        <p><button type="button" class="secondary small" data-on="click:guide">Ouvrir le guide de remise en service</button></p>
         <form data-on="submit:restart">
           <label for="rs-th">Seuil de température (°C)</label><input id="rs-th" inputmode="decimal" value="${String(pool.restart_threshold ?? 12).replace('.', ',')}" ${ctx.admin ? '' : 'disabled'}>
           <label for="rs-days">Alerte par e-mail, jours avant la date estimée (0 = aucune)</label><input id="rs-days" inputmode="numeric" value="${pool.restart_alert_days ?? 14}" ${ctx.admin ? '' : 'disabled'}>
@@ -325,6 +326,7 @@ const RENDER = {
         const season_date = day && day !== todayIso ? new Date(`${day}T12:00:00`).toISOString() : undefined;
         try { await ctx.app.api.call('updatePool', { poolId: ctx.poolId, season_state: to, season_date, season_note }); await ctx.app.boot(ctx.poolId, false); ctx.reload(); } catch (x) { fail(ctx)(x); }
       },
+      guide() { ctx.app.go('restart', { poolId: ctx.poolId }); },
       async restart() {
         const th = parseNum(root.querySelector('#rs-th').value), days = parseNum(root.querySelector('#rs-days').value);
         if (!Number.isFinite(th) || !Number.isFinite(days)) return showError(ctx.el, 'Nombre attendu');

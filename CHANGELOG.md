@@ -6,6 +6,16 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.3.0] – 2026-12-16
+
+Remise en service guidée et recherche dans l'application. **Le serveur change : Code.gs à recoller** (schéma 10).
+
+### Ajouté
+- [web] **Remise en service guidée** : plan jour par jour (préparation, remise en route, équilibrage, choc, contrôle, retour à la normale), doses calculées pour le volume et le type de traitement, corrections tirées de la dernière analyse, étapes selon les équipements ; « Noter ce traitement » pré-rempli (motif « Remise en route »). Accès : carte Remise en service de l'accueil, Piscine → Saison, recherche.
+- [web] **Recherche** (loupe de l'en-tête) : trouve l'écran ou le réglage à partir de mots-clés, sans tenir compte des accents ni des pluriels ; produits et tâches trouvés par leur nom ; résultats filtrés selon le rôle.
+- [server] `setRestartProgress` : étapes cochées, ouvert aux utilisateurs (pas aux lecteurs) ; avancement renvoyé dans les détails de la piscine.
+- [schema] 10 : colonne `restart_progress` sur les piscines.
+
 ## [1.2.0] – 2026-12-15
 
 Import de relevés, saisie rapide, suivi après traitement, consommation et coûts. **Le serveur change : Code.gs à recoller** (schéma 9).

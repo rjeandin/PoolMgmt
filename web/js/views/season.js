@@ -17,7 +17,7 @@ function body(r, canWrite) {
   if (r.status === 'no_reading') return html`<p>Relevez la température de l'eau pour estimer la date où elle atteindra ${th} °C.</p>
     ${canWrite ? html`<button data-on="click:measure">+ Relevé de température</button>` : ''}`;
   const last = r.last ? html`<p class="muted">Dernier relevé : <strong>${fr(r.last.value)} °C</strong> le ${shortDay(r.last.day)}.</p>` : '';
-  if (r.status === 'reached') return html`<p class="restart-date">✅ ${th} °C atteints</p>${last}<p>La remise en route peut commencer (liste de contrôle : Plus → Paramètres → Saison).</p>`;
+  if (r.status === 'reached') return html`<p class="restart-date">✅ ${th} °C atteints</p>${last}<p>La remise en route peut commencer : suivez le guide jour par jour.</p>`;
   const cfg = r.config ? `${SHELTER[r.config.shelter] || r.config.shelter}, ${COVER[r.config.cover] || r.config.cover}` : '';
   const model = r.model && r.model.calibrated
     ? `Modèle recalé sur vos relevés (${r.model.n} écarts, erreur moyenne ${fr(r.model.rmse)} °C) ; ${cfg}.`
@@ -39,9 +39,11 @@ export async function seasonCard(root, app, poolId, d, canWrite) {
     d.equipment?.shelter?.subtype, d.equipment?.cover?.subtype]);
   const key = `pm.restart.${poolId}`;
   const draw = (inner) => {
+    const pr = d.pool?.restart_progress;
     mount(root, html`<section class="card"><h2>Remise en service</h2>${inner}
+      <div class="row"><button class="${d.pool?.season_state === 'restart' || pr?.done?.length ? '' : 'secondary'} small" data-on="click:guide">${pr?.done?.length ? `Guide de remise en service (${pr.done.length} étape(s) faite(s))` : 'Guide de remise en service'}</button></div>
       ${d.pool?.restart_alert_days ? html`<p class="muted small">Alerte par e-mail ${d.pool.restart_alert_days} jours avant la date estimée (réglable dans Paramètres).</p>` : ''}</section>`);
-    bind(root, { measure: () => app.go('measure', { poolId }) });
+    bind(root, { measure: () => app.go('measure', { poolId }), guide: () => app.go('restart', { poolId }) });
   };
   try {
     const hit = JSON.parse(sessionStorage.getItem(key) || 'null');

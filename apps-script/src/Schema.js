@@ -40,6 +40,7 @@ var PRODUCT_COLUMNS_V8 = ['stock_qty', 'stock_unit', 'stock_alert'];
 var PRODUCT_COLUMNS_V9 = ['unit_price'];
 // Électricité de la filtration : puissance de la pompe (W), prix du kWh (€).
 var POOL_COLUMNS_V9 = ['pump_power_w', 'kwh_price'];
+var POOL_COLUMNS_V10 = ['restart_progress'];
 // Schéma 5 : localisation (météo) et filtration
 var POOL_COLUMNS_V5 = ['address', 'latitude', 'longitude', 'offpeak', 'filtration_min_hours'];
 // Schéma 7 : saisons (date, seuil et alerte de remise en service) et iopool
@@ -110,6 +111,12 @@ var MIGRATIONS = [
     run: function (store) {
       store.ensureTable('products', TABLES.products.concat(PRODUCT_COLUMNS_V8, PRODUCT_COLUMNS_V9));
       store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2, POOL_COLUMNS_V5, POOL_COLUMNS_V7, POOL_COLUMNS_V9));
+    },
+  },
+  {
+    to: 10,
+    run: function (store) {
+      store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2, POOL_COLUMNS_V5, POOL_COLUMNS_V7, POOL_COLUMNS_V9, POOL_COLUMNS_V10));
     },
   },
 ];

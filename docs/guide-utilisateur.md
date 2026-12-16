@@ -39,6 +39,8 @@ Dans une piscine, une **barre d'onglets** reste en bas de l'écran :
 | **Historique** | Mesures (tableau, courbes, export), Traitements et entretien, Calendrier coloré de la saison. |
 | **Stock** | Quantités de produits, stock bas, réapprovisionnement ; **Consommation et coûts**. |
 
+La **loupe** 🔍 en haut à droite ouvre la **recherche** : tapez un ou deux mots (« bâche », « heures creuses », « inviter », « iopool », « taille du texte »…) et touchez le résultat pour aller directement au bon écran ou au bon réglage. Les accents et les pluriels sont ignorés ; les produits et les tâches de la piscine sont aussi trouvés par leur nom.
+
 L'icône ⚙ en haut à droite ouvre les **réglages de l'application** : Mes piscines (changer, créer), affichage, agenda et aide, Admin (propriétaire), déconnexion. Avec plusieurs piscines, touchez aussi leur nom en haut de l'écran pour en changer.
 
 ## Accueil d'une piscine
@@ -152,6 +154,21 @@ L'onglet **Piscine** affiche la fiche du bassin puis les rubriques ; chacune s'o
 | Remise en route | Comme en service, 24 à 48 h en continu après le choc | Tâches « en saison » |
 
 Pendant l'hivernage, relevez la température de l'eau toutes les semaines environ : l'estimation de la date de remise en service se cale sur vos relevés dès le troisième. Un e-mail prévient 14 jours avant la date estimée (réglable), puis le jour où un relevé dépasse le seuil.
+
+## Remise en service guidée
+
+Quand l'eau approche du seuil (12 °C par défaut), ouvrez le **guide de remise en service** depuis la carte « Remise en service » de l'accueil, depuis **Piscine → Saison**, ou en cherchant « printemps ». Il déroule le plan jour par jour :
+
+| Quand | Étapes |
+|---|---|
+| Avant de commencer | Température de l'eau, produits à acheter |
+| Jour 1 | Bâche, niveau d'eau, remise en eau et purge du bloc de filtration, nettoyage, filtration en continu, analyse complète |
+| Jour 1 à 2 | TAC, puis pH, phosphates (et stabilisant trop haut en traitement non stabilisé), d'après la dernière analyse |
+| Jour 2 | Traitement choc le soir, dose calculée pour le volume et le type de traitement |
+| Jour 3 à 4 | Contrôle, régulation du pH (si équipée), sonde iopool |
+| Jour 5 à 7 | Filtration normale, pompe à chaleur et robot (si équipés), traitement d'entretien, passage « En service » |
+
+Les doses se recalculent après chaque mesure ; **Noter ce traitement** pré-remplit la saisie (motif « Remise en route »). Les étapes cochées sont partagées entre les membres ; les lecteurs voient l'avancement sans pouvoir cocher.
 
 ## Réglages personnels (⚙ → Affichage, agenda et aide)
 

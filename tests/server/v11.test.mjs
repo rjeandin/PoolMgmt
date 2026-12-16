@@ -98,7 +98,7 @@ test('migration 8 adds stock columns and only the missing chlorine products to a
   s.setMeta('schema_version', '7');
   s.insert('pools', { id: 'p1', name: 'Ancienne', volume_m3: 48, deleted: false });
   s.insert('products', { id: 'x1', pool_id: 'p1', category: 'chlorine_shock', form: 'powder', name: 'Mon dichlore', deleted: false });
-  assert.equal(JSON.stringify([...g.migrate(s, ctx).ran]), '[8,9]');
+  assert.equal(JSON.stringify([...g.migrate(s, ctx).ran]), '[8,9,10]');
   const cats = s.select('products', (p) => p.pool_id === 'p1').map((p) => p.category);
   assert.equal(cats.filter((c) => c === 'chlorine_shock').length, 1);
   // Un produit supprimé par l'admin (pH+ ici, absent du magasin v7) ne revient pas : seuls les deux chlores nouveaux sont ajoutés.
@@ -106,7 +106,7 @@ test('migration 8 adds stock columns and only the missing chlorine products to a
   assert.equal(cats.length, 3);
   assert.ok(cats.includes('chlorine_liquid') && cats.includes('chlorine_calhypo'));
   assert.ok(s.tables.products.columns.includes('stock_alert'));
-  assert.equal(store.getMeta('schema_version'), '9');
+  assert.equal(store.getMeta('schema_version'), '10');
 });
 
 test('pool details give the date of the last shock treatment', () => {
