@@ -104,8 +104,10 @@ function linkIopool(ctx, poolId, iopoolId) {
   if (!found) throw new AppError('NOT_FOUND', 'Bassin iopool introuvable');
   // Même bassin qu'avant : on garde l'horodatage de la dernière mesure importée (pas de doublon).
   var prev = getPool(ctx, poolId);
-  var lastAt = prev.iopool_id === found.id ? String(prev.iopool_last_at || '') : '';
-  ctx.store.update('pools', poolId, touched(ctx, { iopool_id: found.id, iopool_title: found.title, iopool_mode: found.mode, iopool_status: '', iopool_last_at: lastAt, iopool_action: '', iopool_filtration: '' }));
+  var same = prev.iopool_id === found.id;
+  var lastAt = same ? String(prev.iopool_last_at || '') : '';
+  ctx.store.update('pools', poolId, touched(ctx, { iopool_id: found.id, iopool_title: found.title, iopool_mode: found.mode, iopool_status: '', iopool_last_at: lastAt,
+    iopool_action: same ? prev.iopool_action : '', iopool_filtration: same ? prev.iopool_filtration : '' }));
   audit(ctx, 'iopool.link', poolId, found.id);
   importIopool(ctx, getPool(ctx, poolId), found);
   return iopoolView(ctx, getPool(ctx, poolId));
@@ -127,6 +129,8 @@ function importIopool(ctx, pool, known) {
   var patch = { iopool_mode: x.mode, iopool_status: 'ok', iopool_action: x.action ? 'true' : '', iopool_filtration: x.filtration === null ? '' : x.filtration };
   // iopool signale une action à faire : un e-mail aux membres qui peuvent agir, une seule fois tant qu'elle reste signalée.
   if (x.action && !wasAction) {
+    // Enregistré avant l'envoi : si la suite échoue, l'e-mail ne repart pas à l'heure suivante.
+    ctx.store.update('pools', pool.id, touched(ctx, { iopool_action: 'true' }));
     try {
       poolRecipients(ctx, pool).forEach(function (to) {
         ctx.mailer.send({ to: to, subject: 'PoolMgmt – iopool signale une action à faire (' + pool.name + ')',

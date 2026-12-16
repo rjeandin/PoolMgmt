@@ -47,7 +47,7 @@ const app = {
     // Barre de progression en haut de l'écran tant qu'une requête est en cours.
     onBusy: (n) => document.documentElement.classList.toggle('busy', n > 0),
     // Saisies sans réseau : gardées sur l'appareil (voir offline.js).
-    queue: { add: (action, payload) => offlineQueue.add(action, payload) },
+    queue: { add: (action, payload) => offlineQueue.add(action, payload), pending: () => offlineQueue.pending(), flush: () => flushQueue() },
     queueable: QUEUEABLE,
   }),
 
@@ -79,7 +79,8 @@ const app = {
     }
     renderFooter();
     renderNav(); // nom de la piscine à jour après un renommage
-    if (offlineQueue.pending()) offlineQueue.flush();
+    if (app.state.me?.email) localStorage.setItem('pm.lastUser', app.state.me.email);
+    if (offlineQueue.pending()) flushQueue(); else offlineQueue.refresh();
     if (!navigate) return;
     const me = app.state.me;
     if (!me.account || me.account.state !== 'approved') return app.go('access');
@@ -102,7 +103,7 @@ const TAB_OF = { pool: 'pool', settings: 'settings', members: 'settings', measur
   history: 'history', journal: 'history', stock: 'stock', restart: 'pool', report: 'history' };
 const NO_TABBAR = ['login', 'access', 'pools'];
 
-app.logout = async () => { await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); };
+app.logout = async () => { localStorage.removeItem('pm.lastUser'); await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); };
 
 /** En-tête (piscine courante) et barre d'onglets du bas ; menu du haut seulement hors piscine. */
 function renderNav() {
@@ -169,15 +170,21 @@ const queueBanner = document.getElementById('queue-banner');
 const offlineQueue = createQueue({
   storage: localStorage,
   send: (action, payload) => app.api.send(action, payload),
+  // Chaque saisie gardée n'est renvoyée que pour la personne qui l'a faite.
+  user: () => app.state.me?.email || localStorage.getItem('pm.lastUser') || '',
   onChange: ({ pending, failed }) => {
     queueBanner.hidden = !pending && !failed.length;
     mount(queueBanner, html`${pending ? html`<span>📶 ${pending} saisie(s) en attente d'envoi, gardée(s) sur cet appareil.</span><button data-on="click:flush">Envoyer maintenant</button>` : ''}
       ${failed.length ? html`<span>${failed.length} saisie(s) refusée(s) par le serveur : ${failed.map((f) => f.message).join(' ; ')}</span><button data-on="click:ok">OK</button>` : ''}`);
-    bind(queueBanner, { flush: () => offlineQueue.flush(), ok: () => offlineQueue.clearFailed() });
+    bind(queueBanner, { flush: () => flushQueue(), ok: () => offlineQueue.clearFailed() });
   },
 });
-window.addEventListener('online', () => { if (offlineQueue.pending() && getToken()) offlineQueue.flush(); });
-setInterval(() => { if (offlineQueue.pending() && getToken() && navigator.onLine !== false) offlineQueue.flush(); }, 60000);
+/** Vide la file ; les écrans relisent ensuite le serveur (les saisies envoyées y figurent). */
+function flushQueue() {
+  return offlineQueue.flush().then((n) => { if (n) app.api.clearCache(); return n; }, () => 0);
+}
+window.addEventListener('online', () => { if (offlineQueue.pending() && getToken()) flushQueue(); });
+setInterval(() => { if (offlineQueue.pending() && getToken() && navigator.onLine !== false) flushQueue(); }, 60000);
 
 async function start() {
   // Réseau d'abord, copie locale en secours : la page s'ouvre même avec un réseau faible au bord du bassin.

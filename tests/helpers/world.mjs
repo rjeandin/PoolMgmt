@@ -21,6 +21,7 @@ export function world(start = '2026-12-14T10:00:00Z') {
     now: () => new Date(clock.t),
     uuid: () => g.uuid(),
     mailer: { send: (m) => mails.push(m) },
+    cache: (() => { const m = new Map(); return { get: (k) => (m.has(k) ? m.get(k) : null), put: (k, v) => m.set(k, v) }; })(),
     config: { ownerEmail: OWNER, appUrl: 'https://app.example', clientId: 'client-1' },
     backup: () => {},
     sheets: {

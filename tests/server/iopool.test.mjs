@@ -148,3 +148,13 @@ test('conseils iopool : durée de filtration et action requise, e-mail une seule
   w.g.iopoolSync(w.user, w.p.id);
   assert.equal(w.g.getPoolDetails(w.reader, w.p.id).iopool.action_required, false);
 });
+
+test('iopool : ré-associer le même bassin ne renvoie pas l\'e-mail d\'action', () => {
+  const w = setup();
+  w.g.setIopoolKey(w.owner, w.p.id, KEY);
+  w.io.action = true;
+  w.g.linkIopool(w.owner, w.p.id, 'io-1');
+  const n = w.mails.length;
+  w.g.linkIopool(w.owner, w.p.id, 'io-1');
+  assert.equal(w.mails.length, n);
+});

@@ -99,13 +99,24 @@ function handle(request, ctx, deps) {
     var fn = Object.prototype.hasOwnProperty.call(ACTIONS, req.action) ? ACTIONS[req.action] : null;
     if (!fn) throw new AppError('VALIDATION', 'Action inconnue');
     requireApproved(ctx);
-    return ok(scrubSecrets(fn(ctx, payload)));
+    // Saisie renvoyée (réseau coupé après l'enregistrement, file hors réseau) : même identifiant, même réponse, pas de doublon.
+    var rid = IDEMPOTENT_ACTIONS[req.action] && payload && typeof payload.request_id === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(payload.request_id)
+      ? 'req:' + who.email + ':' + req.action + ':' + payload.request_id : '';
+    if (rid && ctx.cache) {
+      var seen = ctx.cache.get(rid);
+      if (seen) { try { return ok(JSON.parse(seen)); } catch (e2) { /* recalcul */ } }
+    }
+    var data = scrubSecrets(fn(ctx, payload));
+    if (rid && ctx.cache) { try { ctx.cache.put(rid, JSON.stringify(data === undefined ? null : data), 21600); } catch (e3) { /* trop gros */ } }
+    return ok(data);
   } catch (e) {
     if (e && e.name === 'AppError') return { ok: false, error: { code: e.code, message: e.message }, serverVersion: APP_VERSION };
     console.error(e && e.stack ? e.stack : e);
     return { ok: false, error: { code: 'INTERNAL', message: 'Erreur interne' }, serverVersion: APP_VERSION };
   }
 }
+
+var IDEMPOTENT_ACTIONS = { addMeasurement: true, addTreatment: true, addMaintenance: true, completeTask: true };
 
 function ok(data) {
   return { ok: true, data: data === undefined ? null : data, serverVersion: APP_VERSION };

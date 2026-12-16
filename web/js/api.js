@@ -1,4 +1,5 @@
 import { APP_VERSION } from './version.js';
+import { requestId } from './offline.js';
 
 export class ApiError extends Error {
   constructor(code, message) {
@@ -30,6 +31,7 @@ export function createApi({ url, fetchImpl = (...a) => fetch(...a), getToken, on
     } finally {
       onBusy(--pending);
     }
+    if (!res || typeof res !== 'object') throw new ApiError('NETWORK', 'Réponse illisible');
     if (res.serverVersion) api.serverVersion = res.serverVersion;
     if (res.ok) return res.data;
     const err = new ApiError(res.error?.code || 'INTERNAL', res.error?.message);
@@ -50,7 +52,11 @@ export function createApi({ url, fetchImpl = (...a) => fetch(...a), getToken, on
         if (action !== 'me' && action !== 'version') cache.forEach((e) => { e.at = -Infinity; });
         // Pas de réseau : la saisie attend sur l'appareil (si une file est branchée).
         if (queue && queueable.includes(action)) {
-          return send(action, payload).catch((e) => { if (e.code === 'NETWORK') return queue.add(action, payload); throw e; });
+          // Identifiant de saisie : si la réponse se perd après l'enregistrement, le renvoi ne crée pas de doublon.
+          const p = { ...(payload || {}), request_id: (payload && payload.request_id) || requestId() };
+          // Des saisies attendent déjà : celle-ci passe derrière elles, pour garder l'ordre.
+          if (queue.pending()) { const r = queue.add(action, p); queue.flush(); return Promise.resolve(r); }
+          return send(action, p).catch((e) => { if (e.code === 'NETWORK') return queue.add(action, p); throw e; });
         }
         return send(action, payload);
       }

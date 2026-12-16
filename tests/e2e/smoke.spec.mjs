@@ -419,7 +419,9 @@ test('(s) an overdue task is shown and can be marked done', async () => {
   await page.locator('ul.tasks li.st-overdue').waitFor();
   await page.getByRole('button', { name: 'Fait : Lavage du filtre' }).click();
   const [c] = await waitCall(page, calls, 'completeTask');
-  assert.deepEqual(c.payload, { poolId: 'p1', id: 't1' });
+  assert.equal(c.payload.poolId, 'p1');
+  assert.equal(c.payload.id, 't1');
+  assert.ok(c.payload.request_id);
   await page.close();
 });
 

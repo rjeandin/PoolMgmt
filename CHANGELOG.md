@@ -18,6 +18,11 @@ Saisie hors réseau, rappels conseillés, fiche de saison ; reprend aussi tout l
 - [server] `seasonReport` : bilan d'une année (statistiques par mesure, jours verts/orange/rouges, traitements, entretien, consommation).
 - [web] Historique → **Fiche de saison** : bilan imprimable ou enregistrable en PDF.
 
+### Corrigé (relecture)
+- [web] File hors réseau : une erreur passagère (serveur occupé, mise à jour requise) ne supprime plus les saisies en attente ; elles gardent l'heure où elles ont été faites ; elles ne sont renvoyées que pour leur auteur ; une nouvelle saisie passe derrière celles qui attendent ; un seul onglet vide la file à la fois.
+- [server] Une saisie renvoyée avec le même identifiant (réponse perdue après l'enregistrement) n'est enregistrée qu'une fois.
+- [server] iopool : l'e-mail « action à faire » ne repart plus si l'import échoue ensuite, ni quand on ré-associe le même bassin.
+
 ## [1.4.0] – 2026-12-16
 
 Accueil selon la saison et personnalisable, onglet Piscine en groupes, conseils iopool. Publiée avec la 1.5.0.

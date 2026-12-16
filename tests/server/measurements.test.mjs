@@ -140,3 +140,13 @@ test('a measurement may be only a dated photo; with neither value nor photo it i
   assert.equal(Object.keys(rows[0].values).length, 0);
   assert.throws(() => g.addMeasurement(u, p.id, { source: 'manual', values: {} }), codeIs('VALIDATION'));
 });
+
+test('a resent entry with the same request_id is recorded once', async () => {
+  const { owner, p, ...w } = setup();
+  const req = { action: 'addMeasurement', clientVersion: w.g.APP_VERSION, payload: { poolId: p.id, request_id: 'abc-123456', measurement: { source: 'manual', values: { ph: 7.2 } } } };
+  const r1 = w.g.handle(req, owner, { verify: () => ({ email: OWNER }) });
+  const r2 = w.g.handle(req, owner, { verify: () => ({ email: OWNER }) });
+  assert.ok(r1.ok && r2.ok);
+  assert.equal(JSON.stringify(r2.data), JSON.stringify(r1.data));
+  assert.equal(w.g.listMeasurements(owner, p.id, {}).length, 1);
+});

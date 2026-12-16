@@ -125,3 +125,48 @@ test('offline: a read falls back to the last known answer', async () => {
   api.clearCache();
   await assert.rejects(api.call('getPoolDetails', { poolId: 'p' }), (e) => e.code === 'NETWORK');
 });
+
+test('offline: passing server errors keep the entry; date, request id and author are kept', async () => {
+  const { createQueue, QUEUEABLE } = await import('../../web/js/offline.js');
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  let mode = 'offline';
+  let who = 'a@gmail.com';
+  const bodies = [];
+  const fetchImpl = async (url, o) => {
+    if (mode === 'offline') throw new TypeError('Failed to fetch');
+    const b = JSON.parse(o.body);
+    bodies.push(b);
+    if (mode === 'busy') return { json: async () => ({ ok: false, error: { code: 'INTERNAL', message: 'Serveur occupé' } }) };
+    if (mode === 'update') return { json: async () => ({ ok: false, error: { code: 'UPDATE_REQUIRED' } }) };
+    return { json: async () => ({ ok: true, data: { id: 'x' } }) };
+  };
+  let api;
+  const queue = createQueue({ storage, send: (a, p) => api.send(a, p), user: () => who, now: () => Date.parse('2026-12-16T08:00:00Z'), locks: null });
+  api = createApi({ url: 'https://srv', fetchImpl, getToken: () => 'tok', queue, queueable: QUEUEABLE });
+  await api.call('addMeasurement', { poolId: 'p', measurement: { values: { ph: 7.2 } } });
+  await api.call('completeTask', { poolId: 'p', id: 't1' });
+  const q = JSON.parse(store.get('pm.queue'));
+  assert.equal(q[0].payload.measurement.taken_at, '2026-12-16T08:00:00.000Z');
+  assert.equal(q[1].payload.taken_at, '2026-12-16T08:00:00.000Z');
+  assert.ok(q[0].payload.request_id && q[0].payload.request_id !== q[1].payload.request_id);
+  mode = 'busy';
+  assert.equal(await queue.flush(), 0);
+  mode = 'update';
+  assert.equal(await queue.flush(), 0);
+  assert.equal(queue.pending(), 2); // rien de perdu
+  // Une autre personne sur le même appareil n'envoie pas les saisies de la première.
+  who = 'b@gmail.com';
+  mode = 'ok';
+  bodies.length = 0;
+  assert.equal(queue.pending(), 0);
+  assert.equal(await queue.flush(), 0);
+  assert.equal(bodies.length, 0);
+  who = 'a@gmail.com';
+  // En ligne avec des saisies en attente : la nouvelle passe derrière elles.
+  await api.call('addMaintenance', { poolId: 'p', maintenance: { type: 'filter_wash' } });
+  await queue.flush();
+  assert.equal(JSON.stringify(bodies.map((b) => b.action)), JSON.stringify(['addMeasurement', 'completeTask', 'addMaintenance']));
+  assert.equal(bodies[0].payload.request_id, q[0].payload.request_id);
+  assert.equal(queue.pending(), 0);
+});
