@@ -78,3 +78,50 @@ test('onBusy reports pending requests', async () => {
   await api.call('me');
   assert.deepEqual(seen, [1, 0]);
 });
+
+test('offline: a write that fails for lack of network is queued, then sent in order when back online', async () => {
+  const { createQueue, QUEUEABLE } = await import('../../web/js/offline.js');
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  let online = false;
+  const sent = [];
+  const states = [];
+  const fetchImpl = async (url, o) => {
+    if (!online) throw new TypeError('Failed to fetch');
+    const b = JSON.parse(o.body);
+    sent.push(b.action);
+    if (b.payload?.bad) return { json: async () => ({ ok: false, error: { code: 'VALIDATION', message: 'Valeur refusée' } }) };
+    return { json: async () => ({ ok: true, data: { id: 'x' } }) };
+  };
+  let api;
+  const queue = createQueue({ storage, send: (a, p) => api.send(a, p), onChange: (s) => states.push(s) });
+  api = createApi({ url: 'https://srv', fetchImpl, getToken: () => 'tok', queue, queueable: QUEUEABLE });
+  const r = await api.call('addTreatment', { poolId: 'p', treatment: { product_id: 'a', quantity: 1, unit: 'L' } });
+  assert.equal(r.queued, true);
+  assert.equal(r.saved, true);
+  await api.call('addMeasurement', { poolId: 'p', measurement: { values: { ph: 7.2 } }, bad: true });
+  await api.call('addMaintenance', { poolId: 'p', maintenance: { type: 'filter_wash' } });
+  await assert.rejects(api.call('updatePool', { poolId: 'p', name: 'x' }), (e) => e.code === 'NETWORK');
+  assert.equal(queue.pending(), 3);
+  assert.equal(JSON.parse(store.get('pm.queue'))[0].payload.treatment.confirm, true);
+  assert.equal(await queue.flush(), 0); // toujours hors ligne : rien ne part, rien n'est perdu
+  assert.equal(queue.pending(), 3);
+  online = true;
+  assert.equal(await queue.flush(), 2);
+  assert.equal(JSON.stringify(sent), JSON.stringify(['addTreatment', 'addMeasurement', 'addMaintenance']));
+  assert.equal(queue.pending(), 0);
+  assert.equal(states.at(-1).failed[0].message, 'Valeur refusée');
+});
+
+test('offline: a read falls back to the last known answer', async () => {
+  let online = true;
+  const fetchImpl = async () => { if (!online) throw new TypeError('Failed to fetch'); return { json: async () => ({ ok: true, data: { n: 1 } }) }; };
+  let t = 0;
+  const api = createApi({ url: 'https://srv', fetchImpl, getToken: () => 'tok', now: () => t });
+  assert.equal((await api.call('getPoolDetails', { poolId: 'p' })).n, 1);
+  online = false;
+  t = 10 * 60000; // cache périmé
+  assert.equal((await api.call('getPoolDetails', { poolId: 'p' })).n, 1);
+  api.clearCache();
+  await assert.rejects(api.call('getPoolDetails', { poolId: 'p' }), (e) => e.code === 'NETWORK');
+});

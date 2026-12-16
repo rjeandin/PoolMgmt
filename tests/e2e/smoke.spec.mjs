@@ -37,7 +37,9 @@ const FAKE_GIS = `window.google = { accounts: { id: {
 
 /** Ouvre la page ; `api(req)` répond aux appels du serveur simulé. */
 async function open(api, { loggedIn = true } = {}) {
-  const page = await browser.newPage();
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  page.on('close', () => context.close().catch(() => {}));
   page.setDefaultTimeout(4000);
   const calls = [];
   await page.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const API_URL='${API}'; export const GOOGLE_CLIENT_ID='client-1';` }));
@@ -1035,5 +1037,20 @@ test('(am) v1.4: home follows the season and can be customised; Piscine tab in g
   // Onglet Piscine : groupes.
   await page.locator('#tabbar').getByRole('button', { name: 'Piscine' }).click();
   for (const g of ['Le bassin', 'Le traitement', 'Le suivi', 'Administration']) await page.locator('.section-title', { hasText: g }).waitFor();
+  await page.close();
+});
+
+test('(an) v1.5: season report opens from Historique', async () => {
+  const api = dashApi('admin', (req) => {
+    if (req.action === 'listMeasurements') return okData([]);
+    if (req.action === 'poolYears') return okData([2026]);
+    if (req.action === 'seasonReport') return okData({ year: 2026, generated_at: new Date().toISOString(), pool: { name: 'Piscine', volume_m3: 48, season_state: 'in_service' }, measurements: 3, sources: { manual: 3 }, params: [{ key: 'ph', label: 'pH', unit: '', n: 3, min: 7.2, max: 7.9, avg: 7.47, green_pct: 67 }], days: { green: 1, orange: 0, red: 1 }, treatments: { count: 0, by_reason: {} }, maintenance: { count: 0, by_type: {} }, consumption: [] });
+    return null;
+  });
+  const { page } = await open(api);
+  await page.locator('#tabbar').getByRole('button', { name: 'Historique' }).click();
+  await page.getByRole('button', { name: 'Fiche de saison' }).click();
+  await page.getByRole('heading', { name: 'Fiche de saison 2026' }).waitFor();
+  await page.getByRole('cell', { name: '7,47' }).waitFor();
   await page.close();
 });

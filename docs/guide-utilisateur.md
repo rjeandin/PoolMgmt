@@ -112,6 +112,14 @@ Avec la mesure d'avant (48 h au plus) et celle d'après (2 à 72 h), l'applicati
 - **Entretien** : lavage du filtre, robot, bâche, purge… Une tâche du même type est cochée automatiquement.
 - **Historique → Traitements et entretien** : tout, dans l'ordre chronologique. L'auteur peut supprimer sa saisie pendant 24 h ; un admin, toujours.
 
+## Sans réseau
+
+Au fond du jardin, le réseau manque parfois. Une mesure, un traitement, un entretien ou une tâche cochée enregistrés sans réseau restent sur le téléphone : un bandeau indique « N saisie(s) en attente d'envoi ». Ils partent tout seuls dès que le réseau revient (ou avec « Envoyer maintenant »). La connexion Google, elle, demande du réseau. Un traitement envoyé plus tard l'est sans les avertissements de dose : vérifiez-le dans le journal.
+
+## Fiche de saison
+
+Historique → **Fiche de saison** : le bilan d'une année (valeurs minimales, moyennes et maximales, part du temps dans le vert, jours verts, orange et rouges, traitements, entretien, coûts). « Imprimer ou enregistrer en PDF » ouvre l'impression ; sur iPhone, choisissez « Enregistrer dans Fichiers » ou partagez le PDF.
+
 ## Historique
 
 - **Mesures** : tableau sur 7, 30 ou 90 jours, courbe d'un paramètre avec ses plages, **Exporter (CSV)**.
@@ -149,6 +157,10 @@ L'onglet **Piscine** affiche la fiche du bassin puis les rubriques ; chacune s'o
 - **Produits** : le catalogue utilisé pour les traitements et les doses, avec le stock (quantité, unité, seuil d'alerte).
 - **Plages** : les seuils vert et orange de chaque paramètre.
 - **Tâches** : périodicité en jours ou jours de la semaine (robot), saison, rappel par e-mail.
+
+## Rappels conseillés
+
+Piscine → Tâches propose des rappels utiles qui manquent encore : étalonnage de la sonde de pH et changement de bidon (si une régulation de pH est déclarée), péremption des réactifs et disques d'analyse, analyse complète, lavage du filtre. « Ajouter ces rappels » les crée d'un geste ; vous pouvez ensuite changer leur fréquence.
 
 ## Saisons
 

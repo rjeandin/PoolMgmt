@@ -5,7 +5,7 @@ export const MAINTENANCE = {
   filter_wash: 'Lavage du filtre', baskets: 'Nettoyage des paniers', vacuum: 'Aspiration', brush: 'Brossage', robot: 'Passage du robot',
   top_up: "Appoint d'eau", shelter_open: "Ouverture de l'abri", shelter_close: "Fermeture de l'abri", cover_on: 'Pose de la bâche', cover_off: 'Retrait de la bâche',
   probe_check: 'Contrôle de la sonde pH', probe_calibration: 'Étalonnage de la sonde pH', container_change: 'Bidon (niveau / changement)',
-  full_analysis: 'Analyse complète', purge: 'Purge', season: 'Changement de saison', other: 'Autre',
+  full_analysis: 'Analyse complète', reagents: 'Réactifs et disques (péremption)', purge: 'Purge', season: 'Changement de saison', other: 'Autre',
 };
 export const TASK_TYPES = { ...MAINTENANCE, measure: 'Relevé (mesure)' };
 export const TASK_SEASONS = { in_service: 'En saison', winter: 'En hivernage', always: 'Toute l\'année' };

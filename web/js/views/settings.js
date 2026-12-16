@@ -6,6 +6,7 @@ import { geocode } from '../weather.js';
 import { importCard, bindImport } from './importcard.js';
 import { measurementsCsv, treatmentsCsv, maintenanceCsv, downloadCsv, safeName } from '../csv.js';
 import { PARAMS, fmt } from '../params.js';
+import { suggestedReminders } from '../reminders.js';
 import { TASK_TYPES, TASK_SEASONS, SEASON_STATES, CHECKLISTS, TASK_STATUS, WEEKDAYS, frDay } from '../labels.js';
 
 
@@ -120,8 +121,19 @@ const RENDER = {
           ${t.id ? html`<button type="button" class="danger" data-on="click:del" data-id="${t.id}">Supprimer</button>` : ''}</div>` : ''}
       </form>`;
     };
-    mount(root, html`${tasks.map(form)}${ctx.admin ? form({}) : ''}`);
+    const sugg = ctx.admin ? suggestedReminders(ctx.d.equipment, tasks) : [];
+    mount(root, html`${sugg.length ? html`<section class="card"><h2>Rappels conseillés</h2>
+        <p class="muted">D'après vos équipements, ces rappels manquent :</p>
+        <ul>${sugg.map((x) => html`<li><strong>${x.title}</strong> (tous les ${x.every_days} jours) <br><small class="muted">${x.why}</small></li>`)}</ul>
+        <button type="button" data-on="click:addsugg">Ajouter ces ${sugg.length} rappel(s)</button></section>` : ''}
+      ${tasks.map(form)}${ctx.admin ? form({}) : ''}`);
     bind(root, {
+      async addsugg() {
+        try {
+          for (const x of sugg) await ctx.app.api.call('saveTask', { poolId: ctx.poolId, task: { title: x.title, type: x.type, season: x.season, every_days: x.every_days, weekdays: [], email: false, enabled: true } });
+          ctx.reload('tasks');
+        } catch (x) { fail(ctx)(x); }
+      },
       async save(e, n) {
         const f = new FormData(n);
         const weekdays = f.getAll('wd').map(Number);

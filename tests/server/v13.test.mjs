@@ -31,3 +31,29 @@ test('restart guide progress: users may tick steps, readers may not; values are 
   g.updatePool(w.as(OWNER), p.id, { season_state: 'winter' });
   assert.equal(JSON.stringify(g.getPoolDetails(user, p.id).pool.restart_progress), '{"started":"","done":[]}');
 });
+
+test('season report: stats per value, days by worst colour, treatments, maintenance, costs; readers allowed', () => {
+  const w = world();
+  const { g } = w;
+  const owner = w.as(OWNER);
+  g.touchLogin(owner);
+  const p = g.createPool(owner, { name: 'Desjoyaux', volume_m3: 48 });
+  g.addMeasurement(owner, p.id, { source: 'manual', taken_at: '2026-08-11T10:00:00Z', values: { ph: 7.9, temp: 28 } });
+  g.addMeasurement(owner, p.id, { source: 'spintouch', taken_at: '2026-08-31T10:00:00Z', values: { ph: 7.3, temp: 26 } });
+  g.addMeasurement(owner, p.id, { source: 'manual', taken_at: '2026-08-31T18:00:00Z', values: { ph: 7.2 } });
+  const ph = g.listProducts(owner, p.id).find((x) => x.category === 'ph_minus');
+  g.addTreatment(owner, p.id, { product_id: ph.id, quantity: 1, unit: 'L', reason: 'catch_up', taken_at: '2026-08-11T11:00:00Z' });
+  g.addMaintenance(owner, p.id, { type: 'filter_wash', taken_at: '2026-08-12T10:00:00Z' });
+  g.addMaintenance(owner, p.id, { type: 'reagents', taken_at: '2026-08-13T10:00:00Z' });
+  const r = g.seasonReport(owner, p.id, { year: 2026 });
+  assert.equal(r.measurements, 3);
+  const s = r.params.find((x) => x.key === 'ph');
+  assert.equal(JSON.stringify([s.n, s.min, s.max, s.avg]), JSON.stringify([3, 7.2, 7.9, 7.47]));
+  assert.equal(s.green_pct, 67);
+  assert.equal(JSON.stringify(r.days), JSON.stringify({ green: 1, orange: 0, red: 1 }));
+  assert.equal(r.treatments.count, 1);
+  assert.equal(r.maintenance.by_type.reagents, 1);
+  assert.equal(r.sources.spintouch, 1);
+  assert.equal(g.seasonReport(owner, p.id, { year: 2025 }).measurements, 0);
+  assert.throws(() => g.seasonReport(owner, p.id, { year: 1800 }), codeIs('VALIDATION'));
+});

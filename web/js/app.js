@@ -1,6 +1,7 @@
 import { API_URL, GOOGLE_CLIENT_ID } from './config.js';
 import { APP_VERSION } from './version.js';
 import { createApi } from './api.js';
+import { createQueue, QUEUEABLE } from './offline.js';
 import { getToken, clearToken, signOut } from './auth.js';
 import { html, mount, bind } from './dom.js';
 import { icon } from './icons.js';
@@ -18,6 +19,7 @@ import { quickView } from './views/quick.js';
 import { restartView } from './views/restart.js';
 import { searchView } from './views/search.js';
 import { homeCfgView } from './views/homecfg.js';
+import { reportView } from './views/report.js';
 import { historyView } from './views/history.js';
 import { journalView, treatmentView, maintenanceView } from './views/journal.js';
 
@@ -26,7 +28,7 @@ const main = document.getElementById('app');
 const nav = document.getElementById('nav');
 const tabbar = document.getElementById('tabbar');
 const poolHead = document.getElementById('pool-head');
-const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView, stock: stockView, quick: quickView, restart: restartView, search: searchView, homecfg: homeCfgView };
+const VIEWS = { login: loginView, access: accessView, pools: poolsView, pool: poolHomeView, members: membersView, settings: settingsView, measure: measureView, history: historyView, journal: journalView, treatment: treatmentView, maintenance: maintenanceView, admin: adminView, about: aboutView, more: moreView, stock: stockView, quick: quickView, restart: restartView, search: searchView, homecfg: homeCfgView, report: reportView };
 
 const app = {
   state: { me: null },
@@ -44,6 +46,9 @@ const app = {
     onUpdateRequired: showUpdateBanner,
     // Barre de progression en haut de l'écran tant qu'une requête est en cours.
     onBusy: (n) => document.documentElement.classList.toggle('busy', n > 0),
+    // Saisies sans réseau : gardées sur l'appareil (voir offline.js).
+    queue: { add: (action, payload) => offlineQueue.add(action, payload) },
+    queueable: QUEUEABLE,
   }),
 
   async go(view, params = {}) {
@@ -74,6 +79,7 @@ const app = {
     }
     renderFooter();
     renderNav(); // nom de la piscine à jour après un renommage
+    if (offlineQueue.pending()) offlineQueue.flush();
     if (!navigate) return;
     const me = app.state.me;
     if (!me.account || me.account.state !== 'approved') return app.go('access');
@@ -93,7 +99,7 @@ const app = {
 
 // Onglet actif selon l'écran affiché.
 const TAB_OF = { pool: 'pool', settings: 'settings', members: 'settings', measure: 'add', treatment: 'add', maintenance: 'add', quick: 'add',
-  history: 'history', journal: 'history', stock: 'stock', restart: 'pool' };
+  history: 'history', journal: 'history', stock: 'stock', restart: 'pool', report: 'history' };
 const NO_TABBAR = ['login', 'access', 'pools'];
 
 app.logout = async () => { await signOut(app.authOptions); app.api.clearCache(); app.state.me = null; app.go('login'); };
@@ -158,7 +164,25 @@ function showUpdateBanner() {
   b.hidden = false;
 }
 
+/** File des saisies faites sans réseau, et son bandeau. */
+const queueBanner = document.getElementById('queue-banner');
+const offlineQueue = createQueue({
+  storage: localStorage,
+  send: (action, payload) => app.api.send(action, payload),
+  onChange: ({ pending, failed }) => {
+    queueBanner.hidden = !pending && !failed.length;
+    mount(queueBanner, html`${pending ? html`<span>📶 ${pending} saisie(s) en attente d'envoi, gardée(s) sur cet appareil.</span><button data-on="click:flush">Envoyer maintenant</button>` : ''}
+      ${failed.length ? html`<span>${failed.length} saisie(s) refusée(s) par le serveur : ${failed.map((f) => f.message).join(' ; ')}</span><button data-on="click:ok">OK</button>` : ''}`);
+    bind(queueBanner, { flush: () => offlineQueue.flush(), ok: () => offlineQueue.clearFailed() });
+  },
+});
+window.addEventListener('online', () => { if (offlineQueue.pending() && getToken()) offlineQueue.flush(); });
+setInterval(() => { if (offlineQueue.pending() && getToken() && navigator.onLine !== false) offlineQueue.flush(); }, 60000);
+
 async function start() {
+  // Réseau d'abord, copie locale en secours : la page s'ouvre même avec un réseau faible au bord du bassin.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (offlineQueue.pending()) offlineQueue.clearFailed(); // affiche le bandeau des saisies en attente
   renderFooter();
   if (!API_URL || !GOOGLE_CLIENT_ID) {
     mount(main, html`<section class="card"><h1>Configuration requise</h1><p>Renseignez <code>web/js/config.js</code> (voir le README).</p></section>`);

@@ -11,7 +11,7 @@ export class ApiError extends Error {
 const READS = { getPoolDetails: 120000, listProducts: 120000, listEquipmentHistory: 120000, getAttachment: Infinity };
 
 /** Client du serveur Apps Script. */
-export function createApi({ url, fetchImpl = (...a) => fetch(...a), getToken, onAuthError = () => {}, onUpdateRequired = () => {}, onBusy = () => {}, now = () => Date.now() }) {
+export function createApi({ url, fetchImpl = (...a) => fetch(...a), getToken, onAuthError = () => {}, onUpdateRequired = () => {}, onBusy = () => {}, now = () => Date.now(), queue = null, queueable = [] }) {
   const cache = new Map();
   let pending = 0;
   async function send(action, payload) {
@@ -40,18 +40,28 @@ export function createApi({ url, fetchImpl = (...a) => fetch(...a), getToken, on
   const api = {
     serverVersion: null,
     clearCache() { cache.clear(); },
+    /** Envoi direct, sans file d'attente ni cache (utilisé pour vider la file). */
+    send: (action, payload) => send(action, payload),
     call(action, payload = null) {
       const ttl = READS[action];
       if (!ttl) {
         // Écriture (ou « me ») : on vide le cache, les données ont pu changer.
-        if (action !== 'me' && action !== 'version') cache.clear();
+        // On périme les lectures (sans les effacer : hors réseau, la dernière réponse sert encore).
+        if (action !== 'me' && action !== 'version') cache.forEach((e) => { e.at = -Infinity; });
+        // Pas de réseau : la saisie attend sur l'appareil (si une file est branchée).
+        if (queue && queueable.includes(action)) {
+          return send(action, payload).catch((e) => { if (e.code === 'NETWORK') return queue.add(action, payload); throw e; });
+        }
         return send(action, payload);
       }
       const key = action + ':' + JSON.stringify(payload);
       const hit = cache.get(key);
       if (hit && now() - hit.at < ttl) return hit.promise;
-      const promise = send(action, payload);
-      cache.set(key, { at: now(), promise });
+      // Sans réseau, la dernière réponse connue sert encore (lecture seule).
+      const stale = hit?.value;
+      const promise = send(action, payload).then((v) => { const e = cache.get(key); if (e?.promise === promise) e.value = v; return v; },
+        (e) => { if (e.code === 'NETWORK' && stale !== undefined) return stale; throw e; });
+      cache.set(key, { at: now(), promise, value: stale });
       promise.catch(() => { if (cache.get(key)?.promise === promise) cache.delete(key); });
       return promise;
     },

@@ -10,10 +10,10 @@ const SEGS = { measures: 'Mesures', journal: 'Traitements et entretien', calenda
 
 /** Onglet Historique : mesures, journal (traitements et entretien), calendrier de santé. */
 export async function historyView(el, app, { poolId, tab = 'measures', ...rest }) {
-  mount(el, html`<h1>Historique</h1>
+  mount(el, html`<div class="row"><h1 class="grow">Historique</h1><button type="button" class="secondary small" data-on="click:report">Fiche de saison</button></div>
     <div class="seg" role="tablist">${Object.entries(SEGS).map(([k, l]) => html`<button role="tab" class="${k === tab ? 'active' : ''}" aria-selected="${k === tab}" data-on="click:seg" data-t="${k}">${l}</button>`)}</div>
     <div id="panel"></div>`);
-  bind(el, { seg: (e, n) => historyView(el, app, { poolId, tab: n.dataset.t }) });
+  bind(el, { seg: (e, n) => historyView(el, app, { poolId, tab: n.dataset.t }), report: () => app.go('report', { poolId }) });
   const panel = el.querySelector('#panel');
   if (tab === 'journal') return journalView(panel, app, { poolId, ...rest });
   if (tab === 'calendar') return calendarPanel(panel, app, { poolId });

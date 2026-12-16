@@ -39,6 +39,7 @@ var ACTIONS = {
   importMeasurements: function (ctx, p) { return importMeasurements(ctx, p.poolId, p); },
   treatmentFollowUp: function (ctx, p) { return treatmentFollowUp(ctx, p.poolId); },
   consumption: function (ctx, p) { return consumption(ctx, p.poolId, p); },
+  seasonReport: function (ctx, p) { return seasonReport(ctx, p.poolId, p); },
   waterForecast: function (ctx, p) { return waterForecast(ctx, p.poolId); },
   deleteProduct: function (ctx, p) { return deleteProduct(ctx, p.poolId, p.id); },
   uploadAttachment: function (ctx, p) { return uploadAttachment(ctx, p.poolId, p); },

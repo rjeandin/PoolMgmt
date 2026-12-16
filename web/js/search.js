@@ -19,6 +19,7 @@ const PAGES = [
   ['Noter un traitement', 'Produit ajouté et quantité', 'traitement traiter produit ajouter verser dose choc ph moins plus chlore oxygene', 'treatment', {}, (c) => c.role !== 'reader'],
   ['Noter un entretien', 'Filtre, robot, bâche, abri, nettoyage', 'entretien lavage laver filtre contre robot nettoyage nettoyer aspirateur brosser panier skimmer', 'maintenance', {}, (c) => c.role !== 'reader'],
   ['Historique des mesures', 'Tableau, courbes, export CSV', 'historique courbe graphique evolution tableau ancien releve export csv excel', 'history'],
+  ['Fiche de saison', 'Bilan de l\'année à imprimer ou enregistrer en PDF', 'fiche saison bilan annee annuel rapport pdf imprimer impression pisciniste resume', 'report'],
   ['Calendrier de santé', 'Une case par jour, colorée selon l\'eau', 'calendrier jour couleur saison sante', 'history', { tab: 'calendar' }],
   ['Journal des traitements et de l\'entretien', 'Ce qui a été fait, par qui', 'journal traitement entretien fait qui suivi apres', 'history', { tab: 'journal' }],
   ['Stock de produits', 'Quantités, réapprovisionnement, alertes', 'stock reserve quantite reste bidon acheter reapprovisionner reappro', 'stock'],

@@ -6,9 +6,21 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.5.0] – 2026-12-16
+
+Saisie hors réseau, rappels conseillés, fiche de saison ; reprend aussi tout le contenu de la 1.4.0 (jamais publiée seule). **Le serveur change : Code.gs à recoller** (schéma 11).
+
+### Ajouté
+- [web] **Saisie hors réseau** : une mesure, un traitement, un entretien ou une tâche cochée enregistrés sans réseau sont gardés sur le téléphone (bandeau « saisie(s) en attente d'envoi ») et envoyés dans l'ordre dès que le réseau revient ; les écrans déjà vus restent lisibles hors réseau. Un traitement mis en attente est envoyé sans les avertissements de dose.
+- [web] Page gardée en cache pour s'ouvrir sans réseau (service worker, réseau d'abord).
+- [web] Piscine → Tâches : **Rappels conseillés** (étalonnage de la sonde et changement de bidon si régulation de pH, péremption des réactifs, analyse complète, lavage du filtre), ajoutés en un geste.
+- [server] Type d'entretien « Réactifs et disques (péremption) ».
+- [server] `seasonReport` : bilan d'une année (statistiques par mesure, jours verts/orange/rouges, traitements, entretien, consommation).
+- [web] Historique → **Fiche de saison** : bilan imprimable ou enregistrable en PDF.
+
 ## [1.4.0] – 2026-12-16
 
-Accueil selon la saison et personnalisable, onglet Piscine en groupes, conseils iopool. **Le serveur change : Code.gs à recoller** (schéma 11).
+Accueil selon la saison et personnalisable, onglet Piscine en groupes, conseils iopool. Publiée avec la 1.5.0.
 
 ### Ajouté
 - [web] Accueil rangé selon la saison (en saison, en hivernage, en remise en route) ; cartes détaillées repliées sous « Plus d'informations ».

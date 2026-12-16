@@ -176,3 +176,50 @@ function consumption(ctx, poolId, payload) {
     electricity: electricity,
   };
 }
+
+/**
+ * Fiche de saison : bilan d'une année (valeurs, jours verts / orange / rouges, traitements, entretien, coûts).
+ * Les couleurs utilisent les plages actuelles de la piscine.
+ */
+function seasonReport(ctx, poolId, payload) {
+  requirePoolRole(ctx, poolId, 'reader');
+  var p = payload || {};
+  var year = Number(p.year) || ctx.now().getUTCFullYear();
+  check(year >= 2000 && year <= 2100, 'Année invalide');
+  var pool = getPool(ctx, poolId);
+  var from = year + '-01-01T00:00:00.000Z', to = year + '-12-31T23:59:59.999Z';
+  var ms = partRange(ctx, poolId, 'measurements', 'taken_at', from, to).map(measurementView);
+  var lastCya = null;
+  ms.forEach(function (m) { if (lastCya === null && typeof m.values.cya === 'number') lastCya = m.values.cya; });
+  var bands = effectiveBands(ctx, poolId, ctx.now(), lastCya).bands;
+  var stats = {}, days = {}, sources = {};
+  var RANK = { green: 0, orange: 1, red: 2 };
+  ms.forEach(function (m) {
+    sources[m.source] = (sources[m.source] || 0) + 1;
+    var day = String(m.taken_at).slice(0, 10);
+    Object.keys(m.values).forEach(function (k) {
+      var v = m.values[k];
+      if (!PARAM_INDEX[k] || typeof v !== 'number' || !isFinite(v)) return;
+      var s = stats[k] || (stats[k] = { key: k, label: PARAM_INDEX[k][1], unit: PARAM_INDEX[k][2], n: 0, min: v, max: v, sum: 0, green: 0, rated: 0 });
+      s.n++; s.sum += v; if (v < s.min) s.min = v; if (v > s.max) s.max = v;
+      var c = classify(v, bands[k]);
+      if (c) { s.rated++; if (c === 'green') s.green++; if (days[day] === undefined || RANK[c] > RANK[days[day]]) days[day] = c; }
+    });
+  });
+  var params = PARAMS.map(function (x) { return stats[x[0]]; }).filter(Boolean).map(function (s) {
+    return { key: s.key, label: s.label, unit: s.unit, n: s.n, min: round2(s.min), max: round2(s.max), avg: round2(s.sum / s.n), green_pct: s.rated ? Math.round(100 * s.green / s.rated) : null };
+  });
+  var dayCount = { green: 0, orange: 0, red: 0 };
+  Object.keys(days).forEach(function (d) { dayCount[days[d]]++; });
+  var tr = partRange(ctx, poolId, 'treatments', 'done_at', from, to), mt = partRange(ctx, poolId, 'maintenance', 'done_at', from, to);
+  var byReason = {}, byType = {};
+  tr.forEach(function (t) { byReason[t.reason] = (byReason[t.reason] || 0) + 1; });
+  mt.forEach(function (m) { byType[m.type] = (byType[m.type] || 0) + 1; });
+  return {
+    year: year, generated_at: ctx.now().toISOString(),
+    pool: { name: pool.name, volume_m3: numOrNull(pool.volume_m3), season_state: pool.season_state || 'in_service' },
+    measurements: ms.length, sources: sources, params: params, days: dayCount,
+    treatments: { count: tr.length, by_reason: byReason }, maintenance: { count: mt.length, by_type: byType },
+    consumption: consumption(ctx, poolId, { year: year }),
+  };
+}

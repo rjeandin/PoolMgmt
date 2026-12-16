@@ -2,7 +2,7 @@
 var TREATMENT_UNITS = ['mL', 'L', 'g', 'kg', 'galet', 'dose'];
 var TREATMENT_REASONS = ['maintenance', 'catch_up', 'shock', 'preventive', 'wintering', 'restart'];
 var MAINTENANCE_TYPES = ['filter_wash', 'baskets', 'vacuum', 'brush', 'robot', 'top_up', 'shelter_open', 'shelter_close',
-  'cover_on', 'cover_off', 'probe_check', 'probe_calibration', 'container_change', 'full_analysis', 'purge', 'season', 'other'];
+  'cover_on', 'cover_off', 'probe_check', 'probe_calibration', 'container_change', 'full_analysis', 'reagents', 'purge', 'season', 'other'];
 var CHLORINE_CATS = ['chlorine_shock', 'chlorine_slow', 'chlorine_liquid', 'chlorine_calhypo'];
 // Traitements au chlore non stabilisé.
 var UNSTABILIZED_REGIMES = ['chlorine_liquid', 'chlorine_dosing'];

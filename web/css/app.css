@@ -411,3 +411,17 @@ details.card.fold > [data-card] > .card { box-shadow: none; border: 1px solid va
 .home-cfg { list-style: none; padding: 0; margin: 0 0 1rem; }
 .home-cfg li { display: flex; gap: .4rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
 .home-cfg select { width: auto; }
+
+/* v1.5 : fiche de saison imprimable */
+.report-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.report-table th, .report-table td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); }
+.report-table td:not(:first-child), .report-table th:not(:first-child) { text-align: right; }
+@media print {
+  header.top, #tabbar, footer, #banner, #queue-banner, .no-print, .back, .sheet-back { display: none !important; }
+  body, body.has-tabbar { padding: 0 !important; background: #fff !important; color: #000 !important; }
+  .card { box-shadow: none !important; border: 1px solid #ccc; break-inside: avoid; }
+}
+.pill.ok { background: var(--ok); color: #fff; } .pill.warn { background: var(--warn); color: #1a1a1a; } .pill.bad { background: var(--bad); color: #fff; }
+@media (prefers-color-scheme: dark) { .pill.ok, .pill.bad, .pill.warn { color: #10151a; } }
+#queue-banner { background: var(--soft); color: var(--text); padding: .6rem 1rem; display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
+#queue-banner[hidden] { display: none; }
