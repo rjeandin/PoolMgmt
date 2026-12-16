@@ -98,7 +98,7 @@ test('migration 9 adds price and pump columns', () => {
   const { g, store } = setup();
   assert.ok(store.tables.products.columns.includes('unit_price'));
   assert.ok(store.tables.pools.columns.includes('kwh_price'));
-  assert.equal(store.getMeta('schema_version'), '10');
+  assert.equal(store.getMeta('schema_version'), '11');
 });
 
 test('pump power and kWh price come back in the pool details; price per galet is stored per unit', () => {

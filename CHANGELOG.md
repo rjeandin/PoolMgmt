@@ -6,6 +6,18 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.4.0] – 2026-12-16
+
+Accueil selon la saison et personnalisable, onglet Piscine en groupes, conseils iopool. **Le serveur change : Code.gs à recoller** (schéma 11).
+
+### Ajouté
+- [web] Accueil rangé selon la saison (en saison, en hivernage, en remise en route) ; cartes détaillées repliées sous « Plus d'informations ».
+- [web] ⚙ → **Personnaliser l'accueil** : chaque carte affichée, repliée ou masquée, et son ordre ; réglage gardé sur l'appareil.
+- [web] Onglet Piscine en quatre groupes : Le bassin, Le traitement, Le suivi, Administration.
+- [server] iopool : durée de filtration conseillée et « action requise » relevées à chaque import ; e-mail aux membres (hors lecteurs) quand une action est signalée, une seule fois tant qu'elle le reste ; la vue d'ensemble signale la sonde à vérifier.
+- [web] Accueil : encadré « iopool signale une action à faire » et durée conseillée par iopool dans la carte Filtration.
+- [schema] 11 : colonnes `iopool_action` et `iopool_filtration` sur les piscines.
+
 ## [1.3.1] – 2026-12-16
 
 Page seule : **pas de Code.gs à recoller** (le serveur reste en 1.3.0).

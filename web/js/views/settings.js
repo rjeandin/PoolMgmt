@@ -30,13 +30,21 @@ const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const SECTIONS = [
   ['general', 'pools', '', 'Bassin', (d) => [d.pool.name, d.pool.address].filter(Boolean).join(' · ') || 'Nom, localisation, filtration, photo'],
   ['volume', 'calc', 'teal', 'Volume', (d) => (d.pool.volume_m3 ? `${String(d.pool.volume_m3).replace('.', ',')} m³` : 'Calculateur de volume')],
-  ['equipment', 'wrench', 'grey', 'Équipements et traitement', () => 'Bâche, abri, robot, pompe à chaleur, traitement (chlore stabilisé ou non…)'],
+  ['equipment', 'wrench', 'grey', 'Équipements et traitement', () => 'Bâche, abri, robot, pompe à chaleur, chlore stabilisé ou non…'],
   ['season', 'snow', '', 'Saison', (d) => SEASON_STATES[d.pool.season_state || 'in_service']],
   ['products', 'flask', 'orange', 'Produits', (d) => `${(d.products || []).length} produit(s)`],
   ['targets', 'target', 'teal', 'Plages', () => 'Valeurs cibles (vert, orange)'],
   ['tasks', 'task', '', 'Tâches', (d) => `${(d.tasks || []).length} tâche(s) périodique(s)`],
   ['probe', 'probe', 'grey', 'Sonde iopool', (d) => (d.iopool?.linked ? `Associée : ${d.iopool.title}` : d.iopool?.has_key ? 'Clé enregistrée, bassin à choisir' : 'Non configurée'), true],
   ['data', 'download', 'red', 'Données', () => 'Importer des relevés, exporter, supprimer la piscine', true],
+];
+
+/** Groupes de l'onglet Piscine. */
+const GROUPS = [
+  ['Le bassin', ['general', 'volume', 'equipment']],
+  ['Le traitement', ['products', 'targets']],
+  ['Le suivi', ['season', 'tasks', 'probe']],
+  ['Administration', ['data']],
 ];
 
 export async function settingsView(el, app, { poolId, tab = '' }) {
@@ -57,11 +65,16 @@ export async function settingsView(el, app, { poolId, tab = '' }) {
         ${summary.length ? html`<ul>${summary.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted">Équipements non renseignés.</p>`}
       </section>
       ${admin ? '' : html`<p class="notice">Lecture seule : seuls les admins de la piscine modifient ces paramètres.</p>`}
-      <p class="section-title">Paramètres de la piscine</p>
-      <ul class="list-menu">${SECTIONS.filter((x) => admin || !x[5]).map(([k, ic, color, label, sum]) => html`<li><button data-on="click:tab" data-tab="${k}" aria-label="${label}" aria-describedby="lm-${k}">
+      ${GROUPS.map(([g, keys]) => {
+        const rows = keys.map((k) => SECTIONS.find((x) => x[0] === k)).filter((x) => x && (admin || !x[5]));
+        const members = g === 'Administration';
+        if (!rows.length && !members) return '';
+        return html`<p class="section-title">${g}</p>
+      <ul class="list-menu">${rows.map(([k, ic, color, label, sum]) => html`<li><button data-on="click:tab" data-tab="${k}" aria-label="${label}" aria-describedby="lm-${k}">
         <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small id="lm-${k}">${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}
-        <li><button data-on="click:members" aria-label="Membres" aria-describedby="lm-members"><span class="lm-icon teal">${icon('users', 20)}</span>
-          <span class="lm-text">Membres<small id="lm-members">${admin ? 'Inviter, changer les rôles' : 'Qui a accès à cette piscine'}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li></ul>`);
+        ${members ? html`<li><button data-on="click:members" aria-label="Membres" aria-describedby="lm-members"><span class="lm-icon teal">${icon('users', 20)}</span>
+          <span class="lm-text">Membres<small id="lm-members">${admin ? 'Inviter, changer les rôles' : 'Qui a accès à cette piscine'}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>` : ''}</ul>`;
+      })}`);
     bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab), members: () => app.go('members', { poolId }) });
     loadImages(el, app, poolId);
     return;

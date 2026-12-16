@@ -26,7 +26,7 @@ function poolsOverview(ctx) {
       photo_id: pool.photo_id || '', worst: worst, reds: counts.red, oranges: counts.orange, last_at: lastAt, values: pick,
       overdue: tasks.filter(function (t) { return t.status === 'overdue'; }).length,
       due: tasks.filter(function (t) { return t.status === 'due'; }).length,
-      iopool_problem: io.linked && ((io.status && io.status !== 'ok') || io.stale),
+      iopool_problem: io.linked && ((io.status && io.status !== 'ok') || io.stale || io.action_required),
     };
   });
 }

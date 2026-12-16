@@ -403,3 +403,11 @@ p.big { font-size: 1.6rem; font-weight: 700; margin: .25rem 0; }
 .restart-steps li.done strong { text-decoration: line-through; color: var(--muted); }
 .restart-phase h2 .pill { font-size: .8rem; vertical-align: middle; }
 .search-form input[type=search] { width: 100%; font-size: 1.1rem; padding: .8rem 1rem; }
+
+/* v1.4 : accueil personnalisable, Piscine en groupes */
+details.card.fold > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
+details.card.fold[open] > summary { margin-bottom: .6rem; }
+details.card.fold > [data-card] > .card { box-shadow: none; border: 1px solid var(--line); margin-left: 0; margin-right: 0; }
+.home-cfg { list-style: none; padding: 0; margin: 0 0 1rem; }
+.home-cfg li { display: flex; gap: .4rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
+.home-cfg select { width: auto; }

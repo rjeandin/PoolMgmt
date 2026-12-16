@@ -13,10 +13,10 @@ function setup() {
   w.g.inviteAccount(owner, 'r@gmail.com');
   w.g.inviteMember(owner, p.id, 'r@gmail.com', 'reader');
   // API iopool simulée : un bassin dont on change la dernière mesure.
-  const io = { measure: { temperature: 24.3, ph: 7.25, orp: 712, mode: 'standard', isValid: true, measuredAt: '2026-12-14T08:00:00.000Z' }, mode: 'STANDARD' };
+  const io = { measure: { temperature: 24.3, ph: 7.25, orp: 712, mode: 'standard', isValid: true, measuredAt: '2026-12-14T08:00:00.000Z' }, mode: 'STANDARD', action: false, filt: 4 };
   w.http.handler = (url, o) => {
     if (o.headers?.['x-api-key'] !== KEY) return { status: 401, text: '{"message":"missing api key"}' };
-    const pool = { id: 'io-1', title: 'Piscine', mode: io.mode, hasAnActionRequired: false, latestMeasure: io.measure, advice: { filtrationDuration: 4 } };
+    const pool = { id: 'io-1', title: 'Piscine', mode: io.mode, hasAnActionRequired: io.action, latestMeasure: io.measure, advice: { filtrationDuration: io.filt } };
     if (url === 'https://api.iopool.com/v1/pools') return { status: 200, text: JSON.stringify([pool]) };
     if (url === 'https://api.iopool.com/v1/pool/io-1') return { status: 200, text: JSON.stringify(pool) };
     return { status: 404, text: '' };
@@ -123,4 +123,28 @@ test('dissociation et suppression de la clé', () => {
   assert.equal(v.linked, false);
   assert.equal(w.secrets.size, 0);
   assert.throws(() => w.g.listIopoolPools(w.owner, w.p.id), codeIs('VALIDATION'));
+});
+
+test('conseils iopool : durée de filtration et action requise, e-mail une seule fois', () => {
+  const w = setup();
+  w.g.setIopoolKey(w.owner, w.p.id, KEY);
+  w.g.linkIopool(w.owner, w.p.id, 'io-1');
+  let io = w.g.getPoolDetails(w.reader, w.p.id).iopool;
+  assert.equal(io.filtration_hours, 4);
+  assert.equal(io.action_required, false);
+  const before = w.mails.length;
+  w.io.action = true; w.io.filt = 6.5;
+  w.g.iopoolSync(w.user, w.p.id);
+  io = w.g.getPoolDetails(w.reader, w.p.id).iopool;
+  assert.equal(io.action_required, true);
+  assert.equal(io.filtration_hours, 6.5);
+  const sent = w.mails.slice(before);
+  assert.equal(sent.length, 2); // propriétaire (admin) et utilisateur, pas le lecteur
+  assert.ok(sent.every((m) => /action à faire/.test(m.subject) && m.to !== 'r@gmail.com'));
+  w.g.iopoolSync(w.user, w.p.id);
+  assert.equal(w.mails.length, before + 2);
+  assert.equal(w.g.poolsOverview(w.owner).find((x) => x.id === w.p.id).iopool_problem, true);
+  w.io.action = false;
+  w.g.iopoolSync(w.user, w.p.id);
+  assert.equal(w.g.getPoolDetails(w.reader, w.p.id).iopool.action_required, false);
 });

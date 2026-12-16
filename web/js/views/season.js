@@ -64,6 +64,7 @@ export function iopoolLine(io, canWrite) {
   if (!io || !io.linked) return '';
   return html`<div class="iopool"><p class="muted small">Sonde iopool « ${io.title} » : ${io.last_at ? `dernière mesure ${frDateTime(io.last_at)}` : 'pas encore de mesure'}${io.mode === 'WINTER' ? ' (sonde en hivernage)' : ''}.
     ${canWrite ? html`<button class="small secondary" data-on="click:iosync">Importer maintenant</button>` : ''}</p>
+    ${io.action_required ? html`<p class="warnbox" role="status"><strong>iopool signale une action à faire.</strong> Ouvrez l'application iopool pour le détail ; les conseils de PoolMgmt donnent les doses.</p>` : ''}
     ${io.status && io.status !== 'ok' ? html`<p class="warnbox">iopool : ${io.status}</p>`
       : io.stale ? html`<p class="warnbox">iopool : aucune nouvelle mesure depuis plus de 3 jours (sonde hors réseau ou à recharger ?).</p>` : ''}</div>`;
 }

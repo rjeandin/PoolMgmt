@@ -29,8 +29,14 @@ function parseIopoolPool(o) {
   var num = function (v) { var x = typeof v === 'string' ? Number(v) : v; return typeof x === 'number' && isFinite(x) ? x : null; };
   var id = String(o.id || o._id || '');
   if (!id) return null;
+  var adv = o.advice && typeof o.advice === 'object' ? o.advice : {};
+  var filt = num(adv.filtrationDuration !== undefined ? adv.filtrationDuration : adv.filtration_duration);
+  var action = o.hasAnActionRequired !== undefined ? o.hasAnActionRequired : o.has_an_action_required;
   return {
     id: id, title: String(o.title || o.name || 'Bassin iopool').slice(0, 60), mode: String(o.mode || '').slice(0, 30),
+    // Conseils de l'application iopool : durée de filtration (heures par jour) et « action requise ».
+    filtration: filt !== null && filt >= 0 && filt <= 24 ? Math.round(filt * 10) / 10 : null,
+    action: action === true || action === 'true',
     measure: m && typeof m === 'object' ? {
       at: iopoolTime(m.measuredAt || m.measured_at || m.date), temp: num(m.temperature), ph: num(m.ph), orp: num(m.orp),
       valid: m.isValid !== false && m.is_valid !== false,
@@ -57,14 +63,16 @@ function iopoolView(ctx, pool) {
   var stale = linked && !isWinterState(pool.season_state) && String(pool.iopool_mode || '').toUpperCase() !== 'WINTER' &&
     (!last || ctx.now().getTime() - Date.parse(last) > IOPOOL_STALE_DAYS * 86400000);
   return { has_key: !!iopoolKey(ctx, pool.id), linked: linked, title: String(pool.iopool_title || ''), last_at: last,
-    mode: String(pool.iopool_mode || ''), status: String(pool.iopool_status || ''), stale: stale };
+    mode: String(pool.iopool_mode || ''), status: String(pool.iopool_status || ''), stale: stale,
+    action_required: linked && (pool.iopool_action === true || pool.iopool_action === 'true' || pool.iopool_action === 'TRUE'),
+    filtration_hours: linked ? numOrNull(pool.iopool_filtration) : null };
 }
 
 function setIopoolKey(ctx, poolId, key) {
   requirePoolRole(ctx, poolId, 'admin');
   if (key === null) {
     ctx.secrets.del(iopoolKeyName(poolId));
-    ctx.store.update('pools', poolId, touched(ctx, { iopool_id: '', iopool_title: '', iopool_mode: '', iopool_status: '' }));
+    ctx.store.update('pools', poolId, touched(ctx, { iopool_id: '', iopool_title: '', iopool_mode: '', iopool_status: '', iopool_action: '', iopool_filtration: '' }));
     audit(ctx, 'iopool.key', poolId, 'delete');
     return { pools: [] };
   }
@@ -86,7 +94,7 @@ function listIopoolPools(ctx, poolId) {
 function linkIopool(ctx, poolId, iopoolId) {
   requirePoolRole(ctx, poolId, 'admin');
   if (iopoolId === null) {
-    ctx.store.update('pools', poolId, touched(ctx, { iopool_id: '', iopool_title: '', iopool_mode: '', iopool_status: '' }));
+    ctx.store.update('pools', poolId, touched(ctx, { iopool_id: '', iopool_title: '', iopool_mode: '', iopool_status: '', iopool_action: '', iopool_filtration: '' }));
     audit(ctx, 'iopool.link', poolId, '');
     return iopoolView(ctx, getPool(ctx, poolId));
   }
@@ -97,7 +105,7 @@ function linkIopool(ctx, poolId, iopoolId) {
   // Même bassin qu'avant : on garde l'horodatage de la dernière mesure importée (pas de doublon).
   var prev = getPool(ctx, poolId);
   var lastAt = prev.iopool_id === found.id ? String(prev.iopool_last_at || '') : '';
-  ctx.store.update('pools', poolId, touched(ctx, { iopool_id: found.id, iopool_title: found.title, iopool_mode: found.mode, iopool_status: '', iopool_last_at: lastAt }));
+  ctx.store.update('pools', poolId, touched(ctx, { iopool_id: found.id, iopool_title: found.title, iopool_mode: found.mode, iopool_status: '', iopool_last_at: lastAt, iopool_action: '', iopool_filtration: '' }));
   audit(ctx, 'iopool.link', poolId, found.id);
   importIopool(ctx, getPool(ctx, poolId), found);
   return iopoolView(ctx, getPool(ctx, poolId));
@@ -115,7 +123,17 @@ function importIopool(ctx, pool, known) {
     ctx.store.update('pools', pool.id, touched(ctx, { iopool_status: String(e && e.message || 'Erreur iopool').slice(0, 200) }));
     throw e;
   }
-  var patch = { iopool_mode: x.mode, iopool_status: 'ok' };
+  var wasAction = pool.iopool_action === true || pool.iopool_action === 'true' || pool.iopool_action === 'TRUE';
+  var patch = { iopool_mode: x.mode, iopool_status: 'ok', iopool_action: x.action ? 'true' : '', iopool_filtration: x.filtration === null ? '' : x.filtration };
+  // iopool signale une action à faire : un e-mail aux membres qui peuvent agir, une seule fois tant qu'elle reste signalée.
+  if (x.action && !wasAction) {
+    try {
+      poolRecipients(ctx, pool).forEach(function (to) {
+        ctx.mailer.send({ to: to, subject: 'PoolMgmt – iopool signale une action à faire (' + pool.name + ')',
+          body: 'Bonjour,\n\nLa sonde iopool de « ' + pool.name + ' » indique qu\'une action est nécessaire. Ouvrez l\'application iopool pour le détail, et PoolMgmt pour les conseils et les doses.\n\n' + (ctx.config.appUrl || '') });
+      });
+    } catch (e) { /* e-mail facultatif */ }
+  }
   var m = x.measure, created = false;
   // Horodatage dans le futur (horloge de la sonde) : ignoré, sinon la même mesure reviendrait chaque heure.
   if (m && m.valid && m.at && m.at.getTime() <= ctx.now().getTime() + 300000) {

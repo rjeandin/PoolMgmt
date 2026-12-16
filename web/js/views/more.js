@@ -14,6 +14,7 @@ export function moreView(el, app, { poolId } = {}) {
     <p class="section-title">Application</p>
     <ul class="list-menu">
       ${item('pools', 'pools', '', 'Mes piscines', me.pools.length > 1 ? `${me.pools.length} piscines : changer, vue d'ensemble, créer` : 'Vue d\'ensemble, créer une piscine')}
+      ${pool ? item('homecfg', 'home', 'teal', 'Personnaliser l\'accueil', 'Cartes affichées, repliées ou masquées, et leur ordre') : ''}
       ${item('about', 'help', 'grey', 'Affichage, agenda et aide', 'Taille du texte, lien d\'agenda, versions')}
       ${me.isOwner ? item('admin', 'shield', 'red', 'Admin', 'Comptes, IA, sauvegardes') : ''}
       <li><button data-on="click:logout" aria-label="Se déconnecter"><span class="lm-icon grey">${icon('logout', 20)}</span><span class="lm-text">Se déconnecter<small>${me.email}</small></span></button></li>

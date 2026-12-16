@@ -95,6 +95,7 @@ export function smartCards(slots, app, poolId, d, canWrite) {
         ${filt.hours === 0 ? html`<p>${filt.reasons[0]}</p>` : html`<p><span class="hours">${String(filt.hours).replace('.', ',')} h</span> <span class="muted">par jour</span></p>
           <p>${filt.slots.map((x, i) => html`${i ? ' et ' : ''}<strong>${x.from} – ${x.to}</strong>`)}</p>
           ${filtrationTimeline(filt.slots, pool.offpeak || [])}
+          ${typeof d.iopool?.filtration_hours === 'number' && d.iopool.linked ? html`<p class="muted small">iopool conseille <strong>${String(d.iopool.filtration_hours).replace('.', ',')} h</strong> par jour${Math.abs(d.iopool.filtration_hours - filt.hours) >= 2 ? ' : écart important, vérifiez la température de l\'eau et l\'état de la sonde.' : '.'}</p>` : ''}
           <details><summary>Pourquoi cette durée ?</summary><ul class="muted">${filt.reasons.map((r) => html`<li>${r}</li>`)}</ul></details>
           <label class="check"><input type="checkbox" data-on="change:bath" ${bathing ? 'checked' : ''}> Baignade intense aujourd'hui</label>
           ${(pool.offpeak || []).length ? '' : html`<p class="muted small">Renseignez vos heures creuses (Plus → Paramètres → Bassin) pour filtrer quand l'électricité est moins chère.</p>`}`}

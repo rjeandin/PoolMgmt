@@ -4,6 +4,7 @@ import { smartCards } from './smart.js';
 import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
 import { TASK_STATUS, SEASON_STATES, isWinter, frDay } from '../labels.js';
 import { seasonCard, showSeasonCard, iopoolLine } from './season.js';
+import { homeLayout, loadPrefs, arrangeHome } from '../homelayout.js';
 import { icon } from '../icons.js';
 import { waterStatus, gaugePos } from '../status.js';
 import { healthModel, healthTop, taylorCard, chlorineCard, algaeCard } from './healthcards.js';
@@ -140,28 +141,30 @@ export async function poolHomeView(el, app, { poolId }) {
         ${pool.season_state && pool.season_state !== 'in_service' ? html` <span class="pill">${winter ? '❄️' : '🌱'} ${SEASON_STATES[pool.season_state].replace(/ \(.*\)$/, '')}</span>` : ''}</p>
     </section>
     <p class="error" id="err"></p>
-    <div id="now"></div>
-    <div id="follow"></div>
-    ${winter ? html`<div id="season"></div>` : ''}
-    <div id="health"></div>
-    <section class="card"><h2>${icon('drop', 20)} Valeurs</h2>
+    <div id="home-cards">
+    <div data-card="health" id="health"></div>
+    <div data-card="now" id="now"></div>
+    <div data-card="follow" id="follow"></div>
+    <div data-card="season" id="season"></div>
+    <div data-card="values"><section class="card"><h2>${icon('drop', 20)} Valeurs</h2>
       ${shown.length ? html`<div class="tiles">${shown.map(tile)}</div>` : html`<p class="muted">Aucune mesure pour l'instant.</p>`}
       ${latest.aspect ? html`<p>Aspect : ${latest.aspect.value}</p>` : ''}
       ${iopoolLine(d?.iopool, canWrite)}
-    </section>
-    ${m ? coverCard(m, canWrite) : ''}
-    <div id="algae"></div>
-    ${tasks.length ? html`<section class="card"><h2>${icon('task', 20)} Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
+    </section></div>
+    <div data-card="cover">${m ? coverCard(m, canWrite) : ''}</div>
+    <div data-card="algae" id="algae"></div>
+    <div data-card="tasks">${tasks.length ? html`<section class="card"><h2>${icon('task', 20)} Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
       <span class="grow"><strong>${t.title}</strong><br><small>${TASK_STATUS[t.status]} · ${frDay(t.next_due)}</small></span>
       ${canWrite ? html`<button class="tick" aria-label="Fait : ${t.title}" title="Marquer comme fait" data-on="click:done" data-id="${t.id}">${icon('check', 20)}</button>` : ''}
-    </li>`)}</ul></section>` : ''}
-    <div id="taylor"></div>
-    <div id="chlore-slot"></div>
-    ${winter ? '' : html`<div id="season"></div>`}
-    <div id="wx"></div>
-    <div id="wtemp"></div>
-    <div id="filt"></div>
-    <div id="advice"></div>`);
+    </li>`)}</ul></section>` : ''}</div>
+    <div data-card="taylor" id="taylor"></div>
+    <div data-card="chlore" id="chlore-slot"></div>
+    <div data-card="wx" id="wx"></div>
+    <div data-card="wtemp" id="wtemp"></div>
+    <div data-card="filt" id="filt"></div>
+    <div data-card="advice" id="advice"></div>
+    </div>`);
+  arrangeHome(el, homeLayout(pool.season_state, loadPrefs()));
   bind(el, {
     go: (e, n) => app.go(n.dataset.view, { poolId }),
     async done(e, n) {

@@ -840,7 +840,8 @@ test('(ah) v1.1: health cards, cover toggle, stock restock, test strip, history 
     return null;
   });
   const { page, calls } = await open(api);
-  // Accueil : balance de Taylor, efficacité du chlore (non stabilisé, CYA trop haut), risque d'algues.
+  // Accueil : balance de Taylor, efficacité du chlore (non stabilisé, CYA trop haut), risque d'algues — repliés sous « Plus d'informations ».
+  await page.locator('details.fold > summary').click();
   const eq = page.locator('#equilibre');
   await eq.locator('.verdict').waitFor();
   assert.ok(await eq.locator('svg').count());
@@ -860,7 +861,7 @@ test('(ah) v1.1: health cards, cover toggle, stock restock, test strip, history 
   // Stock : produit sous le seuil, réapprovisionnement.
   await page.locator('#tabbar').getByRole('button', { name: 'Stock' }).click();
   await page.getByRole('heading', { name: 'Stock de produits' }).waitFor();
-  assert.match(await page.locator('#app').textContent(), /Stock bas/);
+  await page.locator('#app').getByText(/Stock bas/).first().waitFor();
   await page.getByLabel('Quantité ajoutée pour pH− liquide').fill('5');
   await page.getByRole('button', { name: '+ Réapprovisionner' }).click();
   const [r] = await waitCall(page, calls, 'restockProduct');
@@ -1000,5 +1001,39 @@ test('(al) iopool: a saved key is shown as saved; a single basin is linked right
   const [l] = await waitCall(page, calls, 'linkIopool');
   assert.equal(l.payload.id, 'io-9');
   await page.getByText('Bassin associé').waitFor();
+  await page.close();
+});
+
+test('(am) v1.4: home follows the season and can be customised; Piscine tab in groups; iopool advice', async () => {
+  let season = 'in_service';
+  const io = { has_key: true, linked: true, title: 'Piscine', last_at: new Date().toISOString(), mode: 'STANDARD', status: 'ok', stale: false, action_required: true, filtration_hours: 9 };
+  const api = dashApi('admin', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('admin', { season_state: season, latitude: 45.7, longitude: 4.8 }), ...DASH, iopool: io });
+    return null;
+  });
+  const { page } = await open(api);
+  // En saison : valeurs visibles, iopool signale une action ; Taylor/chlore/algues repliés.
+  await page.getByText('iopool signale une action à faire.').waitFor();
+  const cards = () => page.locator('#home-cards > [data-card]').evaluateAll((ns) => ns.filter((n) => !n.hidden).map((n) => n.dataset.card));
+  const top = await cards();
+  assert.equal(top[0], 'health');
+  assert.ok(top.indexOf('values') < top.indexOf('wx'));
+  assert.equal(await page.locator('details.fold [data-card="taylor"]').count(), 1);
+  // Personnaliser : masquer la météo, monter les tâches.
+  await viaMore(page, 'Personnaliser l\'accueil');
+  await page.getByRole('heading', { name: 'Personnaliser l\'accueil' }).waitFor();
+  await page.getByLabel('Météo : affichage').selectOption('hide');
+  await page.getByRole('button', { name: 'Monter Tâches' }).click();
+  await page.locator('#tabbar').getByRole('button', { name: 'Accueil' }).click();
+  await page.locator('#home-cards').waitFor();
+  assert.equal(await page.locator('[data-card="wx"]').isHidden(), true);
+  const after = await cards();
+  assert.ok(after.indexOf('tasks') < after.indexOf('values'));
+  // Réglage remis par défaut.
+  await viaMore(page, 'Personnaliser l\'accueil');
+  await page.getByRole('button', { name: /Revenir à l'accueil par défaut/ }).click();
+  // Onglet Piscine : groupes.
+  await page.locator('#tabbar').getByRole('button', { name: 'Piscine' }).click();
+  for (const g of ['Le bassin', 'Le traitement', 'Le suivi', 'Administration']) await page.locator('.section-title', { hasText: g }).waitFor();
   await page.close();
 });

@@ -34,7 +34,7 @@ Dans une piscine, une **barre d'onglets** reste en bas de l'écran :
 | Onglet | Contenu |
 |---|---|
 | **Accueil** | L'état et la santé de l'eau, ce qu'il faut faire, la météo, la température prévue. |
-| **Piscine** | La fiche du bassin et ses paramètres (bassin, volume, équipements et traitement, saison, produits, plages, tâches, sonde, données), et les membres. |
+| **Piscine** | La fiche du bassin et ses paramètres, en quatre groupes : **Le bassin** (bassin, volume, équipements et traitement), **Le traitement** (produits, plages), **Le suivi** (saison, tâches, sonde iopool), **Administration** (données, membres). |
 | **＋ Ajouter** | **Saisie rapide**, Mesure, **Bandelettes**, Traitement, Entretien (absent en lecture seule). |
 | **Historique** | Mesures (tableau, courbes, export), Traitements et entretien, Calendrier coloré de la saison. |
 | **Stock** | Quantités de produits, stock bas, réapprovisionnement ; **Consommation et coûts**. |
@@ -54,6 +54,12 @@ L'icône ⚙ en haut à droite ouvre les **réglages de l'application** : Mes pi
 - **Analyse approfondie (IA)** (si l'IA est activée) : diagnostic, causes probables, plan d'action daté.
 - **Température de l'eau prévue** sur 7 jours, calculée avec la météo, la bâche et l'abri, recalée sur vos relevés.
 
+
+**L'accueil suit la saison.** En saison : santé de l'eau, ce qu'il faut faire, suivi, valeurs, tâches, bâche, météo, filtration et conseils ; les cartes détaillées (température prévue, risque d'algues, balance de Taylor, efficacité du chlore) sont repliées sous **Plus d'informations**. En hivernage : la carte de remise en service passe en haut, la météo, la filtration et les cartes détaillées sont repliées. En remise en route : la carte de saison et son guide suivent la santé de l'eau.
+
+**⚙ → Personnaliser l'accueil** : pour chaque carte, Affichée, Repliée ou Masquée, et son ordre (↑ ↓). Le réglage reste sur votre appareil ; « Revenir à l'accueil par défaut » reprend l'ordre de la saison.
+
+**Conseils iopool.** Quand la sonde est associée, la carte Filtration rappelle la durée conseillée par iopool, et un encadré apparaît sous les valeurs quand iopool signale une action à faire ; les membres (sauf lecteurs) reçoivent alors un e-mail, une seule fois tant que l'action reste signalée.
 ## Santé de l'eau
 
 - **Note de santé** (sur 100) avec une illustration du bassin dont l'eau prend la couleur de son état, et quatre sous-notes : désinfection, équilibre, clarté, algues.
