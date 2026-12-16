@@ -955,7 +955,7 @@ test('(ak) v1.3: search finds a setting from the header; restart guide ticks ste
   let progress = { started: '', done: [] };
   const api = dashApi('admin', (req) => {
     if (req.action === 'getPoolDetails') return okData({ ...details('admin', { season_state: 'restart', restart_threshold: 12, restart_progress: progress }), ...DASH, regime: 'chlorine_liquid' });
-    if (req.action === 'setRestartProgress') { progress = { started: req.payload.started, done: req.payload.done }; return okData(progress); }
+    if (req.action === 'setRestartProgress') { const set = new Set(progress.done); if (req.payload.checked) set.add(req.payload.step); else set.delete(req.payload.step); progress = { started: progress.started || '2026-12-16', done: [...set] }; return okData(progress); }
     if (req.action === 'restartEstimate') return okData({ status: 'reached', threshold: 12, last: { value: 13, day: '2026-12-14' } });
     return null;
   });
@@ -972,8 +972,7 @@ test('(ak) v1.3: search finds a setting from the header; restart guide ticks ste
   await page.getByRole('heading', { name: 'Remise en service' }).waitFor();
   await page.getByLabel('Retirer et nettoyer la bâche').check();
   const [s] = await waitCall(page, calls, 'setRestartProgress');
-  assert.deepEqual(s.payload.done, ['cover']);
-  assert.match(s.payload.started, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual([s.payload.step, s.payload.checked], ['cover', true]);
   await page.getByText(/1\s*étape\(s\) sur/).waitFor();
   // pH à 7,9 : la correction est pré-remplie dans la saisie du traitement, motif « remise en route ».
   const ph = page.locator('.restart-steps li', { hasText: 'pH trop haut' });

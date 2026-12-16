@@ -16,6 +16,11 @@ Remise en service guidée et recherche dans l'application. **Le serveur change :
 - [server] `setRestartProgress` : étapes cochées, ouvert aux utilisateurs (pas aux lecteurs) ; avancement renvoyé dans les détails de la piscine.
 - [schema] 10 : colonne `restart_progress` sur les piscines.
 
+### Corrigé (relecture)
+- Guide : plus de « Dose : 0 mL » pour les phosphates (la dose suit la notice) ; traitement inconnu ou brome : renvoi à la notice au lieu d'une dose de chlore.
+- Les coches sont fusionnées côté serveur, étape par étape : deux membres qui cochent en même temps ne s'écrasent plus.
+- L'avancement du guide repart de zéro à l'entrée en hivernage.
+
 ## [1.2.0] – 2026-12-15
 
 Import de relevés, saisie rapide, suivi après traitement, consommation et coûts. **Le serveur change : Code.gs à recoller** (schéma 9).

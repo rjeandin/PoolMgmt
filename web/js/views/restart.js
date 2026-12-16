@@ -42,14 +42,14 @@ export async function restartView(el, app, { poolId }) {
 
   // Coches rapides : seule la réponse de la dernière demande est appliquée.
   let seq = 0;
-  const save = async (next, focusId) => {
+  const save = async (next, focusId, change) => {
     const before = progress;
     const mine = ++seq;
     progress = next;
     error = '';
     draw();
     if (focusId) el.querySelector(`#rs-${focusId}`)?.focus();
-    try { const r = await app.api.call('setRestartProgress', { poolId, ...next }); if (mine === seq) progress = r; }
+    try { const r = await app.api.call('setRestartProgress', { poolId, ...(change || next) }); if (mine === seq) progress = r; }
     catch (x) { if (mine === seq) { progress = before; error = x.message; } }
     if (mine !== seq) return;
     draw();
@@ -62,7 +62,7 @@ export async function restartView(el, app, { poolId }) {
     tick: (e, n) => {
       const set = new Set(progress.done);
       if (n.checked) set.add(n.dataset.id); else set.delete(n.dataset.id);
-      save({ started: progress.started || today(), done: [...set] }, n.dataset.id);
+      save({ started: progress.started || today(), done: [...set] }, n.dataset.id, { step: n.dataset.id, checked: n.checked });
     },
     reset: () => save({ started: '', done: [] }),
     measure: () => app.go('measure', { poolId }),

@@ -14,6 +14,7 @@ export function shockDose(volume, regime, cya, products) {
   const V = Number(volume) || 0;
   const kind = chlorineKind(regime);
   if (!V) return null;
+  if (kind === 'other') return { text: 'Dose de choc indiquée sur la notice de votre produit de traitement.' };
   if (kind === 'oxygen') return { text: 'Dose « choc » ou « mise en route » indiquée sur la notice de votre oxygène actif (souvent le double de la dose hebdomadaire), avec l\'activateur.', category: 'active_oxygen' };
   const target = Math.max(10, cya ? Math.round(cya * 0.4) : 0);
   if (kind === 'stabilized') {
@@ -52,7 +53,7 @@ export function restartPlan(o) {
   // Corrections d'après la dernière analyse (même moteur que les conseils de l'accueil).
   const advice = computeAdvice({ latest: L, bands: o.bands, regime: o.regime, volume: V, products: o.products, season: 'restart', days: null });
   const fix = (param) => advice.filter((a) => a.param === param && (a.level === 'red' || a.level === 'orange'));
-  const doseText = (a) => (a.dose ? ` Dose : ${fmt(a.dose.quantity)} ${a.dose.unit}${a.dose.product_name ? ` de ${a.dose.product_name}` : ''}.` : '');
+  const doseText = (a) => (a.dose && a.dose.quantity > 0 ? ` Dose : ${fmt(a.dose.quantity)} ${a.dose.unit}${a.dose.product_name ? ` de ${a.dose.product_name}` : ''}.` : '');
   const fromAdvice = (param, id, okText) => {
     const list = fix(param);
     if (!list.length) return [{ id, title: okText.title, text: okText.text }];

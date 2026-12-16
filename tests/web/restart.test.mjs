@@ -26,3 +26,10 @@ test('plan: corrections follow the last analysis, optional steps follow the equi
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(JSON.stringify(progressOf(plan, ['cover', 'level', 'nope'])), JSON.stringify({ done: 2, total: ids.length }));
 });
+
+test('phosphates: no « Dose : 0 » when the advice gives no quantity; unknown treatment points to the notice', () => {
+  const plan = restartPlan({ volume: 48, regime: 'chlorine_liquid', latest: latest({ phos: 300 }), products: [] });
+  const st = plan.flatMap((p) => p.steps).find((s) => s.id === 'phos');
+  assert.doesNotMatch(st.text, /Dose : 0/);
+  assert.match(shockDose(48, 'bromine', 0, []).text, /notice/);
+});

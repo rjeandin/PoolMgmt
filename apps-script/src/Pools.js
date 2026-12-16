@@ -75,10 +75,23 @@ function restartProgressView(p) {
   return { started: typeof v.started === 'string' ? v.started : '', done: Array.isArray(v.done) ? v.done : [] };
 }
 
-/** Coche ou décoche les étapes du guide ; ouvert aux utilisateurs (pas seulement aux admins). */
+/**
+ * Coche ou décoche les étapes du guide ; ouvert aux utilisateurs (pas seulement aux admins).
+ * { step, checked } : une seule étape, fusionnée avec l'état enregistré (deux membres peuvent cocher en même temps).
+ * { started, done } : remplace tout (« Tout décocher »).
+ */
 function setRestartProgress(ctx, poolId, payload) {
   requirePoolRole(ctx, poolId, 'user');
   var p = payload || {};
+  if (p.step !== undefined) {
+    check(typeof p.step === 'string' && /^[a-z0-9_]{1,40}$/.test(p.step), 'Identifiant d\'étape invalide');
+    var pool0 = getPool(ctx, poolId);
+    var cur = restartProgressView(pool0);
+    var rest = cur.done.filter(function (id) { return id !== p.step; });
+    if (p.checked === true) rest.push(p.step);
+    check(rest.length <= 60, 'Étapes : 60 au plus');
+    p = { started: cur.started || (p.checked === true ? localDay(ctx.now(), pool0.timezone) : ''), done: rest };
+  }
   var started = p.started === undefined || p.started === null ? '' : String(p.started);
   check(started === '' || /^\d{4}-\d{2}-\d{2}$/.test(started), 'Date de début invalide');
   check(Array.isArray(p.done) && p.done.length <= 60, 'Étapes : liste attendue (60 au plus)');
@@ -119,7 +132,7 @@ function updatePool(ctx, poolId, payload) {
       patch.season_state = p.season_state;
       patch.season_since = at.toISOString();
       // Entrée en hivernage : les alertes de remise en service repartent de zéro.
-      if (isWinterState(p.season_state) && !isWinterState(prev)) patch.restart_alerts = '';
+      if (isWinterState(p.season_state) && !isWinterState(prev)) { patch.restart_alerts = ''; patch.restart_progress = ''; }
       seasonEntry = { type: 'season', taken_at: at.toISOString(), note: 'Saison : ' + SEASON_LABELS[prev] + ' → ' + SEASON_LABELS[p.season_state] + (note ? '. ' + note : '') };
     }
   }

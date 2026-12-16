@@ -20,4 +20,14 @@ test('restart guide progress: users may tick steps, readers may not; values are 
   assert.throws(() => g.setRestartProgress(user, p.id, { done: ['<b>'] }), codeIs('VALIDATION'));
   assert.throws(() => g.setRestartProgress(user, p.id, { started: 'demain', done: [] }), codeIs('VALIDATION'));
   assert.equal(JSON.stringify(g.setRestartProgress(user, p.id, { started: '', done: [] })), '{"started":"","done":[]}');
+  // Une étape à la fois : fusion avec l'état enregistré (deux membres en même temps).
+  g.setRestartProgress(user, p.id, { step: 'cover', checked: true });
+  g.setRestartProgress(w.as(OWNER), p.id, { step: 'level', checked: true });
+  const m = g.setRestartProgress(user, p.id, { step: 'cover', checked: false });
+  assert.equal(JSON.stringify(m.done), '["level"]');
+  assert.equal(m.started, '2026-12-14');
+  assert.throws(() => g.setRestartProgress(user, p.id, { step: 'A B', checked: true }), codeIs('VALIDATION'));
+  // Entrée en hivernage : le guide repart de zéro pour la saison suivante.
+  g.updatePool(w.as(OWNER), p.id, { season_state: 'winter' });
+  assert.equal(JSON.stringify(g.getPoolDetails(user, p.id).pool.restart_progress), '{"started":"","done":[]}');
 });
