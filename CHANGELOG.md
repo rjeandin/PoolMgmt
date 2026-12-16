@@ -6,6 +6,20 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.6.0] – 2026-12-16
+
+Alertes et notifications réglables par chacun. **Le serveur change : Code.gs à recoller** (schéma 12).
+
+### Ajouté
+- [web] Plus → **Alertes et notifications** : pour chaque alerte (tâches, valeur hors plage, pas de relevé, sonde iopool, stock bas, risque d'algues, météo, remise en service, administration), les moyens (e-mail, téléphone) et le moment (tout de suite ou résumé du matin), avec ses réglages (niveau, nombre de jours, seuil de chaleur) ; heure du résumé, silence la nuit, délai avant de répéter une alerte, piscines suivies, rappel d'agenda ; essais par e-mail et sur le téléphone.
+- [server] Notifications sur le téléphone par l'application gratuite **ntfy** : un sujet secret par personne, renouvelable.
+- [server] Moteur d'alertes au passage horaire (`hourlyIopool`) et quotidien (`dailyDigest`) : alertes « tout de suite », attente de la fin du silence, résumé du matin à l'heure choisie ; les e-mails iopool, remise en service, demandes d'accès et quota IA suivent les réglages de chacun.
+- [server] Agenda : rappel à l'heure choisie (VALARM) et piscines coupées retirées.
+- [schema] 12 : colonnes `notif_prefs`, `notif_state` et `ntfy_topic` sur les comptes.
+
+### Modifié
+- [server] Le résumé du matin remplace l'ancien e-mail « tâches en retard » ; une sonde iopool muette est signalée aux admins tout de suite (réglable).
+
 ## [1.5.0] – 2026-12-16
 
 Saisie hors réseau, rappels conseillés, fiche de saison ; reprend aussi tout le contenu de la 1.4.0 (jamais publiée seule). **Le serveur change : Code.gs à recoller** (schéma 11).

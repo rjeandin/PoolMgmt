@@ -131,12 +131,10 @@ function importIopool(ctx, pool, known) {
   if (x.action && !wasAction) {
     // Enregistré avant l'envoi : si la suite échoue, l'e-mail ne repart pas à l'heure suivante.
     ctx.store.update('pools', pool.id, touched(ctx, { iopool_action: 'true' }));
-    try {
-      poolRecipients(ctx, pool).forEach(function (to) {
-        ctx.mailer.send({ to: to, subject: 'PoolMgmt – iopool signale une action à faire (' + pool.name + ')',
-          body: 'Bonjour,\n\nLa sonde iopool de « ' + pool.name + ' » indique qu\'une action est nécessaire. Ouvrez l\'application iopool pour le détail, et PoolMgmt pour les conseils et les doses.\n\n' + (ctx.config.appUrl || '') });
-      });
-    } catch (e) { /* e-mail facultatif */ }
+    poolRecipients(ctx, pool).forEach(function (to) {
+      try { notifyNow(ctx, to, { type: 'iopool', pool: pool.name, pool_id: pool.id, title: 'iopool signale une action à faire',
+        text: 'La sonde iopool indique qu\'une action est nécessaire. Ouvrez l\'application iopool pour le détail, et PoolMgmt pour les conseils et les doses.' }); } catch (e) { /* facultatif */ }
+    });
   }
   var m = x.measure, created = false;
   // Horodatage dans le futur (horloge de la sonde) : ignoré, sinon la même mesure reviendrait chaque heure.

@@ -35,6 +35,7 @@ const PAGES = [
   ['Données de la piscine', 'Importer d\'anciens relevés, exporter, supprimer la piscine', 'donnee import importer export exporter csv fichier ancien supprimer effacer', 'settings', { tab: 'data' }, (c) => c.role === 'admin'],
   ['Membres', 'Qui a accès, inviter, rôles', 'membre utilisateur inviter invitation partager acces role admin lecture famille', 'members'],
   ['Mes piscines', 'Changer de piscine, vue d\'ensemble, créer', 'piscine changer autre creer nouvelle ensemble liste', 'pools'],
+  ['Alertes et notifications', 'Choisir ses alertes, par e-mail, sur le téléphone (ntfy) ou dans l\'agenda', 'alerte alertes notification notifications email e-mail mail telephone téléphone push ntfy rappel agenda silence nuit resume résumé matin prevenir prévenir', 'notifs'],
   ['Personnaliser l\'accueil', 'Cartes affichées, repliées ou masquées, et leur ordre', 'personnaliser accueil carte ordre masquer cacher replier afficher organiser', 'homecfg'],
   ['Affichage, agenda et aide', 'Taille du texte, lien d\'agenda, versions', 'affichage taille texte police grand lisible agenda calendrier google ios iphone outlook aide version', 'about'],
   ['Admin : comptes et demandes', 'Valider les demandes d\'accès, suspendre', 'admin compte demande valider accepter refuser suspendre', 'admin', { tab: 'requests' }, (c) => c.isOwner],

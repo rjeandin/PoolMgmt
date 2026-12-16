@@ -143,40 +143,8 @@ function rescheduleSeason(ctx, pool) {
     .forEach(function (t) { ctx.store.update('tasks', t.id, touched(ctx, { next_due: nextDue(t, today) })); });
 }
 
-/** Résumé quotidien : un e-mail par personne avec ses tâches en retard (tâches avec e-mail activé) et, pour les admins, l'état d'iopool. */
-function runDailyDigest(ctx) {
-  var perPerson = {};
-  ctx.store.select('pools').forEach(function (pool) {
-    var late = poolTasks(ctx, pool).filter(function (t) { return t.status === 'overdue' && t.email; });
-    var io = iopoolView(ctx, pool);
-    var notices = [];
-    if (io.linked && io.status && io.status !== 'ok') notices.push('iopool : ' + io.status);
-    else if (io.stale) notices.push('iopool : aucune nouvelle mesure depuis ' + (io.last_at ? 'le ' + frDay(localDay(new Date(io.last_at), pool.timezone)) : 'l\'association') + ' (sonde en panne ou hors réseau ?)');
-    if (!late.length && !notices.length) return;
-    ctx.store.select('members', function (m) { return m.pool_id === pool.id && m.status === 'active' && m.role !== 'reader'; }).forEach(function (m) {
-      var acc = ctx.store.select('accounts', function (a) { return a.email === m.email && a.state === 'approved'; })[0];
-      if (!acc) return;
-      var mine = m.role === 'admin' ? notices : [];
-      if (!late.length && !mine.length) return;
-      (perPerson[m.email] = perPerson[m.email] || []).push({ pool: pool.name, tasks: late, notices: mine });
-    });
-  });
-  var sent = 0;
-  Object.keys(perPerson).forEach(function (email) {
-    var hasLate = perPerson[email].some(function (x) { return x.tasks.length; });
-    var lines = ['Bonjour,', ''];
-    perPerson[email].forEach(function (x) {
-      lines.push(x.pool + ' :');
-      x.tasks.forEach(function (t) { lines.push('  - En retard : ' + t.title + ' (prévue le ' + t.next_due + ')'); });
-      x.notices.forEach(function (n) { lines.push('  - ' + n); });
-      lines.push('');
-    });
-    lines.push('Ouvrir PoolMgmt : ' + (ctx.config.appUrl || ''));
-    ctx.mailer.send({ to: email, subject: hasLate ? 'PoolMgmt – tâches en retard' : 'PoolMgmt – à vérifier', body: lines.join('\n') });
-    sent++;
-  });
-  return sent;
-}
+/** Ancien nom du passage quotidien : les alertes et le résumé suivent maintenant les réglages de chacun (Notify.js). */
+function runDailyDigest(ctx) { return runNotifications(ctx); }
 
 function randomToken(ctx) { return (ctx.uuid() + ctx.uuid()).replace(/-/g, '').slice(0, 32); }
 
@@ -201,7 +169,10 @@ function calendarFeed(ctx, token) {
   var stamp = ctx.now().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   var out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PoolMgmt//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:PoolMgmt', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
   var poolIds = ctx.store.select('members', function (m) { return m.email === acc.email && m.status === 'active'; }).map(function (m) { return m.pool_id; });
-  ctx.store.select('pools', function (p) { return poolIds.indexOf(p.id) >= 0; }).forEach(function (pool) {
+  // Rappel choisi dans Alertes et notifications (respecté par l'agenda de l'iPhone ; Google Agenda l'ignore pour un agenda ajouté par lien).
+  var alarm = cleanNotifPrefs(parseJsonField(acc.notif_prefs)).calendar_alarm_hour;
+  var muted = cleanNotifPrefs(parseJsonField(acc.notif_prefs)).muted_pools;
+  ctx.store.select('pools', function (p) { return poolIds.indexOf(p.id) >= 0 && muted.indexOf(p.id) < 0; }).forEach(function (pool) {
     var today = localDay(ctx.now(), pool.timezone);
     poolTasks(ctx, pool).filter(function (t) { return t.status !== 'suspended'; }).forEach(function (t) {
       var start = t.status === 'overdue' ? today : t.next_due;
@@ -209,7 +180,9 @@ function calendarFeed(ctx, token) {
       out.push('BEGIN:VEVENT', 'UID:' + t.id + '@poolmgmt', 'DTSTAMP:' + stamp,
         'DTSTART;VALUE=DATE:' + start.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + addDays(start, 1).replace(/-/g, ''),
         'RRULE:' + rule, 'SUMMARY:' + icsText(pool.name + ' – ' + t.title + (t.status === 'overdue' ? ' (en retard)' : '')),
-        'DESCRIPTION:' + icsText('À cocher dans PoolMgmt : ' + (ctx.config.appUrl || '')), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+        'DESCRIPTION:' + icsText('À cocher dans PoolMgmt : ' + (ctx.config.appUrl || '')), 'TRANSP:TRANSPARENT');
+      if (alarm !== null) out.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(pool.name + ' – ' + t.title), 'TRIGGER:PT' + alarm + 'H', 'END:VALARM');
+      out.push('END:VEVENT');
     });
   });
   out.push('END:VCALENDAR');

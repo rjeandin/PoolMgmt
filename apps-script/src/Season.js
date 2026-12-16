@@ -268,7 +268,9 @@ function frDay(day) { return day.slice(8, 10) + '/' + day.slice(5, 7) + '/' + da
 function sendRestartMail(ctx, pool, subject, intro) {
   var body = ['Bonjour,', '', intro, '', 'Liste de remise en route :'].concat(RESTART_CHECKLIST.map(function (x) { return '  - ' + x; }),
     ['', 'Ouvrir PoolMgmt : ' + (ctx.config.appUrl || '')]).join('\n');
-  poolRecipients(ctx, pool).forEach(function (to) { ctx.mailer.send({ to: to, subject: subject, body: body }); });
+  poolRecipients(ctx, pool).forEach(function (to) {
+    try { notifyNow(ctx, to, { type: 'restart', pool: pool.name, pool_id: pool.id, title: subject.replace(/^PoolMgmt – [^:]*: /, ''), text: body.replace(/^Bonjour,\n\n/, '').replace(/\n\nOuvrir PoolMgmt : .*$/, '') }); } catch (e) { /* ignoré */ }
+  });
 }
 
 /** Une alerte « X jours avant » et une alerte « seuil atteint » par hivernage. Renvoie le nombre de piscines alertées. */

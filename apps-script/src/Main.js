@@ -23,8 +23,8 @@ function dailyDigest() {
   try {
     var ctx = buildContext();
     ctx.actor = 'system';
-    try { console.log('Résumé envoyé à ' + runDailyDigest(ctx) + ' personne(s)'); } catch (e) { console.error(e && e.stack ? e.stack : e); }
     try { console.log('Alertes de remise en service : ' + runSeasonAlerts(ctx) + ' piscine(s)'); } catch (e) { console.error(e && e.stack ? e.stack : e); }
+    try { console.log('Alertes et résumés : ' + runNotifications(ctx) + ' envoi(s)'); } catch (e) { console.error(e && e.stack ? e.stack : e); }
   } finally {
     lock.releaseLock();
   }
@@ -51,7 +51,9 @@ function hourlyIopool() {
   try {
     var ctx = buildContext();
     ctx.actor = 'system';
-    console.log('iopool : ' + runIopoolImport(ctx) + ' mesure(s) importée(s)');
+    try { console.log('iopool : ' + runIopoolImport(ctx) + ' mesure(s) importée(s)'); } catch (e) { console.error(e && e.stack ? e.stack : e); }
+    // Même déclencheur horaire : alertes « tout de suite » et résumé du matin à l'heure choisie.
+    try { console.log('Alertes et résumés : ' + runNotifications(ctx) + ' envoi(s)'); } catch (e) { console.error(e && e.stack ? e.stack : e); }
   } finally {
     lock.releaseLock();
   }

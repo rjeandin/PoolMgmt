@@ -64,7 +64,7 @@ test('plafonds : par utilisateur, par piscine, e-mail au propriétaire une seule
   w.g.aiExpert(w.user, w.p.id, {});
   assert.throws(() => w.g.aiExpert(w.user, w.p.id, {}), codeIs('QUOTA'));
   assert.throws(() => w.g.aiExpert(w.user, w.p.id, {}), codeIs('QUOTA'));
-  assert.equal(w.mails.filter((m) => /quota IA/.test(m.subject)).length, 1);
+  assert.equal(w.mails.filter((m) => /quota IA/i.test(m.subject)).length, 1);
   w.g.aiExpert(w.owner, w.p.id, {}); // le propriétaire n'a pas de plafond personnel
   assert.throws(() => w.g.aiExpert(w.owner, w.p.id, {}), codeIs('QUOTA'), 'plafond de la piscine');
   w.days(1);

@@ -59,14 +59,14 @@ test('admins edit tasks with days or weekdays; users cannot', () => {
   assert.ok(!g.listTasks(owner, p.id).some((x) => x.id === t.id));
 });
 
-test('daily digest: one e-mail per member listing overdue tasks with e-mail on', () => {
+test('morning summary: one e-mail per member listing overdue tasks with e-mail on', () => {
   const { g, owner, p, task, mails, clock } = setup();
   const t = task('filter_wash');
   g.saveTask(owner, p.id, { ...t, email: true });
   clock.t = new Date('2026-06-25T06:00:00Z');
   const n = g.runDailyDigest(owner);
   assert.equal(n, 2);
-  const m = mails.find((x) => x.to === 'u@gmail.com' && /retard/.test(x.subject));
+  const m = mails.find((x) => x.to === 'u@gmail.com' && /résumé du jour/.test(x.subject));
   assert.match(m.body, /Maison/);
   assert.match(m.body, /Lavage du filtre/);
   assert.doesNotMatch(m.body, /paniers/);

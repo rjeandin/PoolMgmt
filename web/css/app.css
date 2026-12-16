@@ -425,3 +425,12 @@ details.card.fold > [data-card] > .card { box-shadow: none; border: 1px solid va
 @media (prefers-color-scheme: dark) { .pill.ok, .pill.bad, .pill.warn { color: #10151a; } }
 #queue-banner { background: var(--soft); color: var(--text); padding: .6rem 1rem; display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
 #queue-banner[hidden] { display: none; }
+
+/* Alertes et notifications */
+.notif-list { list-style: none; margin: 0; padding: 0; }
+.notif-row { display: flex; flex-wrap: wrap; gap: .4rem .8rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.notif-row:first-child { border-top: 0; }
+.notif-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; }
+.notif-ctl select { width: auto; }
+.notif-ctl input[type="number"] { width: 4.5rem; }
+code.topic { font-size: 1rem; word-break: break-all; user-select: all; }

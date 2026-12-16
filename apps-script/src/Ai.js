@@ -93,8 +93,8 @@ function aiQuotaError(ctx, c, why) {
   if (!c.alerted) {
     c.alerted = true;
     // Un échec d'envoi (quota d'e-mails) ne doit pas masquer le message de quota.
-    try { ctx.mailer.send({ to: ctx.config.ownerEmail, subject: 'PoolMgmt : quota IA du jour atteint',
-      body: 'Le ' + why + ' est atteint pour aujourd\'hui (' + c.total + ' appels, ' + c.eur.toFixed(2) + ' €).\n' +
+    try { notifyNow(ctx, normalizeEmail(ctx.config.ownerEmail), { type: 'owner', title: 'Quota IA du jour atteint',
+      text: 'Le ' + why + ' est atteint pour aujourd\'hui (' + c.total + ' appels, ' + c.eur.toFixed(2) + ' €).\n' +
         'Les conseils de base restent disponibles. Réglages : écran Admin de ' + ctx.config.appUrl }); } catch (mailErr) { /* ignoré */ }
   }
   ctx.secrets.set('AI_COUNTERS', JSON.stringify(c));

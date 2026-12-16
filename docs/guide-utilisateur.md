@@ -112,6 +112,15 @@ Avec la mesure d'avant (48 h au plus) et celle d'après (2 à 72 h), l'applicati
 - **Entretien** : lavage du filtre, robot, bâche, purge… Une tâche du même type est cochée automatiquement.
 - **Historique → Traitements et entretien** : tout, dans l'ordre chronologique. L'auteur peut supprimer sa saisie pendant 24 h ; un admin, toujours.
 
+## Alertes et notifications
+
+Plus → **Alertes et notifications**. Chacun règle ses propres alertes :
+
+- **Quoi** : tâches, valeur hors plage (dès l'orange ou dès le rouge), pas de relevé depuis N jours, sonde iopool, stock bas, risque d'algues, météo (orage, chaleur au-dessus d'un seuil), remise en service, et pour le propriétaire les demandes d'accès et le quota IA.
+- **Comment** : par e-mail et/ou sur le téléphone. Pour le téléphone, installez l'application gratuite **ntfy**, abonnez-vous au sujet affiché (il est secret : ne le partagez pas), puis touchez « Envoyer un essai ».
+- **Quand** : « tout de suite » (au plus tard dans l'heure, si le déclencheur horaire `hourlyIopool` est installé) ou dans le **résumé du matin** à l'heure choisie. La nuit, une plage de silence retient les alertes jusqu'au matin. Une même alerte ne revient pas avant le délai choisi.
+- **Agenda** : un rappel à l'heure choisie le jour de chaque tâche (agenda de l'iPhone ; Google Agenda ignore ces rappels pour un agenda ajouté par lien).
+
 ## Sans réseau
 
 Au fond du jardin, le réseau manque parfois. Une mesure, un traitement, un entretien ou une tâche cochée enregistrés sans réseau restent sur le téléphone : un bandeau indique « N saisie(s) en attente d'envoi ». Ils partent tout seuls dès que le réseau revient (ou avec « Envoyer maintenant »). La connexion Google, elle, demande du réseau. Un traitement envoyé plus tard l'est sans les avertissements de dose : vérifiez-le dans le journal.

@@ -37,7 +37,8 @@ function requireApproved(ctx) {
 
 function mailOwner(ctx, subject, body) {
   // Un échec d'envoi (quota Gmail) ne doit pas faire échouer l'action demandée.
-  try { ctx.mailer.send({ to: normalizeEmail(ctx.config.ownerEmail), subject: subject, body: body + '\n\n' + ctx.config.appUrl }); } catch (e) { /* ignoré */ }
+  // Moyens et moment choisis par le propriétaire (Alertes et notifications → Administration).
+  try { notifyNow(ctx, normalizeEmail(ctx.config.ownerEmail), { type: 'owner', title: subject.replace(/^PoolMgmt – /, ''), text: body }); } catch (e) { /* ignoré */ }
 }
 
 function requestAccess(ctx, payload) {

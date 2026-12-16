@@ -23,6 +23,8 @@ var TABLES = {
   ai_usage: COMMON_COLUMNS.concat(['day', 'pool_id', 'email', 'provider', 'model', 'kind', 'tokens_in', 'tokens_out', 'searches', 'cost_eur', 'status', 'prompt_version']),
 };
 var ACCOUNT_COLUMNS_V4 = ['calendar_token'];
+// Schéma 12 : alertes et notifications de chaque personne.
+var ACCOUNT_COLUMNS_V12 = ['notif_prefs', 'notif_state', 'ntfy_topic'];
 
 /** Tables des classeurs annuels de chaque piscine (spec § 5.1). PARTITION_SCHEMA augmente quand elles changent. */
 var PARTITION_TABLES = {
@@ -125,6 +127,12 @@ var MIGRATIONS = [
     to: 11,
     run: function (store) {
       store.ensureTable('pools', TABLES.pools.concat(POOL_COLUMNS_V2, POOL_COLUMNS_V5, POOL_COLUMNS_V7, POOL_COLUMNS_V9, POOL_COLUMNS_V10, POOL_COLUMNS_V11));
+    },
+  },
+  {
+    to: 12,
+    run: function (store) {
+      store.ensureTable('accounts', TABLES.accounts.concat(ACCOUNT_COLUMNS_V4, ACCOUNT_COLUMNS_V12));
     },
   },
 ];

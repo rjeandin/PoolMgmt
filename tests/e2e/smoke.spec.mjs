@@ -1056,3 +1056,36 @@ test('(an) v1.5: season report opens from Historique', async () => {
   await page.getByRole('cell', { name: '7,47' }).waitFor();
   await page.close();
 });
+
+test('(ao) v1.6: alerts screen saves channels, mode and quiet hours; sends a test', async () => {
+  const alerts = Object.fromEntries(['task', 'value', 'no_measure', 'iopool', 'stock', 'algae', 'weather', 'restart', 'owner'].map((k) => [k, { email: true, push: false, mode: k === 'value' ? 'now' : 'digest', ...(k === 'value' ? { level: 'red' } : {}), ...(k === 'no_measure' ? { days: 7 } : {}), ...(k === 'weather' ? { heat: 30 } : {}), ...(k === 'algae' ? { level: 'high' } : {}) }]));
+  const settings = { prefs: { digest_hour: 7, quiet_from: 22, quiet_to: 7, cooldown_h: 24, calendar_alarm_hour: null, muted_pools: [], alerts }, push_topic: 'poolmgmt-abc123', push_server: 'https://ntfy.sh/', email: 'u@gmail.com', is_owner: false, pools: [{ id: 'p1', name: 'Seule', role: 'admin' }] };
+  const api = dashApi('admin', (req) => {
+    if (req.action === 'getNotifSettings') return okData(settings);
+    if (req.action === 'saveNotifSettings') return okData({ ...settings, prefs: req.payload.prefs });
+    if (req.action === 'sendTestNotification') return okData({ sent: true });
+    return null;
+  });
+  const { page, calls } = await open(api);
+  await page.locator('#home-cards').waitFor();
+  await page.getByRole('button', { name: 'Rechercher dans l\'application' }).click();
+  await page.getByRole('searchbox').fill('notification');
+  await page.getByRole('button', { name: /Alertes et notifications/ }).first().click();
+  await page.getByRole('heading', { name: 'Alertes et notifications' }).waitFor();
+  assert.equal(await page.getByLabel('Administration : e-mail').count(), 0, 'réservé au propriétaire');
+  await page.getByLabel('Valeur hors plage : téléphone').check();
+  await page.getByLabel('Valeur hors plage : niveau').selectOption('orange');
+  await page.getByLabel('Tâches : quand').selectOption('now');
+  await page.getByLabel('Plage de silence').uncheck();
+  await page.getByRole('button', { name: 'Envoyer un essai sur le téléphone' }).click();
+  const [s] = await waitCall(page, calls, 'saveNotifSettings');
+  const p = s.payload.prefs;
+  assert.equal(p.alerts.value.push, true);
+  assert.equal(p.alerts.value.level, 'orange');
+  assert.equal(p.alerts.task.mode, 'now');
+  assert.equal(p.quiet_from, null);
+  const [t] = await waitCall(page, calls, 'sendTestNotification');
+  assert.equal(t.payload.channel, 'push');
+  await page.getByText('Essai envoyé').waitFor();
+  await page.close();
+});

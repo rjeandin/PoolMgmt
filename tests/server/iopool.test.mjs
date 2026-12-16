@@ -90,9 +90,9 @@ test('sonde muette ou en erreur : signalée sur la piscine et dans le résumé d
   assert.equal(w.g.runIopoolImport(w.as('system')), 0);
   assert.equal(w.g.getPoolDetails(w.owner, w.p.id).iopool.stale, true);
   w.g.runDailyDigest(w.as('system'));
-  const mail = w.mails.find((m) => m.to === OWNER && /aucune nouvelle mesure/.test(m.body));
+  const mail = w.mails.find((m) => m.to === OWNER && /Aucune nouvelle mesure/.test(m.body));
   assert.ok(mail);
-  assert.equal(mail.subject, 'PoolMgmt – à vérifier');
+  assert.match(mail.subject, /Sonde iopool muette/);
   assert.ok(!w.mails.some((m) => m.to === 'u@gmail.com' && /iopool/.test(m.body)), 'pas de message iopool aux non-admins');
   // Hivernage (piscine ou sonde) : pas d'alerte
   w.io.mode = 'WINTER';
@@ -104,7 +104,7 @@ test('sonde muette ou en erreur : signalée sur la piscine et dans le résumé d
   assert.match(w.g.getPoolDetails(w.owner, w.p.id).iopool.status, /iopool indisponible \(503\)/);
   w.mails.length = 0;
   w.g.runDailyDigest(w.as('system'));
-  assert.ok(w.mails.some((m) => m.to === OWNER && /iopool : iopool indisponible/.test(m.body)));
+  assert.ok(w.mails.some((m) => m.to === OWNER && /iopool indisponible/.test(m.body)));
 });
 
 test('dissociation et suppression de la clé', () => {

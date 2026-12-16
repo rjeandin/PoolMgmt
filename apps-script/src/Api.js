@@ -28,6 +28,10 @@ var ACTIONS = {
   listTasks: function (ctx, p) { return listTasks(ctx, p.poolId); },
   saveTask: function (ctx, p) { return saveTask(ctx, p.poolId, p.task); },
   deleteTask: function (ctx, p) { return deleteTask(ctx, p.poolId, p.id); },
+  getNotifSettings: function (ctx) { return getNotifSettings(ctx); },
+  saveNotifSettings: function (ctx, p) { return saveNotifSettings(ctx, p); },
+  renewPushTopic: function (ctx) { return renewPushTopic(ctx); },
+  sendTestNotification: function (ctx, p) { return sendTestNotification(ctx, p); },
   completeTask: function (ctx, p) { return completeTask(ctx, p.poolId, p.id, { taken_at: p.taken_at, note: p.note }); },
   getCalendarLink: function (ctx, p) { return getCalendarLink(ctx, p && p.renew === true); },
   updatePool: function (ctx, p) { return updatePool(ctx, p.poolId, p); },
@@ -70,7 +74,7 @@ function scrubSecrets(v) {
   if (Array.isArray(v)) return v.map(scrubSecrets);
   if (v && typeof v === 'object' && !(v instanceof Date)) {
     var out = {};
-    Object.keys(v).forEach(function (k) { if (k !== 'calendar_token') out[k] = scrubSecrets(v[k]); });
+    Object.keys(v).forEach(function (k) { if (k !== 'calendar_token' && k !== 'ntfy_topic' && k !== 'notif_state') out[k] = scrubSecrets(v[k]); });
     return out;
   }
   return v;
