@@ -35,7 +35,7 @@ const SECTIONS = [
   ['products', 'flask', 'orange', 'Produits', (d) => `${(d.products || []).length} produit(s)`],
   ['targets', 'target', 'teal', 'Plages', () => 'Valeurs cibles (vert, orange)'],
   ['tasks', 'task', '', 'Tâches', (d) => `${(d.tasks || []).length} tâche(s) périodique(s)`],
-  ['probe', 'probe', 'grey', 'Sonde iopool', (d) => (d.iopool?.linked ? `Associée : ${d.iopool.title}` : 'Non associée'), true],
+  ['probe', 'probe', 'grey', 'Sonde iopool', (d) => (d.iopool?.linked ? `Associée : ${d.iopool.title}` : d.iopool?.has_key ? 'Clé enregistrée, bassin à choisir' : 'Non configurée'), true],
   ['data', 'download', 'red', 'Données', () => 'Importer des relevés, exporter, supprimer la piscine', true],
 ];
 
@@ -222,7 +222,8 @@ const RENDER = {
       ` : ''}
       ${ctx.admin && show('probe') ? html`<section class="card"><h2>Sonde iopool</h2>
         <p>${io.linked ? html`Bassin associé : <strong>${io.title}</strong>${io.last_at ? ` · dernière mesure ${new Date(io.last_at).toLocaleString('fr-FR')}` : ''}${io.status && io.status !== 'ok' ? html`<br><span class="error">${io.status}</span>` : ''}`
-          : io.has_key ? 'Clé enregistrée, aucun bassin associé.' : html`<span class="muted">Non configurée.</span>`}</p>
+          : io.has_key ? html`<strong>Clé enregistrée ✓</strong> Il reste à choisir le bassin : touchez « Choisir le bassin ».` : html`<span class="muted">Non configurée.</span>`}</p>
+        ${io.has_key ? html`<p class="muted small">La clé est bien enregistrée sur le serveur ; par sécurité, elle n'est jamais réaffichée (le champ reste vide).</p>` : ''}
         <p class="muted">La clé se trouve dans l'application iopool (Réglages, en bas). Elle reste sur le serveur et n'est jamais réaffichée. Import automatique toutes les heures si le déclencheur <code>hourlyIopool</code> est installé.</p>
         <form data-on="submit:iokey" class="row">
           <input id="io-key" class="grow" type="password" autocomplete="off" aria-label="Clé API iopool" placeholder="${io.has_key ? 'Nouvelle clé (facultatif)' : 'Clé API iopool'}" maxlength="200">
@@ -335,7 +336,14 @@ const RENDER = {
       async iokey() {
         const key = root.querySelector('#io-key').value.trim();
         if (!key) return showError(ctx.el, 'Saisissez la clé iopool');
-        try { const r = await ctx.app.api.call('setIopoolKey', { poolId: ctx.poolId, key }); root.querySelector('#io-key').value = ''; showIopool(r.pools); } catch (x) { fail(ctx)(x); }
+        try {
+          const r = await ctx.app.api.call('setIopoolKey', { poolId: ctx.poolId, key });
+          root.querySelector('#io-key').value = '';
+          // Un seul bassin sur le compte iopool : il est associé tout de suite.
+          if (r.pools.length === 1) { await ctx.app.api.call('linkIopool', { poolId: ctx.poolId, id: r.pools[0].id }); return ctx.reload(); }
+          showIopool(r.pools);
+          if (r.pools.length) root.querySelector('#io-list').insertAdjacentHTML('afterbegin', '<p class="notice" role="status">Clé enregistrée. Touchez votre bassin pour l\'associer.</p>');
+        } catch (x) { fail(ctx)(x); }
       },
       async iolist() {
         try { showIopool((await ctx.app.api.call('listIopoolPools', { poolId: ctx.poolId })).pools); } catch (x) { fail(ctx)(x); }

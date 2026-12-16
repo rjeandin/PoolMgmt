@@ -618,11 +618,11 @@ test('(aa) winter home: restart card with date, range and curve; iopool line', a
 });
 
 test('(ab) settings: season change with checklist, restart settings, iopool key and pool choice', async () => {
-  let linked = false;
+  let linked = false, hasKey = false;
   const { page, calls } = await open(settingsApi('admin', (req) => {
     if (req.action === 'getPoolDetails') return okData({ ...details('admin', { season_state: 'in_service', restart_threshold: 12, restart_alert_days: 14 }),
-      iopool: { has_key: linked, linked, title: linked ? 'Piscine' : '', last_at: '', mode: '', status: '', stale: false } });
-    if (req.action === 'setIopoolKey') { linked = false; return okData({ pools: [{ id: 'io-1', title: 'Piscine', mode: 'STANDARD', latest: { temp: 24.3 } }] }); }
+      iopool: { has_key: hasKey, linked, title: linked ? 'Piscine' : '', last_at: '', mode: '', status: '', stale: false } });
+    if (req.action === 'setIopoolKey') { hasKey = true; linked = false; return okData({ pools: [{ id: 'io-1', title: 'Piscine', mode: 'STANDARD', latest: { temp: 24.3 } }, { id: 'io-2', title: 'Spa', mode: 'STANDARD', latest: { temp: 30 } }] }); }
     if (req.action === 'linkIopool') { linked = true; return okData({ linked: true }); }
     return null;
   }));
@@ -653,6 +653,7 @@ test('(ab) settings: season change with checklist, restart settings, iopool key 
   await page.getByRole('button', { name: 'Enregistrer la clé' }).click();
   const [k] = await waitCall(page, calls, 'setIopoolKey');
   assert.equal(k.payload.key, 'io-secret-key-123');
+  await page.getByText('Clé enregistrée. Touchez votre bassin').waitFor();
   await page.getByRole('button', { name: /Piscine · 24,3 °C/ }).click();
   const [l] = await waitCall(page, calls, 'linkIopool');
   assert.equal(l.payload.id, 'io-1');
@@ -979,5 +980,25 @@ test('(ak) v1.3: search finds a setting from the header; restart guide ticks ste
   await ph.getByRole('button', { name: 'Noter ce traitement' }).click();
   await page.getByRole('heading', { name: /traitement/i }).first().waitFor();
   assert.equal(await page.locator('#t-reason').inputValue(), 'restart');
+  await page.close();
+});
+
+test('(al) iopool: a saved key is shown as saved; a single basin is linked right away', async () => {
+  let linked = false, hasKey = true;
+  const { page, calls } = await open(settingsApi('admin', (req) => {
+    if (req.action === 'getPoolDetails') return okData({ ...details('admin'), iopool: { has_key: hasKey, linked, title: linked ? 'Ma piscine' : '', last_at: '', mode: '', status: '', stale: false } });
+    if (req.action === 'setIopoolKey') return okData({ pools: [{ id: 'io-9', title: 'Ma piscine', mode: 'WINTER', latest: null }] });
+    if (req.action === 'linkIopool') { linked = true; return okData({ linked: true }); }
+    return null;
+  }));
+  await page.locator('#tabbar').getByRole('button', { name: 'Piscine' }).click();
+  await page.getByText('Clé enregistrée, bassin à choisir').waitFor();
+  await page.getByRole('button', { name: 'Sonde iopool', exact: true }).click();
+  await page.getByText('Clé enregistrée ✓').waitFor();
+  await page.getByLabel('Clé API iopool').fill('io-new-key-456');
+  await page.getByRole('button', { name: 'Enregistrer la clé' }).click();
+  const [l] = await waitCall(page, calls, 'linkIopool');
+  assert.equal(l.payload.id, 'io-9');
+  await page.getByText('Bassin associé').waitFor();
   await page.close();
 });

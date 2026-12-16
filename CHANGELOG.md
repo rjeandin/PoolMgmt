@@ -6,6 +6,14 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.3.1] – 2026-12-16
+
+Page seule : **pas de Code.gs à recoller** (le serveur reste en 1.3.0).
+
+### Corrigé
+- [web] Sonde iopool : une clé enregistrée sans bassin choisi apparaissait comme « Non associée ». Le menu indique maintenant « Clé enregistrée, bassin à choisir » et la fiche « Clé enregistrée ✓ », en rappelant que la clé n'est jamais réaffichée.
+- [web] Après l'enregistrement de la clé, un compte iopool qui n'a qu'un bassin est associé tout de suite ; sinon un message invite à toucher le bon bassin.
+
 ## [1.3.0] – 2026-12-16
 
 Remise en service guidée et recherche dans l'application. **Le serveur change : Code.gs à recoller** (schéma 10).
