@@ -144,28 +144,38 @@ function getPushKey(ctx) { requireApproved(ctx); return { public_key: vapidKeys(
 
 function myPushDevices(ctx, email) { return ctx.store.select('push_devices', function (x) { return x.email === email; }); }
 
-function pushDeviceView(x) { return { id: x.id, label: String(x.label || ''), created_at: x.created_at, last_ok: x.last_ok || '' }; }
+function pushDeviceView(x, thisHash) { return { id: x.id, label: String(x.label || ''), created_at: x.created_at, last_ok: x.last_ok || '', this_device: !!thisHash && x.token_hash === thisHash }; }
 
-function listPushDevices(ctx) { var a = requireApproved(ctx); return myPushDevices(ctx, a.email).map(pushDeviceView); }
+var PUSH_TOKEN_RE = /^[a-f0-9]{32,64}$/;
+function pushTokenHash(ctx, token) { return typeof token === 'string' && PUSH_TOKEN_RE.test(token) ? hexOf(ctx.crypto.sha256(utf8Bytes(token))) : ''; }
+
+/** Appareils de la personne ; « this_device » marque celui dont la page a donné le jeton. */
+function listPushDevices(ctx, payload) {
+  var a = requireApproved(ctx);
+  var h = pushTokenHash(ctx, payload && payload.token);
+  return myPushDevices(ctx, a.email).map(function (x) { return pushDeviceView(x, h); });
+}
 
 function savePushDevice(ctx, payload) {
   var a = requireApproved(ctx);
   var p = payload || {};
   check(validPushEndpoint(p.endpoint), 'Service de notification non reconnu');
-  check(typeof p.token === 'string' && /^[a-f0-9]{32,64}$/.test(p.token), 'Jeton d\'appareil invalide');
+  var hash = pushTokenHash(ctx, p.token);
+  check(hash, 'Jeton d\'appareil invalide');
   var label = String(p.label || 'Appareil').slice(0, 60);
-  var hash = hexOf(ctx.crypto.sha256(utf8Bytes(p.token)));
   var mine = myPushDevices(ctx, a.email);
-  var same = mine.filter(function (x) { return x.endpoint === p.endpoint; })[0];
+  // Même abonnement, ou même appareil (même jeton) réabonné : on met la ligne à jour au lieu d'en créer une.
+  var same = mine.filter(function (x) { return x.endpoint === p.endpoint; })[0] || mine.filter(function (x) { return x.token_hash === hash; })[0];
   if (same) {
-    ctx.store.update('push_devices', same.id, touched(ctx, { token_hash: hash, label: label }));
-    return pushDeviceView(ctx.store.select('push_devices', function (x) { return x.id === same.id; })[0]);
+    ctx.store.update('push_devices', same.id, touched(ctx, { token_hash: hash, label: label, endpoint: String(p.endpoint) }));
+    mine.forEach(function (x) { if (x.id !== same.id && x.token_hash === hash) ctx.store.update('push_devices', x.id, { deleted: true, token_hash: '', inbox: '[]' }); });
+    return pushDeviceView(ctx.store.select('push_devices', function (x) { return x.id === same.id; })[0], hash);
   }
   if (mine.length >= PUSH_DEVICES_MAX) throw new AppError('LIMIT_REACHED', 'Dix appareils au plus : retirez-en un d\'abord.');
   var row = newRow(ctx, { email: a.email, endpoint: String(p.endpoint), token_hash: hash, label: label, inbox: '[]', last_ok: '' });
   ctx.store.insert('push_devices', row);
   audit(ctx, 'push.device', a.email, label);
-  return pushDeviceView(row);
+  return pushDeviceView(row, hash);
 }
 
 function deletePushDevice(ctx, payload) {
@@ -186,20 +196,31 @@ function deliverApp(ctx, email, msgs) {
     var status = 0;
     try { status = sendWebPush(ctx, dv.endpoint); } catch (e) { console.error('Web Push : ' + (e && e.message)); }
     if (status === 404 || status === 410) { ctx.store.update('push_devices', dv.id, { deleted: true, token_hash: '', inbox: '[]' }); return; }
-    ctx.store.update('push_devices', dv.id, status >= 200 && status < 300 ? { inbox: JSON.stringify(inbox), last_ok: nowIso(ctx) } : { inbox: JSON.stringify(inbox) });
-    if (status >= 200 && status < 300) n++;
+    var okSend = status >= 200 && status < 300;
+    // Échec passager (réseau, 429, 5xx) : on garde les alertes pour le prochain signal ; refus définitif : on ne les empile pas.
+    var transient = status === 0 || status === 429 || status >= 500;
+    if (okSend) ctx.store.update('push_devices', dv.id, { inbox: JSON.stringify(inbox), last_ok: nowIso(ctx) });
+    else if (transient) ctx.store.update('push_devices', dv.id, { inbox: JSON.stringify(inbox) });
+    if (okSend) n++;
   });
   return n;
 }
 
 /** Appelé par l'appareil (sans connexion Google) quand un signal arrive : ses alertes en attente, puis boîte vidée. */
-function pushInbox(ctx, payload) {
-  var token = payload && payload.token;
-  if (typeof token !== 'string' || !/^[a-f0-9]{32,64}$/.test(token)) return { messages: [] };
-  var hash = hexOf(ctx.crypto.sha256(utf8Bytes(token)));
-  var dv = ctx.store.select('push_devices', function (x) { return x.token_hash === hash; })[0];
-  if (!dv) return { messages: [] };
-  var inbox = parseJsonField(dv.inbox) || [];
-  if (inbox.length) ctx.store.update('push_devices', dv.id, { inbox: '[]' });
+// Lecture sans verrou ; le verrou (withLock) n'est pris que s'il y a une boîte à vider.
+function pushInbox(ctx, payload, withLock) {
+  var hash = pushTokenHash(ctx, payload && payload.token);
+  if (!hash) return { messages: [] };
+  var find = function () { return ctx.store.select('push_devices', function (x) { return x.token_hash === hash; })[0]; };
+  var dv = find();
+  if (!dv || !(parseJsonField(dv.inbox) || []).length) return { messages: [] };
+  var take = function () {
+    var cur = find();
+    var inbox = cur ? parseJsonField(cur.inbox) || [] : [];
+    if (inbox.length) ctx.store.update('push_devices', cur.id, { inbox: '[]' });
+    return inbox;
+  };
+  var inbox = withLock ? withLock(take) : take();
   return { messages: inbox.map(function (m) { return { title: String(m.title || ''), body: String(m.body || '') }; }) };
 }
+function isPushToken(t) { return typeof t === 'string' && PUSH_TOKEN_RE.test(t); }

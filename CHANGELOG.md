@@ -18,6 +18,14 @@ Application installable améliorée : notifications de l'application, écran de 
 - [web] Raccourcis de l'icône (Android) « Ajouter une mesure » et « Saisie rapide » ; lien direct `?go=measure` ou `?go=quick`.
 - [schema] 13 : table `push_devices`.
 
+### Corrigé (relecture)
+- Le serveur ne se bloque plus sur les appels anonymes des appareils : jeton vérifié avant tout, verrou pris seulement pour vider une boîte non vide.
+- Le téléphone refait un essai si le serveur est occupé, au lieu d'afficher « Nouvelle alerte » sans détail.
+- Jeton de l'appareil perdu (cache vidé) : réenregistré tout seul à l'ouverture de l'application.
+- Réactiver les notifications ne crée plus de doublon d'appareil.
+- Retirer « cet appareil » le désabonne aussi localement ; la liste indique « (cet appareil) ».
+- Un envoi refusé définitivement ne laisse plus l'alerte en attente pour une notification suivante.
+
 ## [1.6.0] – 2026-12-16
 
 Alertes et notifications réglables par chacun. **Le serveur change : Code.gs à recoller** (schéma 12).

@@ -27,8 +27,10 @@ async function onPush() {
     const token = await readCache(c, 'push-token');
     const api = await readCache(c, 'push-api');
     if (token && api) {
-      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushInbox', payload: { token } }) });
-      const j = await r.json();
+      const ask = async () => (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushInbox', payload: { token } }) })).json();
+      let j = await ask().catch(() => null);
+      // Serveur occupé un instant : un second essai deux secondes plus tard.
+      if (!j || !j.ok) { await new Promise((ok) => setTimeout(ok, 2000)); j = await ask().catch(() => null); }
       if (j && j.ok && Array.isArray(j.data?.messages)) msgs = j.data.messages;
     }
   } catch { /* hors réseau : message générique */ }

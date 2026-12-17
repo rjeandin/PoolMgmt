@@ -1,7 +1,7 @@
 // « Alertes et notifications » (Plus) : chaque personne choisit ses alertes, leurs moyens (e-mail, téléphone via ntfy)
 // et leur moment (tout de suite ou résumé du matin), la plage de silence, les piscines suivies et le rappel d'agenda.
 import { html, mount, bind, showError } from '../dom.js';
-import { pushState, enablePush, disablePush, isIos } from '../push.js';
+import { pushState, enablePush, disablePush, isIos, deviceToken } from '../push.js';
 
 export const ALERTS = [
   ['task', 'Tâches', 'Tâche à faire aujourd\'hui ou en retard (tâches marquées « Alerter » dans Piscine → Tâches).'],
@@ -22,8 +22,9 @@ export async function notifsView(el, app, { poolId } = {}) {
   let s;
   let devices = [];
   let pst = 'unsupported';
+  const listDevices = async () => app.api.call('listPushDevices', { token: await deviceToken() });
   try {
-    [s, devices, pst] = await Promise.all([app.api.call('getNotifSettings'), app.api.call('listPushDevices').catch(() => []), pushState()]);
+    [s, devices, pst] = await Promise.all([app.api.call('getNotifSettings'), listDevices().catch(() => []), pushState()]);
   } catch (x) { return showError(el, x.message); }
   let prefs = JSON.parse(JSON.stringify(s.prefs));
   const extra = (k, a) => {
@@ -84,7 +85,7 @@ export async function notifsView(el, app, { poolId } = {}) {
           ${pst === 'off' || pst === 'on' ? html`<button type="button" data-on="click:enable">${pst === 'on' ? 'Réactiver sur cet appareil' : 'Activer sur cet appareil'}</button>` : ''}
           ${devices.length ? html`<button type="button" class="secondary" data-on="click:test" data-c="app">Envoyer un essai à mes appareils</button>` : ''}
         </div>
-        ${devices.length ? html`<p class="small"><strong>Appareils activés</strong></p><ul class="small">${devices.map((d) => html`<li>${d.label} · depuis le ${new Date(d.created_at).toLocaleDateString('fr-FR')}
+        ${devices.length ? html`<p class="small"><strong>Appareils activés</strong></p><ul class="small">${devices.map((d) => html`<li>${d.label}${d.this_device ? ' (cet appareil)' : ''} · depuis le ${new Date(d.created_at).toLocaleDateString('fr-FR')}
           <button type="button" class="ghost small" aria-label="Retirer ${d.label}" data-on="click:rmdev" data-id="${d.id}">Retirer</button></li>`)}</ul>` : ''}
       </section>
       <section class="card"><h2>Application ntfy</h2>
@@ -132,15 +133,18 @@ export async function notifsView(el, app, { poolId } = {}) {
         if (prefs.push_via === 'ntfy' && !devices.length) prefs.push_via = 'app';
         s = await app.api.call('saveNotifSettings', { prefs });
         prefs = JSON.parse(JSON.stringify(s.prefs));
-        devices = await app.api.call('listPushDevices');
+        devices = await listDevices();
         pst = await pushState();
         draw('Notifications activées sur cet appareil. Cochez « Téléphone » sur les alertes voulues.');
       } catch (x) { showError(el, x.message); }
     },
     rmdev: async (e, n) => {
       try {
+        const mine = devices.find((d) => d.id === n.dataset.id)?.this_device;
         await app.api.call('deletePushDevice', { id: n.dataset.id });
-        devices = await app.api.call('listPushDevices');
+        // Cet appareil retiré (ou plus aucun) : on le désabonne aussi localement.
+        if (mine) await disablePush();
+        devices = await listDevices();
         if (!devices.length) await disablePush();
         pst = await pushState();
         draw('Appareil retiré.');

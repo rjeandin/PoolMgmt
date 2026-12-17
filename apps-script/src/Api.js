@@ -30,7 +30,7 @@ var ACTIONS = {
   deleteTask: function (ctx, p) { return deleteTask(ctx, p.poolId, p.id); },
   getNotifSettings: function (ctx) { return getNotifSettings(ctx); },
   getPushKey: function (ctx) { return getPushKey(ctx); },
-  listPushDevices: function (ctx) { return listPushDevices(ctx); },
+  listPushDevices: function (ctx, p) { return listPushDevices(ctx, p); },
   savePushDevice: function (ctx, p) { return savePushDevice(ctx, p); },
   deletePushDevice: function (ctx, p) { return deletePushDevice(ctx, p); },
   saveNotifSettings: function (ctx, p) { return saveNotifSettings(ctx, p); },

@@ -98,3 +98,32 @@ test('alertes : « Téléphone » passe par l\'application quand elle est choisi
   const box = w.g.pushInbox(w.as(null), { token });
   assert.match(box.messages[0].title, /Maison – pH à corriger/);
 });
+
+test('relecture : réabonnement sans doublon, appareil courant repéré, refus définitif non empilé, lecture sans verrou si boîte vide', () => {
+  const w = setup();
+  const tok = 'c'.repeat(64);
+  w.g.savePushDevice(w.u, { endpoint: APPLE + '1', token: tok, label: 'iPhone' });
+  // Même appareil (même jeton), nouvel abonnement : la ligne est mise à jour, pas dupliquée.
+  w.g.savePushDevice(w.u, { endpoint: APPLE + '2', token: tok, label: 'iPhone' });
+  const list = JSON.parse(JSON.stringify(w.g.listPushDevices(w.u, { token: tok })));
+  assert.equal(list.length, 1);
+  assert.equal(list[0].this_device, true);
+  assert.equal(JSON.parse(JSON.stringify(w.g.listPushDevices(w.u, {})))[0].this_device, false);
+  // Refus définitif (403) : l'essai n'est pas gardé pour plus tard.
+  w.setStatus(403);
+  assert.equal(w.g.deliverApp(w.u, 'u@gmail.com', [{ title: 'Essai', text: 'x' }]), 0);
+  // Échec passager (503) : gardé.
+  w.setStatus(503);
+  w.g.deliverApp(w.u, 'u@gmail.com', [{ title: 'Pluie', text: 'y' }]);
+  let locks = 0;
+  const lock = (fn) => { locks++; return fn(); };
+  const got = JSON.parse(JSON.stringify(w.g.pushInbox(w.u, { token: tok }, lock)));
+  assert.deepEqual(got.messages.map((m) => m.title), ['Pluie']);
+  assert.equal(locks, 1);
+  // Boîte vide ou jeton inconnu : aucun verrou pris.
+  w.g.pushInbox(w.u, { token: tok }, lock);
+  w.g.pushInbox(w.u, { token: 'd'.repeat(64) }, lock);
+  w.g.pushInbox(w.u, { token: 'pas-un-jeton' }, lock);
+  assert.equal(locks, 1);
+  assert.equal(w.g.isPushToken('pas-un-jeton'), false);
+});

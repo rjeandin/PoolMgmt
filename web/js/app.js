@@ -20,7 +20,7 @@ import { restartView } from './views/restart.js';
 import { searchView } from './views/search.js';
 import { homeCfgView } from './views/homecfg.js';
 import { notifsView } from './views/notifs.js';
-import { clearBadge } from './push.js';
+import { clearBadge, repairPush } from './push.js';
 import { reportView } from './views/report.js';
 import { historyView } from './views/history.js';
 import { journalView, treatmentView, maintenanceView } from './views/journal.js';
@@ -203,6 +203,7 @@ async function start() {
   if (go) history.replaceState(null, '', location.pathname);
   clearBadge();
   await app.boot();
+  if (app.state.me) repairPush(app.api);
   if ((go === 'measure' || go === 'quick') && app.state.poolId) app.go(go, { poolId: app.state.poolId });
 }
 // Revenir dans l'application : les alertes sont vues, la pastille de l'icône s'efface.

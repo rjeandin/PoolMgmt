@@ -65,12 +65,17 @@ function doPost(e) {
   if (!req || typeof req !== 'object') req = {};
   if (req.action === 'version') return json(handle(req, {}, {}));
   // Appareil qui reçoit un signal de notification : pas de connexion Google, son jeton secret suffit.
+  // Jeton mal formé : réponse immédiate, sans verrou ni lecture du classeur. Le verrou n'est pris que pour vider une boîte non vide.
   if (req.action === 'pushInbox') {
-    var plock = LockService.getScriptLock();
-    if (!plock.tryLock(10000)) return json({ ok: false, error: { code: 'INTERNAL', message: 'Serveur occupé' }, serverVersion: APP_VERSION });
-    try { return json(ok(schemaUpToDate() ? pushInbox(buildContext(), req.payload) : { messages: [] })); }
-    catch (err) { console.error(err && err.stack ? err.stack : err); return json({ ok: false, error: { code: 'INTERNAL', message: 'Erreur interne' }, serverVersion: APP_VERSION }); }
-    finally { plock.releaseLock(); }
+    if (!isPushToken(req.payload && req.payload.token)) return json(ok({ messages: [] }));
+    try {
+      var withLock = function (fn) {
+        var plock = LockService.getScriptLock();
+        if (!plock.tryLock(20000)) throw new Error('busy');
+        try { return fn(); } finally { plock.releaseLock(); }
+      };
+      return json(ok(schemaUpToDate() ? pushInbox(buildContext(), req.payload, withLock) : { messages: [] }));
+    } catch (err) { console.error(err && err.stack ? err.stack : err); return json({ ok: false, error: { code: 'INTERNAL', message: 'Serveur occupé' }, serverVersion: APP_VERSION }); }
   }
   var fail = function (code, message) { return json({ ok: false, error: { code: code, message: message }, serverVersion: APP_VERSION }); };
   if (!isCompatible(req.clientVersion, APP_VERSION)) return json(handle(req, {}, {}));
