@@ -13,7 +13,7 @@ var PUSH_PER_RUN = 5; // au plus 5 notifications téléphone par personne et par
 
 function defaultNotifPrefs() {
   return {
-    digest_hour: 7, quiet_from: 22, quiet_to: 7, cooldown_h: 24, calendar_alarm_hour: null, muted_pools: [],
+    digest_hour: 7, quiet_from: 22, quiet_to: 7, cooldown_h: 24, calendar_alarm_hour: null, muted_pools: [], push_via: 'ntfy',
     alerts: {
       task: { email: true, push: false, mode: 'digest' },
       value: { email: true, push: false, mode: 'now', level: 'red' },
@@ -40,6 +40,7 @@ function cleanNotifPrefs(raw) {
     quiet_to: r.quiet_to === null ? null : intIn(r.quiet_to, 0, 23, d.quiet_to),
     cooldown_h: intIn(r.cooldown_h, 1, 168, d.cooldown_h),
     calendar_alarm_hour: r.calendar_alarm_hour === null || r.calendar_alarm_hour === '' || r.calendar_alarm_hour === undefined ? null : intIn(r.calendar_alarm_hour, 0, 23, null),
+    push_via: r.push_via === 'app' || r.push_via === 'ntfy' || r.push_via === 'both' ? r.push_via : d.push_via,
     muted_pools: Array.isArray(r.muted_pools) ? r.muted_pools.filter(function (x) { return typeof x === 'string' && x.length < 80; }).slice(0, 50) : [],
     alerts: {},
   };
@@ -101,14 +102,17 @@ function deliver(ctx, acc, prefs, msgs, digest) {
     var subject = digest ? 'PoolMgmt – résumé du jour' : mail.length === 1 ? 'PoolMgmt – ' + (mail[0].pool ? mail[0].pool + ' : ' : '') + mail[0].title : 'PoolMgmt – ' + mail.length + ' alertes';
     try { ctx.mailer.send({ to: acc.email, subject: subject, body: lines.join('\n') }); } catch (e) { console.error('E-mail ' + acc.email + ' : ' + (e && e.message)); }
   }
-  if (push.length && acc.ntfy_topic) {
+  var viaNtfy = prefs.push_via !== 'app', viaApp = prefs.push_via !== 'ntfy';
+  if (push.length && (viaApp || acc.ntfy_topic)) {
     var line = function (m) { return (m.pool ? m.pool + ' : ' : '') + m.title; };
     var list = digest ? [{ title: 'Résumé du jour (' + push.length + ')', text: push.map(line).join('\n') }]
       : push.length <= PUSH_PER_RUN ? push
       : push.slice(0, PUSH_PER_RUN - 1).concat([{ title: (push.length - PUSH_PER_RUN + 1) + ' autres alertes', text: push.slice(PUSH_PER_RUN - 1).map(line).join('\n') }]);
-    list.forEach(function (m) {
-      try { sendPush(ctx, String(acc.ntfy_topic), (m.pool ? m.pool + ' – ' : '') + m.title, m.text || m.title); } catch (e) { console.error('ntfy : ' + (e && e.message)); }
+    var titled = list.map(function (m) { return { title: (m.pool ? m.pool + ' – ' : '') + m.title, text: m.text || m.title }; });
+    if (viaNtfy && acc.ntfy_topic) titled.forEach(function (m) {
+      try { sendPush(ctx, String(acc.ntfy_topic), m.title, m.text); } catch (e) { console.error('ntfy : ' + (e && e.message)); }
     });
+    if (viaApp) { try { deliverApp(ctx, acc.email, titled); } catch (e) { console.error('Web Push : ' + (e && e.message)); } }
   }
   return mail.length + push.length;
 }
@@ -340,7 +344,7 @@ function renewPushTopic(ctx) {
 function sendTestNotification(ctx, payload) {
   var a = requireApproved(ctx);
   var channel = payload && payload.channel;
-  check(channel === 'email' || channel === 'push', 'Moyen inconnu');
+  check(channel === 'email' || channel === 'push' || channel === 'app', 'Moyen inconnu');
   var day = localDay(ctx.now(), 'Europe/Paris');
   var key = 'notif-test:' + a.email + ':' + day;
   var n = ctx.cache ? Number(ctx.cache.get(key) || 0) : 0;
@@ -348,6 +352,13 @@ function sendTestNotification(ctx, payload) {
   if (ctx.cache) ctx.cache.put(key, String(n + 1), 86400);
   if (channel === 'email') {
     ctx.mailer.send({ to: a.email, subject: 'PoolMgmt – essai d\'alerte', body: 'Bonjour,\n\nCe message d\'essai confirme que les alertes PoolMgmt arrivent bien par e-mail.\n\n' + (ctx.config.appUrl || '') });
+    return { sent: true };
+  }
+  if (channel === 'app') {
+    if (!myPushDevices(ctx, a.email).length) throw new AppError('VALIDATION', 'Aucun appareil activé : touchez d\'abord « Activer sur cet appareil ».');
+    if (!deliverApp(ctx, a.email, [{ title: 'PoolMgmt – essai', text: 'Les notifications de l\'application arrivent bien sur cet appareil.' }])) {
+      throw new AppError('PUSH_ERROR', 'Le service de notification n\'a pas accepté le message. Réactivez les notifications sur l\'appareil.');
+    }
     return { sent: true };
   }
   if (!a.ntfy_topic) { a.ntfy_topic = newPushTopic(ctx); ctx.store.update('accounts', a.id, { ntfy_topic: a.ntfy_topic }); }

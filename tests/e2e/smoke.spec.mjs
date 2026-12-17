@@ -36,7 +36,7 @@ const FAKE_GIS = `window.google = { accounts: { id: {
   prompt() {}, disableAutoSelect() {} } } };`;
 
 /** Ouvre la page ; `api(req)` répond aux appels du serveur simulé. */
-async function open(api, { loggedIn = true } = {}) {
+async function open(api, { loggedIn = true, path = '' } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   page.on('close', () => context.close().catch(() => {}));
@@ -51,7 +51,7 @@ async function open(api, { loggedIn = true } = {}) {
     await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ serverVersion: V, ...res }) });
   });
   if (loggedIn) await page.addInitScript(() => sessionStorage.setItem('pm.idToken', 'tok'));
-  await page.goto(base);
+  await page.goto(base + path);
   return { page, calls };
 }
 const okData = (data) => ({ ok: true, data });
@@ -1059,7 +1059,7 @@ test('(an) v1.5: season report opens from Historique', async () => {
 
 test('(ao) v1.6: alerts screen saves channels, mode and quiet hours; sends a test', async () => {
   const alerts = Object.fromEntries(['task', 'value', 'no_measure', 'iopool', 'stock', 'algae', 'weather', 'restart', 'owner'].map((k) => [k, { email: true, push: false, mode: k === 'value' ? 'now' : 'digest', ...(k === 'value' ? { level: 'red' } : {}), ...(k === 'no_measure' ? { days: 7 } : {}), ...(k === 'weather' ? { heat: 30 } : {}), ...(k === 'algae' ? { level: 'high' } : {}) }]));
-  const settings = { prefs: { digest_hour: 7, quiet_from: 22, quiet_to: 7, cooldown_h: 24, calendar_alarm_hour: null, muted_pools: [], alerts }, push_topic: 'poolmgmt-abc123', push_server: 'https://ntfy.sh/', email: 'u@gmail.com', is_owner: false, pools: [{ id: 'p1', name: 'Seule', role: 'admin' }] };
+  const settings = { prefs: { push_via: 'ntfy', digest_hour: 7, quiet_from: 22, quiet_to: 7, cooldown_h: 24, calendar_alarm_hour: null, muted_pools: [], alerts }, push_topic: 'poolmgmt-abc123', push_server: 'https://ntfy.sh/', email: 'u@gmail.com', is_owner: false, pools: [{ id: 'p1', name: 'Seule', role: 'admin' }] };
   const api = dashApi('admin', (req) => {
     if (req.action === 'getNotifSettings') return okData(settings);
     if (req.action === 'saveNotifSettings') return okData({ ...settings, prefs: req.payload.prefs });
@@ -1077,7 +1077,7 @@ test('(ao) v1.6: alerts screen saves channels, mode and quiet hours; sends a tes
   await page.getByLabel('Valeur hors plage : niveau').selectOption('orange');
   await page.getByLabel('Tâches : quand').selectOption('now');
   await page.getByLabel('Plage de silence').uncheck();
-  await page.getByRole('button', { name: 'Envoyer un essai sur le téléphone' }).click();
+  await page.getByRole('button', { name: 'Envoyer un essai dans ntfy' }).click();
   const [s] = await waitCall(page, calls, 'saveNotifSettings');
   const p = s.payload.prefs;
   assert.equal(p.alerts.value.push, true);
@@ -1088,4 +1088,32 @@ test('(ao) v1.6: alerts screen saves channels, mode and quiet hours; sends a tes
   assert.equal(t.payload.channel, 'push');
   await page.getByText('Essai envoyé').waitFor();
   await page.close();
+});
+
+test('(ap) v1.7: link ?go=measure opens the measure form; app notifications section and devices', async () => {
+  const { page } = await open(dashApi('admin'), { path: '?go=measure' });
+  await page.getByRole('heading', { name: /mesure/i }).first().waitFor();
+  assert.ok(!page.url().includes('go=measure'), 'le lien est nettoyé');
+  await page.close();
+  const alerts = Object.fromEntries(['task', 'value', 'no_measure', 'iopool', 'stock', 'algae', 'weather', 'restart', 'owner'].map((k) => [k, { email: true, push: false, mode: 'digest', level: 'red', days: 7, heat: 30 }]));
+  const settings = { prefs: { push_via: 'app', digest_hour: 7, quiet_from: 22, quiet_to: 7, cooldown_h: 24, calendar_alarm_hour: null, muted_pools: [], alerts }, push_topic: 'poolmgmt-abc', push_server: 'https://ntfy.sh/', email: 'u@gmail.com', is_owner: false, pools: [] };
+  let devices = [{ id: 'd1', label: 'iPhone', created_at: '2026-12-16T10:00:00Z', last_ok: '' }];
+  const api = dashApi('admin', (req) => {
+    if (req.action === 'getNotifSettings') return okData(settings);
+    if (req.action === 'listPushDevices') return okData(devices);
+    if (req.action === 'deletePushDevice') { devices = []; return okData(true); }
+    if (req.action === 'saveNotifSettings') return okData({ ...settings, prefs: req.payload.prefs });
+    return null;
+  });
+  const o = await open(api);
+  await o.page.locator('#home-cards').waitFor();
+  await viaMore(o.page, 'Alertes et notifications');
+  await o.page.getByRole('heading', { name: 'Application PoolMgmt sur cet appareil' }).waitFor();
+  assert.equal(await o.page.getByLabel('Notifications sur le téléphone : passer par').inputValue(), 'app');
+  await o.page.getByRole('button', { name: 'Envoyer un essai à mes appareils' }).waitFor();
+  await o.page.getByRole('button', { name: 'Retirer iPhone' }).click();
+  const [d] = await waitCall(o.page, o.calls, 'deletePushDevice');
+  assert.equal(d.payload.id, 'd1');
+  await o.page.getByText('Appareil retiré.').waitFor();
+  await o.page.close();
 });

@@ -434,3 +434,8 @@ details.card.fold > [data-card] > .card { box-shadow: none; border: 1px solid va
 .notif-ctl select { width: auto; }
 .notif-ctl input[type="number"] { width: 4.5rem; }
 code.topic { font-size: 1rem; word-break: break-all; user-select: all; }
+
+/* Écran d'attente au lancement (même allure que l'écran de démarrage de l'iPhone) */
+.splash { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; color: var(--muted); }
+.splash img { border-radius: 22%; }
+.splash strong { font-size: 1.6rem; color: var(--text); }

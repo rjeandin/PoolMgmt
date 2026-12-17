@@ -64,6 +64,14 @@ function doPost(e) {
   try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { req = {}; }
   if (!req || typeof req !== 'object') req = {};
   if (req.action === 'version') return json(handle(req, {}, {}));
+  // Appareil qui reçoit un signal de notification : pas de connexion Google, son jeton secret suffit.
+  if (req.action === 'pushInbox') {
+    var plock = LockService.getScriptLock();
+    if (!plock.tryLock(10000)) return json({ ok: false, error: { code: 'INTERNAL', message: 'Serveur occupé' }, serverVersion: APP_VERSION });
+    try { return json(ok(schemaUpToDate() ? pushInbox(buildContext(), req.payload) : { messages: [] })); }
+    catch (err) { console.error(err && err.stack ? err.stack : err); return json({ ok: false, error: { code: 'INTERNAL', message: 'Erreur interne' }, serverVersion: APP_VERSION }); }
+    finally { plock.releaseLock(); }
+  }
   var fail = function (code, message) { return json({ ok: false, error: { code: code, message: message }, serverVersion: APP_VERSION }); };
   if (!isCompatible(req.clientVersion, APP_VERSION)) return json(handle(req, {}, {}));
   // Jeton vérifié avant le verrou : l'appel réseau à Google ne bloque pas les autres requêtes.
@@ -88,6 +96,9 @@ function doPost(e) {
   }
 }
 
+function signBytes(b) { return b.map(function (x) { return x > 127 ? x - 256 : x; }); }
+function unsignBytes(b) { var out = []; for (var i = 0; i < b.length; i++) out.push(b[i] & 255); return out; }
+
 function json(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -104,6 +115,16 @@ function buildContext() {
     store: new SheetStore(SpreadsheetApp.openById(ssId)),
     now: function () { return new Date(); },
     uuid: uuid,
+    // Empreintes et signatures pour les notifications (octets 0-255 en entrée comme en sortie).
+    crypto: {
+      sha256: function (b) { return unsignBytes(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, signBytes(b))); },
+      hmacSha256: function (key, data) { return unsignBytes(Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_256, signBytes(data), signBytes(key))); },
+      random: function (n) {
+        var out = [];
+        while (out.length < n) out = out.concat(unsignBytes(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid() + Date.now())));
+        return out.slice(0, n);
+      },
+    },
     mailer: { send: function (m) { MailApp.sendEmail(m.to, m.subject, m.body); } },
     config: { ownerEmail: p.getProperty('OWNER_EMAIL'), appUrl: p.getProperty('APP_URL') || '', clientId: p.getProperty('OAUTH_CLIENT_ID') },
     actor: null,

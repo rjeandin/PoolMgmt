@@ -119,7 +119,12 @@ Plus → **Alertes et notifications**. Chacun règle ses propres alertes :
 - **Quoi** : tâches, valeur hors plage (dès l'orange ou dès le rouge), pas de relevé depuis N jours, sonde iopool, stock bas, risque d'algues, météo (orage, chaleur au-dessus d'un seuil), remise en service, et pour le propriétaire les demandes d'accès et le quota IA.
 - **Comment** : par e-mail et/ou sur le téléphone. Pour le téléphone, installez l'application gratuite **ntfy**, abonnez-vous au sujet affiché (il est secret : ne le partagez pas), puis touchez « Envoyer un essai ».
 - **Quand** : « tout de suite » (au plus tard dans l'heure, si le déclencheur horaire `hourlyIopool` est installé) ou dans le **résumé du matin** à l'heure choisie. La nuit, une plage de silence retient les alertes jusqu'au matin. Une même alerte ne revient pas avant le délai choisi.
+- **Notifications de l'application** : sur iPhone, ajoutez d'abord PoolMgmt à l'écran d'accueil (Safari → Partager → Sur l'écran d'accueil, iOS 16.4 ou plus), ouvrez-le depuis son icône, puis Alertes et notifications → **Activer sur cet appareil** et acceptez. Chaque appareil s'active à part. « Passer par » choisit l'application PoolMgmt, ntfy ou les deux. Une pastille sur l'icône compte les alertes reçues ; elle s'efface à l'ouverture.
 - **Agenda** : un rappel à l'heure choisie le jour de chaque tâche (agenda de l'iPhone ; Google Agenda ignore ces rappels pour un agenda ajouté par lien).
+
+## Application sur l'écran d'accueil
+
+Safari → **Partager** → **Sur l'écran d'accueil** : PoolMgmt s'ouvre en plein écran avec son icône et son écran de démarrage. Sur Android, un appui long sur l'icône propose « Ajouter une mesure » et « Saisie rapide » (iOS ne propose pas ces raccourcis pour une application web). Le lien `https://rjeandin.github.io/PoolMgmt/?go=measure` ouvre directement la saisie d'une mesure.
 
 ## Sans réseau
 

@@ -3,10 +3,15 @@
   "short_name": "PoolMgmt",
   "lang": "fr",
   "display": "standalone",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "theme_color": "#0b6fa4",
   "background_color": "#ffffff",
+  "shortcuts": [
+    { "name": "Ajouter une mesure", "short_name": "Mesure", "url": "./?go=measure", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Saisie rapide", "short_name": "Saisie rapide", "url": "./?go=quick", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

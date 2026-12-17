@@ -1,6 +1,7 @@
 // « Alertes et notifications » (Plus) : chaque personne choisit ses alertes, leurs moyens (e-mail, téléphone via ntfy)
 // et leur moment (tout de suite ou résumé du matin), la plage de silence, les piscines suivies et le rappel d'agenda.
 import { html, mount, bind, showError } from '../dom.js';
+import { pushState, enablePush, disablePush, isIos } from '../push.js';
 
 export const ALERTS = [
   ['task', 'Tâches', 'Tâche à faire aujourd\'hui ou en retard (tâches marquées « Alerter » dans Piscine → Tâches).'],
@@ -19,7 +20,11 @@ const hh = (h) => `${String(h).padStart(2, '0')} h`;
 export async function notifsView(el, app, { poolId } = {}) {
   mount(el, html`<p class="skeleton">Chargement des réglages…</p>`);
   let s;
-  try { s = await app.api.call('getNotifSettings'); } catch (x) { return showError(el, x.message); }
+  let devices = [];
+  let pst = 'unsupported';
+  try {
+    [s, devices, pst] = await Promise.all([app.api.call('getNotifSettings'), app.api.call('listPushDevices').catch(() => []), pushState()]);
+  } catch (x) { return showError(el, x.message); }
   let prefs = JSON.parse(JSON.stringify(s.prefs));
   const extra = (k, a) => {
     if (k === 'value') return html`<label>Dès <select aria-label="Valeur hors plage : niveau" data-on="change:param" data-k="value" data-f="level">
@@ -62,7 +67,27 @@ export async function notifsView(el, app, { poolId } = {}) {
         ${s.pools.map((p) => html`<label class="check"><input type="checkbox" aria-label="Alertes pour ${p.name}" data-on="change:pool" data-id="${p.id}" ${prefs.muted_pools.includes(p.id) ? '' : 'checked'}> ${p.name}${p.role === 'reader' ? ' (lecture seule : pas d\'alerte)' : ''}</label>`)}
       </section>` : s.pools.length === 1 ? html`<section class="card"><label class="check"><input type="checkbox" aria-label="Alertes pour ${s.pools[0].name}" data-on="change:pool" data-id="${s.pools[0].id}" ${prefs.muted_pools.includes(s.pools[0].id) ? '' : 'checked'}> Recevoir les alertes de ${s.pools[0].name}</label></section>` : ''}
       <div class="row"><button type="button" data-on="click:save">Enregistrer</button></div>
-      <section class="card"><h2>Notifications sur le téléphone (ntfy)</h2>
+      <section class="card"><h2>Notifications sur le téléphone</h2>
+        <label>Passer par <select aria-label="Notifications sur le téléphone : passer par" data-on="change:via">
+          <option value="app" ${prefs.push_via === 'app' ? 'selected' : ''}>l'application PoolMgmt</option>
+          <option value="ntfy" ${prefs.push_via === 'ntfy' ? 'selected' : ''}>l'application ntfy</option>
+          <option value="both" ${prefs.push_via === 'both' ? 'selected' : ''}>les deux</option></select></label>
+        <button type="button" class="secondary small" data-on="click:save">Enregistrer</button>
+      </section>
+      <section class="card"><h2>Application PoolMgmt sur cet appareil</h2>
+        ${pst === 'on' ? html`<p>✓ Notifications activées sur cet appareil.</p>`
+          : pst === 'install' ? html`<p>Sur iPhone, les notifications demandent l'application installée : Safari → <strong>Partager</strong> → <strong>Sur l'écran d'accueil</strong>, puis ouvrez PoolMgmt depuis son icône et revenez ici (iOS 16.4 ou plus).</p>`
+          : pst === 'denied' ? html`<p class="warnbox">Notifications refusées pour PoolMgmt. Autorisez-les dans ${isIos() ? 'Réglages → Notifications → PoolMgmt' : 'les réglages du navigateur'}, puis revenez ici.</p>`
+          : pst === 'unsupported' ? html`<p class="muted">Ce navigateur ne gère pas les notifications d'application. Utilisez ntfy.</p>`
+          : html`<p>Recevez les alertes comme celles d'une vraie application, avec une pastille sur l'icône.</p>`}
+        <div class="row">
+          ${pst === 'off' || pst === 'on' ? html`<button type="button" data-on="click:enable">${pst === 'on' ? 'Réactiver sur cet appareil' : 'Activer sur cet appareil'}</button>` : ''}
+          ${devices.length ? html`<button type="button" class="secondary" data-on="click:test" data-c="app">Envoyer un essai à mes appareils</button>` : ''}
+        </div>
+        ${devices.length ? html`<p class="small"><strong>Appareils activés</strong></p><ul class="small">${devices.map((d) => html`<li>${d.label} · depuis le ${new Date(d.created_at).toLocaleDateString('fr-FR')}
+          <button type="button" class="ghost small" aria-label="Retirer ${d.label}" data-on="click:rmdev" data-id="${d.id}">Retirer</button></li>`)}</ul>` : ''}
+      </section>
+      <section class="card"><h2>Application ntfy</h2>
         <ol class="small">
           <li>Installez l'application gratuite <strong>ntfy</strong> (App Store ou Google Play).</li>
           <li>Dans ntfy, touchez <strong>+</strong> et abonnez-vous au sujet ci-dessous (serveur par défaut ntfy.sh).</li>
@@ -70,7 +95,7 @@ export async function notifsView(el, app, { poolId } = {}) {
         </ol>
         <p><code class="topic">${s.push_topic}</code> <button type="button" class="secondary small" data-on="click:copy">Copier</button></p>
         <p class="muted small">Ce sujet est secret : toute personne qui le connaît peut lire vos alertes (noms de piscine, valeurs, tâches). « Nouveau sujet » coupe l'ancien.</p>
-        <div class="row"><button type="button" class="secondary" data-on="click:test" data-c="push">Envoyer un essai sur le téléphone</button>
+        <div class="row"><button type="button" class="secondary" data-on="click:test" data-c="push">Envoyer un essai dans ntfy</button>
           <button type="button" class="ghost" data-on="click:renew">Nouveau sujet</button></div>
       </section>
       <section class="card"><h2>E-mail</h2>
@@ -99,13 +124,35 @@ export async function notifsView(el, app, { poolId } = {}) {
     num: (e, n) => { prefs[n.dataset.f] = Number(n.value); },
     quiet: (e, n) => { if (n.checked) { prefs.quiet_from = 22; prefs.quiet_to = 7; } else { prefs.quiet_from = null; prefs.quiet_to = null; } draw(); },
     pool: (e, n) => { const id = n.dataset.id; prefs.muted_pools = n.checked ? prefs.muted_pools.filter((x) => x !== id) : [...prefs.muted_pools, id]; },
+    via: (e, n) => { prefs.push_via = n.value; },
+    enable: async () => {
+      try {
+        await enablePush(app.api);
+        // Première activation : les alertes « Téléphone » passent par l'application, sauf choix contraire déjà fait.
+        if (prefs.push_via === 'ntfy' && !devices.length) prefs.push_via = 'app';
+        s = await app.api.call('saveNotifSettings', { prefs });
+        prefs = JSON.parse(JSON.stringify(s.prefs));
+        devices = await app.api.call('listPushDevices');
+        pst = await pushState();
+        draw('Notifications activées sur cet appareil. Cochez « Téléphone » sur les alertes voulues.');
+      } catch (x) { showError(el, x.message); }
+    },
+    rmdev: async (e, n) => {
+      try {
+        await app.api.call('deletePushDevice', { id: n.dataset.id });
+        devices = await app.api.call('listPushDevices');
+        if (!devices.length) await disablePush();
+        pst = await pushState();
+        draw('Appareil retiré.');
+      } catch (x) { showError(el, x.message); }
+    },
     alarm: (e, n) => { prefs.calendar_alarm_hour = n.value === '' ? null : Number(n.value); },
     save: () => save().catch((x) => showError(el, x.message)),
     test: async (e, n) => {
       try {
         await save('Réglages enregistrés.');
         await app.api.call('sendTestNotification', { channel: n.dataset.c });
-        draw(n.dataset.c === 'push' ? 'Essai envoyé : il doit arriver dans ntfy d\'ici quelques secondes.' : `E-mail d'essai envoyé à ${s.email}.`);
+        draw(n.dataset.c === 'push' ? 'Essai envoyé : il doit arriver dans ntfy d\'ici quelques secondes.' : n.dataset.c === 'app' ? 'Essai envoyé à vos appareils : il doit arriver d\'ici quelques secondes.' : `E-mail d'essai envoyé à ${s.email}.`);
       } catch (x) { showError(el, x.message); }
     },
     renew: async () => {

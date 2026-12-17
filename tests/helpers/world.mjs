@@ -1,5 +1,6 @@
 // Monde de test : store migré en mémoire, horloge réglable, e-mails capturés.
 import { loadGas } from './gas-loader.mjs';
+import nodeCrypto from 'node:crypto';
 
 export const OWNER = 'owner@gmail.com';
 
@@ -21,6 +22,11 @@ export function world(start = '2026-12-14T10:00:00Z') {
     now: () => new Date(clock.t),
     uuid: () => g.uuid(),
     mailer: { send: (m) => mails.push(m) },
+    crypto: {
+      sha256: (b) => [...nodeCrypto.createHash('sha256').update(Buffer.from(b)).digest()],
+      hmacSha256: (k, d) => [...nodeCrypto.createHmac('sha256', Buffer.from(k)).update(Buffer.from(d)).digest()],
+      random: (n) => [...nodeCrypto.randomBytes(n)],
+    },
     cache: (() => { const m = new Map(); return { get: (k) => (m.has(k) ? m.get(k) : null), put: (k, v) => m.set(k, v) }; })(),
     config: { ownerEmail: OWNER, appUrl: 'https://app.example', clientId: 'client-1' },
     backup: () => {},

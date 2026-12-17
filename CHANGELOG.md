@@ -6,6 +6,18 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.7.0] – 2026-12-17
+
+Application installable améliorée : notifications de l'application, écran de démarrage, raccourcis. **Le serveur change : Code.gs à recoller** (schéma 13).
+
+### Ajouté
+- [web] **Notifications de l'application** (iPhone iOS 16.4+ avec PoolMgmt sur l'écran d'accueil, Android, ordinateur) : Alertes et notifications → « Activer sur cet appareil » ; liste des appareils, retrait, essai ; pastille sur l'icône effacée à l'ouverture.
+- [web] Choix « Téléphone : passer par l'application PoolMgmt, ntfy ou les deux ».
+- [server] Web Push signé (VAPID, ECDSA P-256) depuis Apps Script : signal vide, le texte des alertes est récupéré par l'appareil avec son jeton secret (`pushInbox`) ; clé dans les propriétés du script ; services acceptés : Apple, Google, Mozilla, Microsoft ; appareil retiré quand l'abonnement expire.
+- [web] Écran de démarrage de l'iPhone (11 tailles, du SE au 16 Pro Max) et écran d'attente au lancement.
+- [web] Raccourcis de l'icône (Android) « Ajouter une mesure » et « Saisie rapide » ; lien direct `?go=measure` ou `?go=quick`.
+- [schema] 13 : table `push_devices`.
+
 ## [1.6.0] – 2026-12-16
 
 Alertes et notifications réglables par chacun. **Le serveur change : Code.gs à recoller** (schéma 12).

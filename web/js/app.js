@@ -20,6 +20,7 @@ import { restartView } from './views/restart.js';
 import { searchView } from './views/search.js';
 import { homeCfgView } from './views/homecfg.js';
 import { notifsView } from './views/notifs.js';
+import { clearBadge } from './push.js';
 import { reportView } from './views/report.js';
 import { historyView } from './views/history.js';
 import { journalView, treatmentView, maintenanceView } from './views/journal.js';
@@ -197,8 +198,15 @@ async function start() {
     return;
   }
   app.api.call('version').then(renderFooter, () => {});
+  // Raccourci de l'icône (Android) ou lien direct : ?go=measure ou ?go=quick ouvre la saisie de la piscine courante.
+  const go = new URLSearchParams(location.search).get('go');
+  if (go) history.replaceState(null, '', location.pathname);
+  clearBadge();
   await app.boot();
+  if ((go === 'measure' || go === 'quick') && app.state.poolId) app.go(go, { poolId: app.state.poolId });
 }
+// Revenir dans l'application : les alertes sont vues, la pastille de l'icône s'efface.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clearBadge(); });
 
 start();
 
