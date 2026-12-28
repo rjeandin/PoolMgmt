@@ -4,7 +4,7 @@ import { createApi } from './api.js';
 import { createQueue, QUEUEABLE } from './offline.js';
 import { getToken, clearToken, signOut } from './auth.js';
 import { html, mount, bind } from './dom.js';
-import { icon } from './icons.js';
+import { icon, themeOf } from './icons.js';
 import { moreView } from './views/more.js';
 import { loginView } from './views/login.js';
 import { accessView } from './views/access.js';
@@ -219,7 +219,7 @@ function openAddSheet() {
   const back = document.createElement('div');
   back.className = 'sheet-back';
   const opt = (v, ic, color, label, sub, mode = '') => html`<li><button data-on="click:pick" data-v="${v}" data-mode="${mode}" aria-label="${label}">
-    <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small>${sub}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`;
+    <span class="lm-icon t-${themeOf(ic)}">${icon(ic, 20)}</span><span class="lm-text">${label}<small>${sub}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`;
   mount(back, html`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h2 id="sheet-t">Ajouter</h2>
     <ul class="list-menu">
       ${opt('quick', 'sparkle', 'teal', 'Saisie rapide', 'Une phrase : « pH 7,3 eau 26° ajout 1 L oxygène actif »')}

@@ -1,4 +1,5 @@
 import { measurementsCsv, downloadCsv, safeName } from '../csv.js';
+import { badge } from '../icons.js';
 import { html, mount, bind, showError } from '../dom.js';
 import { PARAMS, PARAM, SOURCES, classify, fmt } from '../params.js';
 import { lineChart } from '../chart.js';
@@ -52,7 +53,7 @@ async function calendarPanel(el, app, { poolId, months = 4 }) {
   for (let i = months - 1; i >= 0; i--) { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - i); list.push([t.getFullYear(), t.getMonth()]); }
   const counts = { green: 0, orange: 0, red: 0 };
   Object.values(byDay).forEach((cs) => { counts[worstColor(cs)]++; });
-  mount(el, html`<section class="card"><h2>Santé de l'eau, jour par jour</h2>
+  mount(el, html`<section class="card"><h2>${badge('calendar')} Santé de l'eau, jour par jour</h2>
     <p class="legend-t"><span><i style="background:var(--ok)"></i>Correcte (${counts.green} j)</span><span><i style="background:var(--warn)"></i>À surveiller (${counts.orange} j)</span><span><i style="background:var(--bad)"></i>À corriger (${counts.red} j)</span><span><i style="background:var(--line)"></i>Pas de mesure</span></p>
     ${list.reverse().map(([y, m]) => month(y, m))}
     <p class="muted small">Chaque case prend la couleur de la valeur la moins bonne mesurée ce jour-là.</p></section>`);

@@ -1,4 +1,5 @@
 import { html, mount, bind, showError } from '../dom.js';
+import { emptyState } from '../icons.js';
 import { parseNum } from '../volume.js';
 import { PARAM, SOURCES, fmt } from '../params.js';
 import { UNITS, REASONS, MAINTENANCE, frDateTime } from '../labels.js';
@@ -139,7 +140,7 @@ export async function journalView(el, app, { poolId, days = 30, kind = 'all' }) 
       <div class="when">${frDateTime(i.at)}</div>
       <div class="what">${body(i)}${i.x.note ? html`<div class="muted">${i.x.note}</div>` : ''}</div>
       ${canDelete(i.x) ? html`<button class="danger small" aria-label="Supprimer" data-on="click:del" data-k="${i.k}" data-id="${i.x.id}" data-at="${i.at}">✕</button>` : ''}
-    </li>`)}</ul>` : html`<p class="muted">Rien sur cette période.</p>`}</section>
+    </li>`)}</ul>` : emptyState('book', 'Rien de noté sur cette période. Les traitements et l\'entretien s\'ajoutent avec le bouton ＋.')}</section>
     <button class="secondary" data-on="click:back">Retour</button>`);
   const again = (o = {}) => journalView(el, app, { poolId, days, kind, ...o });
   bind(el, {

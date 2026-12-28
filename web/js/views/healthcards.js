@@ -1,6 +1,6 @@
 // Cartes « santé de l'eau » de l'accueil : note, illustration, balance de Taylor, chlore, algues.
 import { html, mount, bind } from '../dom.js';
-import { icon } from '../icons.js';
+import { icon, badge } from '../icons.js';
 import { taylor, taylorGeometry, balanceAdvice, VERDICT, chlorineEfficiency, algaeRisk, RISK, healthScore, waterLook } from '../health.js';
 
 const f1 = (x, d = 1) => (x === null || x === undefined ? '–' : String(Math.round(x * 10 ** d) / 10 ** d).replace('.', ','));
@@ -31,7 +31,7 @@ function poolPicture(look, { cover, shelter }) {
 
 export function healthTop(el, ctx) {
   const { hs, look, cover, shelter } = ctx;
-  mount(el, html`<section class="card health" id="sante"><h2>${icon('target', 20)} Santé de l'eau</h2>
+  mount(el, html`<section class="card health" id="sante"><h2>${badge('drop')} Santé de l'eau</h2>
     <div class="health-top">${ring(hs.score, hs.level)}${poolPicture(look, { cover, shelter })}</div>
     <p class="health-look">${LOOK[look]}${cover?.on ? ' · bâche posée' : ''}${shelter ? (shelter.closed ? ' · abri fermé' : ' · abri ouvert') : ''}</p>
     <ul class="subs">${hs.parts.map((p) => html`<li><span>${p.label}</span><span class="bar"><i class="${p.score === null ? 'none' : p.score >= 80 ? 'ok' : p.score >= 55 ? 'warn' : 'bad'}" style="width:${p.score ?? 0}%"></i></span><small>${p.score ?? '–'}</small></li>`)}</ul>
@@ -68,7 +68,7 @@ function taylorSvg(t) {
 export function taylorCard(el, v) {
   const t0 = taylor(v);
   if (!t0) {
-    mount(el, html`<section class="card" id="equilibre"><h2>${icon('target', 20)} Équilibre de l'eau</h2>
+    mount(el, html`<section class="card" id="equilibre"><h2>${badge('scale')} Équilibre de l'eau</h2>
       <p class="muted">Mesurez le TAC et la dureté (calcique ou totale) pour voir la balance de Taylor.</p></section>`);
     return;
   }
@@ -85,7 +85,7 @@ export function taylorCard(el, v) {
       ${vd ? html`<p><strong>${balanceAdvice(t)}</strong></p>` : ''}
       <p class="muted small">Calcul de Langelier à ${f1(t.temp, 0)} °C${t.tempAssumed ? ' (température supposée)' : ''}${t.hardnessKind === 'th' ? ', avec la dureté totale (TH) faute de dureté calcique' : ''}${vals.cya ? ', TAC corrigé du stabilisant' : ''}.</p>`;
   };
-  mount(el, html`<section class="card" id="equilibre"><h2>${icon('target', 20)} Équilibre de l'eau</h2>
+  mount(el, html`<section class="card" id="equilibre"><h2>${badge('scale')} Équilibre de l'eau</h2>
     <div class="tv">${body(t0, false)}</div>
     <details><summary>Et si… (simuler une correction)</summary>
       ${SL.map(([k, label, lo, hi, step, dec]) => html`<label class="slider">${label} <strong data-out="${k}">${f1(start(k, lo), dec)}</strong>
@@ -114,7 +114,7 @@ export function chlorineCard(el, v, regime) {
   if (!e.relevant) { mount(el, html``); return; }
   const KIND = { stabilized: 'Chlore stabilisé (galets, dichlore)', unstabilized: 'Chlore non stabilisé (liquide, hypochlorite)', other: 'Chlore' };
   const row = (label, value, level, hint) => html`<li class="lvl-${level || 'none'}"><span class="grow">${label}<br><small class="muted">${hint}</small></span><strong>${value}</strong></li>`;
-  mount(el, html`<section class="card" id="chlore"><h2>${icon('flask', 20)} Efficacité du chlore</h2>
+  mount(el, html`<section class="card" id="chlore"><h2>${badge('chlorine')} Efficacité du chlore</h2>
     <p class="pill">${KIND[e.kind]}</p>
     <ul class="kv">
       ${e.ratio !== null ? row('Chlore libre / stabilisant', `${f1(e.ratio)} %`, e.ratioLevel, 'Au moins 7,5 % pour que le chlore agisse vraiment') : ''}
@@ -129,7 +129,7 @@ export function chlorineCard(el, v, regime) {
 
 export function algaeCard(el, risk) {
   const R = RISK[risk.level];
-  mount(el, html`<section class="card" id="algues"><h2>${icon('alert', 20)} Risque d'algues</h2>
+  mount(el, html`<section class="card" id="algues"><h2>${badge('algae')} Risque d'algues</h2>
     <p class="verdict ${R.level}"><strong>${R.label}</strong> · ${risk.score}/100${risk.main ? html`<br><small>Surtout : ${risk.main.why}</small>` : ''}</p>
     <ul class="factors">${risk.factors.map((x) => html`<li><span class="grow">${x.label}<br><small class="muted">${x.why}</small></span>
       <span class="bar" aria-label="${x.points} sur ${x.max}"><i class="${x.points / x.max >= 0.6 ? 'bad' : x.points > 0 ? 'warn' : 'ok'}" style="width:${Math.round((x.points / x.max) * 100)}%"></i></span></li>`)}</ul>

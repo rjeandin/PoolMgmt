@@ -1,5 +1,5 @@
 // Petit jeu d'icônes en ligne (traits 2 px, couleur du texte). Décoratives : aria-hidden.
-import { raw } from './dom.js';
+import { raw, html } from './dom.js';
 
 const P = {
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -35,6 +35,28 @@ const P = {
   target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  cover: '<path d="M3 9c3-2 6 2 9 0s6-2 9 0"/><circle cx="7" cy="14" r="1.6"/><circle cx="12" cy="15" r="1.6"/><circle cx="17" cy="14" r="1.6"/><path d="M3 19c3-2 6 2 9 0s6-2 9 0"/>',
+  shelter: '<path d="M3 19a9 9 0 0 1 18 0"/><path d="M3 19h18"/><path d="M12 10v9M7.5 11.5l2 7.5M16.5 11.5l-2 7.5"/>',
+  robot: '<rect x="4" y="7" width="16" height="11" rx="3"/><path d="M12 7V4"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><path d="M4 21h16"/>',
+  heatpump: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="10" cy="12" r="4"/><path d="M10 8v8M6 12h8"/><path d="M17 9v6"/>',
+  ph: '<path d="M5 19V7h3.5a2.5 2.5 0 0 1 0 5H5"/><path d="M14 7v12M20 7v12M14 13h6"/>',
+  chlorine: '<path d="M10 3h4v4l3 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l3-3z"/><path d="M14 13.5a2.5 2.5 0 1 0 0 3"/>',
+  cya: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><circle cx="12" cy="12" r="3"/>',
+  phosphate: '<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="4.5" r="1.8"/><circle cx="12" cy="19.5" r="1.8"/><circle cx="4.5" cy="12" r="1.8"/><circle cx="19.5" cy="12" r="1.8"/><path d="M12 6.3v3.2M12 14.5v3.2M6.3 12h3.2M14.5 12h3.2"/>',
+  jug: '<path d="M9 3h5v3l4 3v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9l3-3z"/><path d="M6 13h12"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  euro: '<path d="M17 6.5A6.5 6.5 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  scale: '<path d="M12 4v16M6 20h12M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+  algae: '<path d="M12 21c0-6-4-7-4-11s3-6 3-6"/><path d="M12 21c0-5 4-6 4-10s-2-5-2-5"/><path d="M6 21h12"/>',
+  pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  upload: '<path d="M12 16V5M7 10l5-5 5 5"/><path d="M4 20h16"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
 };
 
 export const ICON_NAMES = Object.keys(P);
@@ -44,4 +66,34 @@ export function icon(name, size = 22) {
   const d = P[name];
   if (!d) return raw('');
   return raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`);
+}
+
+/** Thèmes de couleur des pastilles : une couleur dit le sujet, la même partout. */
+export const THEMES = ['water', 'chem', 'sun', 'filt', 'task', 'risk', 'gear'];
+const THEME_OF = {
+  water: ['drop', 'thermo', 'pools', 'chart', 'home', 'plus', 'image', 'camera', 'clipboard', 'probe', 'cover', 'shelter', 'snow', 'book', 'history', 'calendar'],
+  chem: ['flask', 'ph', 'chlorine', 'cya', 'phosphate', 'jug', 'target', 'scale', 'sparkle', 'calc'],
+  sun: ['sun', 'bell', 'euro', 'bolt', 'mail', 'phone'],
+  filt: ['filter', 'clock', 'heatpump', 'robot'],
+  task: ['task', 'check', 'wrench', 'users', 'upload', 'download'],
+  risk: ['alert', 'algae', 'trash', 'shield', 'logout', 'key'],
+};
+const THEME_MAP = Object.fromEntries(Object.entries(THEME_OF).flatMap(([t, ns]) => ns.map((n) => [n, t])));
+export const themeOf = (name) => THEME_MAP[name] || 'gear';
+
+/** Pastille colorée : icône blanche dans un carré arrondi de la couleur du thème (déduit du nom, ou imposé). */
+export function badge(name, theme, size = 18) {
+  if (!P[name]) return raw('');
+  return raw(`<span class="ib t-${theme || themeOf(name)}" aria-hidden="true">${icon(name, size)}</span>`);
+}
+
+/** Pictogramme de chaque paramètre mesuré (tuiles de l'accueil, formulaires). */
+export const PARAM_ICON = {
+  ph: 'drop', fc: 'chlorine', temp: 'thermo', tc: 'chlorine', cya: 'cya', orp: 'bolt', ao: 'sparkle', ta: 'scale', ch: 'scale', th: 'scale',
+  phos: 'phosphate', salt: 'flask', cu: 'flask', fe: 'flask', br: 'flask', turb: 'drop', cc: 'chlorine', lsi: 'scale',
+};
+
+/** Écran vide illustré : grande pastille pâle, une phrase, et éventuellement une action. */
+export function emptyState(name, text, action = '') {
+  return html`<div class="empty"><span class="empty-ic t-${themeOf(name)}" aria-hidden="true">${icon(name, 30)}</span><p>${text}</p>${action}</div>`;
 }

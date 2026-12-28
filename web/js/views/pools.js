@@ -5,7 +5,7 @@ import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
 import { TASK_STATUS, SEASON_STATES, isWinter, frDay } from '../labels.js';
 import { seasonCard, showSeasonCard, iopoolLine } from './season.js';
 import { homeLayout, loadPrefs, arrangeHome } from '../homelayout.js';
-import { icon } from '../icons.js';
+import { icon, badge, PARAM_ICON, emptyState } from '../icons.js';
 import { waterStatus, gaugePos } from '../status.js';
 import { healthModel, healthTop, taylorCard, chlorineCard, algaeCard } from './healthcards.js';
 import { sparkPath, trend } from '../health.js';
@@ -35,7 +35,7 @@ export function poolsView(el, app) {
   const { pools } = app.state.me;
   const last = localStorage.getItem('pm.lastPool');
   mount(el, html`<h1>Mes piscines</h1>
-    ${pools.length ? '' : html`<p class="notice">Aucune piscine pour l'instant. Créez la vôtre ou attendez une invitation.</p>`}
+    ${pools.length ? '' : emptyState('pools', 'Aucune piscine pour l\'instant. Créez la vôtre ci-dessous ou attendez une invitation.')}
     <div id="ov-sum"></div>
     <div id="ov-list">${pools.map((p) => poolCard(p, null, last))}</div>
     <details class="card"><summary>Créer une piscine</summary>
@@ -81,7 +81,7 @@ const ARROW = { 1: '↗', '-1': '↘', 0: '→' };
 function coverCard(m, canWrite) {
   if (!m.cover && !m.shelter) return html``;
   const since = (x) => (x ? ` depuis ${age(x.since)}` : '');
-  return html`<section class="card" id="couverture"><h2>${icon('snow', 20)} Bâche et abri</h2>
+  return html`<section class="card" id="couverture"><h2>${badge('cover')} Bâche et abri</h2>
     <ul class="kv">
       ${m.cover ? html`<li><span class="grow">Bâche${m.cover.opaque ? ' opaque' : ''}<br><small class="muted">${m.cover.known ? (m.cover.on ? 'Posée' : 'Retirée') + since(m.coverState) : 'État non renseigné'}</small></span>
         ${canWrite ? html`<button class="small secondary" data-on="click:toggle" data-t="${m.cover.on ? 'cover_off' : 'cover_on'}">${m.cover.on ? 'Retirer' : 'Poser'}</button>` : ''}</li>` : ''}
@@ -98,7 +98,7 @@ function forecastCard(fc) {
   if (!fc || fc.status !== 'ok' || !fc.days.length) return html``;
   const vs = fc.days.map((x) => x.value), lo = Math.floor(Math.min(...vs, fc.last.value)), hi = Math.ceil(Math.max(...vs, fc.last.value));
   const span = Math.max(1, hi - lo);
-  return html`<section class="card" id="prevision"><h2>${icon('thermo', 20)} Température de l'eau prévue</h2>
+  return html`<section class="card" id="prevision"><h2>${badge('thermo')} Température de l'eau prévue</h2>
     <div class="bars7">${fc.days.map((x) => html`<div><small>${String(x.value).replace('.', ',')}°</small><i style="height:${Math.round(20 + ((x.value - lo) / span) * 60)}%"></i><small class="muted">${frDay(x.day).split(' ')[0]}</small></div>`)}</div>
     <p class="muted small">Depuis le relevé du ${frDay(fc.last.day)} (${String(fc.last.value).replace('.', ',')} °C), selon la météo, l'abri et la bâche${fc.calibrated ? ', modèle recalé sur vos relevés' : ''}.</p>
   </section>`;
@@ -126,7 +126,7 @@ export async function poolHomeView(el, app, { poolId }) {
     const pos = gaugePos(l.value, band);
     const g0 = gaugePos(band?.g?.[0] ?? null, band), g1 = gaugePos(band?.g?.[1] ?? null, band);
     return html`<div class="tile"><span class="dot ${l.color || 'none'}" title="${COLOR_LABEL[l.color] || 'Informatif'}"></span>
-      <span class="t-label">${x.label}</span>
+      <span class="t-label"><span class="t-ic">${icon(PARAM_ICON[x.key] || 'drop', 16)}</span>${x.label}</span>
       <span class="t-value">${fmt(l.value)} <small>${x.unit}</small> <span class="trend" data-trend="${x.key}"></span></span>
       ${pos === null ? '' : html`<span class="gauge" style="--g0:${g0 ?? 0}%;--g1:${g1 ?? 100}%" aria-hidden="true"><i style="left:${pos}%"></i></span>`}
       <span class="spark" data-spark="${x.key}" aria-hidden="true"></span>
@@ -146,14 +146,14 @@ export async function poolHomeView(el, app, { poolId }) {
     <div data-card="now" id="now"></div>
     <div data-card="follow" id="follow"></div>
     <div data-card="season" id="season"></div>
-    <div data-card="values"><section class="card"><h2>${icon('drop', 20)} Valeurs</h2>
-      ${shown.length ? html`<div class="tiles">${shown.map(tile)}</div>` : html`<p class="muted">Aucune mesure pour l'instant.</p>`}
+    <div data-card="values"><section class="card"><h2>${badge('drop')} Valeurs</h2>
+      ${shown.length ? html`<div class="tiles">${shown.map(tile)}</div>` : emptyState('drop', canWrite ? 'Aucune mesure pour l\'instant : touchez ＋ en bas pour la première.' : 'Aucune mesure pour l\'instant.')}
       ${latest.aspect ? html`<p>Aspect : ${latest.aspect.value}</p>` : ''}
       ${iopoolLine(d?.iopool, canWrite)}
     </section></div>
     <div data-card="cover">${m ? coverCard(m, canWrite) : ''}</div>
     <div data-card="algae" id="algae"></div>
-    <div data-card="tasks">${tasks.length ? html`<section class="card"><h2>${icon('task', 20)} Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
+    <div data-card="tasks">${tasks.length ? html`<section class="card"><h2>${badge('task')} Tâches</h2><ul class="tasks">${tasks.map((t) => html`<li class="st-${t.status}">
       <span class="grow"><strong>${t.title}</strong><br><small>${TASK_STATUS[t.status]} · ${frDay(t.next_due)}</small></span>
       ${canWrite ? html`<button class="tick" aria-label="Fait : ${t.title}" title="Marquer comme fait" data-on="click:done" data-id="${t.id}">${icon('check', 20)}</button>` : ''}
     </li>`)}</ul></section>` : ''}</div>

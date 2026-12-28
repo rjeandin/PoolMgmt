@@ -4,7 +4,7 @@ import { getForecast, weatherLabel } from '../weather.js';
 import { computeAdvice, continuousReason } from '../advice.js';
 import { computeFiltration } from '../filtration.js';
 import { frDay } from '../labels.js';
-import { icon } from '../icons.js';
+import { icon, badge } from '../icons.js';
 import { timelineSegments } from '../status.js';
 
 const n1 = (x) => (x === null || x === undefined ? '–' : String(Math.round(x)).replace('.', ','));
@@ -69,7 +69,7 @@ export function smartCards(slots, app, poolId, d, canWrite) {
         ${top.dose && canWrite ? html`<button class="accent block" data-on="click:note" data-i="${topDose}">${icon('check', 20)} J'ai fait ce traitement</button>` : ''}
         <p class="small"><a href="#conseils">Détails${advice.length > 1 ? ` et ${advice.length - 1} autre(s) conseil(s)` : ''} plus bas</a></p>
       </section>` : html``);
-    mount(slots.wx, html`<section class="card" id="meteo"><h2>${icon('sun', 20)} Météo</h2>
+    mount(slots.wx, html`<section class="card" id="meteo"><h2>${badge('sun')} Météo</h2>
         ${!hasLoc ? html`<p class="muted">Localisation de la piscine non renseignée.${d.role === 'admin' ? html` <button class="small secondary" data-on="click:loc">La renseigner</button>` : ''}</p>`
           : state.wxError ? html`<p class="muted">${state.wxError}</p>`
           : !state.days ? html`<p class="skeleton">Chargement de la météo…</p>`
@@ -80,7 +80,7 @@ export function smartCards(slots, app, poolId, d, canWrite) {
               ${x.rain ? html`<small>${String(x.rain).replace('.', ',')} mm</small>` : ''}</div>`;
           })}</div><p class="muted small">${pool.address || 'Position enregistrée'}</p>`}
       </section>`);
-    mount(slots.advice, html`<section class="card" id="conseils"><h2>${icon('drop', 20)} Conseils</h2>
+    mount(slots.advice, html`<section class="card" id="conseils"><h2>${badge('sparkle')} Conseils</h2>
         ${advice.length ? html`<ul class="advice">${advice.map((a) => {
           const di = a.dose ? doses.push(a.dose) - 1 : -1;
           return html`<li class="adv-${a.level}"><strong>${a.title}</strong><p>${a.text}</p>
@@ -91,7 +91,7 @@ export function smartCards(slots, app, poolId, d, canWrite) {
         ${d.ai_enabled && canWrite ? html`<div class="row"><button class="secondary" data-on="click:expert">${icon('sparkle', 18)} Analyse approfondie (IA)</button></div>` : ''}
         <div id="expert">${state.expert ? expertBlock(state.expert) : ''}</div>
       </section>`);
-    mount(slots.filt, html`<section class="card"><h2>${icon('filter', 20)} Filtration</h2>
+    mount(slots.filt, html`<section class="card"><h2>${badge('filter')} Filtration</h2>
         ${filt.hours === 0 ? html`<p>${filt.reasons[0]}</p>` : html`<p><span class="hours">${String(filt.hours).replace('.', ',')} h</span> <span class="muted">par jour</span></p>
           <p>${filt.slots.map((x, i) => html`${i ? ' et ' : ''}<strong>${x.from} – ${x.to}</strong>`)}</p>
           ${filtrationTimeline(filt.slots, pool.offpeak || [])}

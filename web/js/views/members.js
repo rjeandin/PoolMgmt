@@ -1,4 +1,5 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
+import { badge } from '../icons.js';
 import { roleLabel } from './pools.js';
 
 const ROLES = ['admin', 'user', 'reader'];
@@ -18,7 +19,7 @@ export async function membersView(el, app, { poolId }) {
         <td>${isAdmin ? roleSelect(m) : roleLabel(m.role)}</td>
         <td>${isAdmin ? html`<button class="danger" data-on="click:remove" data-email="${m.email}">Retirer</button>` : ''}</td></tr>`)}
     </tbody></table></section>
-    ${isAdmin ? html`<section class="card"><h2>Inviter</h2>
+    ${isAdmin ? html`<section class="card"><h2>${badge('users')} Inviter</h2>
       <form data-on="submit:invite">
         <label for="email">Adresse Gmail</label><input id="email" name="email" type="email" required autocomplete="off">
         <label for="role">Rôle</label><select id="role" name="role">${ROLES.map((r) => html`<option value="${r}" ${r === 'user' ? 'selected' : ''}>${roleLabel(r)}</option>`)}</select>

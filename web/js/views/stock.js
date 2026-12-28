@@ -1,6 +1,6 @@
 // Onglet Stock : quantités de produits, alertes de stock bas, réapprovisionnement.
 import { html, mount, bind, formData, showError } from '../dom.js';
-import { icon } from '../icons.js';
+import { icon, badge } from '../icons.js';
 import { CATEGORY_LABELS } from './settings.js';
 import { parseNum } from '../volume.js';
 
@@ -70,19 +70,19 @@ async function consoPanel(el, app, poolId, page, year = new Date().getFullYear()
   const ys = [...new Set([...(years || []), year, new Date().getFullYear()])].sort((a, b) => b - a);
   const max = Math.max(0.01, ...c.months.map((m) => m.cost));
   mount(el, html`<div class="row"><label for="c-year">Année</label><select id="c-year" data-on="change:year">${ys.map((y) => html`<option value="${y}" ${y === c.year ? 'selected' : ''}>${y}</option>`)}</select></div>
-    <section class="card"><h2>Produits ${c.year}</h2>
+    <section class="card"><h2>${badge('flask')} Produits ${c.year}</h2>
       ${c.totals.length ? html`<p class="big">${eur(c.total_cost)}${c.unpriced ? html` <small class="muted">+ ${c.unpriced} produit(s) sans prix</small>` : ''}</p>
         <table class="history"><thead><tr><th>Produit</th><th>Quantité</th><th>Coût</th></tr></thead>
         <tbody>${c.totals.map((t) => html`<tr><td>${t.name}</td><td>${f(t.qty)} ${t.unit}</td><td>${t.priced ? eur(t.cost) : html`<span class="muted">prix ?</span>`}</td></tr>`)}</tbody></table>
         ${c.unpriced ? html`<p class="muted small">Indiquez le prix payé en réapprovisionnant (onglet Stock) ou un prix par kg ou par litre dans Piscine → Produits.</p>` : ''}`
       : html`<p class="muted">Aucun traitement noté en ${c.year}.</p>`}
     </section>
-    ${c.months.length ? html`<section class="card"><h2>Par mois</h2>
+    ${c.months.length ? html`<section class="card"><h2>${badge('euro')} Par mois</h2>
       <ul class="bars-month">${c.months.map((m) => html`<li><span class="m">${MONTHS[Number(m.month.slice(5, 7)) - 1]}</span>
         <span class="bar" aria-hidden="true"><i style="width:${Math.round((m.cost / max) * 100)}%"></i></span>
         <span class="v">${m.cost ? eur(m.cost) : '–'}</span>
         <small class="muted">${m.items.map((i) => `${i.name} ${f(i.qty)} ${i.unit}`).join(' · ')}</small></li>`)}</ul></section>` : ''}
-    <section class="card"><h2>Électricité de la filtration</h2>
+    <section class="card"><h2>${badge('bolt')} Électricité de la filtration</h2>
       ${c.electricity ? html`<p>Environ <strong>${c.electricity.kwh_per_month} kWh par mois</strong>${c.electricity.cost_per_month !== null ? html`, soit <strong>${eur(c.electricity.cost_per_month)}</strong>` : ''} à ${f(c.electricity.hours_per_day)} h par jour.</p>
         <p class="muted small">Estimation à partir de la puissance de la pompe et de la durée minimale de filtration (Piscine → Bassin). En heures creuses, le coût réel est plus bas.</p>`
       : html`<p class="muted">Renseignez la puissance de la pompe et le prix du kWh dans Piscine → Bassin → Filtration pour l'estimer.</p>`}

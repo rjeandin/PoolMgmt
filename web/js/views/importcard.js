@@ -1,4 +1,5 @@
 // Carte « Importer des relevés » (Piscine → Données, admin) : fichier CSV ou tableau collé, aperçu, import par lots.
+import { badge } from '../icons.js';
 import { html, mount, bind, showError } from '../dom.js';
 import { parseCsv, mapRows } from '../importcsv.js';
 import { PARAM, SOURCES } from '../params.js';
@@ -6,7 +7,7 @@ import { PARAM, SOURCES } from '../params.js';
 const fr = (x) => String(x).replace('.', ',');
 const CHUNK = 500;
 
-export const importCard = () => html`<section class="card" id="import"><h2>Importer des relevés</h2>
+export const importCard = () => html`<section class="card" id="import"><h2>${badge('upload')} Importer des relevés</h2>
   <p class="muted">Fichier CSV (export SpinTouch, iopool, tableur enregistré en CSV) ou tableau copié depuis Excel ou Google Sheets. Une colonne <strong>Date</strong> est nécessaire ; les colonnes pH, chlore, TAC, TH, stabilisant, phosphates, température… sont reconnues par leur titre. Un relevé déjà présent (même date, même source) n'est pas importé deux fois.</p>
   <label for="imp-file">Fichier</label><input type="file" id="imp-file" accept=".csv,.tsv,.txt,text/csv,text/plain" data-on="change:impfile">
   <label for="imp-text">ou collez le tableau</label><textarea id="imp-text" rows="4" data-on="input:imptext" placeholder="Date;pH;TAC&#10;31/08/2026;7,4;72"></textarea>

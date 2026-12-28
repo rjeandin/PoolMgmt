@@ -1,4 +1,5 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
+import { badge } from '../icons.js';
 
 const TABS = { requests: 'Demandes', accounts: 'Comptes', invite: 'Inviter', pools: 'Piscines', ai: 'IA', backup: 'Sauvegardes' };
 const num = (v) => Number(String(v).replace(',', '.'));
@@ -55,7 +56,7 @@ export async function adminView(el, app, { tab = 'requests' } = {}) {
 
 const TAB_RENDER = {
   async backup() {
-    return html`<section class="card"><h2>Sauvegardes</h2>
+    return html`<section class="card"><h2>${badge('download')} Sauvegardes</h2>
       <p>Chaque sauvegarde crée un dossier daté dans <code>backups/</code> du Drive, avec une copie du classeur principal et des classeurs de mesures de l'année en cours et de la précédente. Les 12 dernières sont gardées.</p>
       <p class="muted">Automatique chaque semaine si le déclencheur <code>weeklyBackup</code> est installé (voir docs/exploitation.md).</p>
       <button data-on="click:backup">Sauvegarder maintenant</button><p id="bk-res" role="status"></p></section>`;
@@ -91,20 +92,20 @@ const TAB_RENDER = {
       <input id="ai-${prov}-key" name="${prov}_key" type="password" autocomplete="off" placeholder="${has ? 'Clé enregistrée ✓ (laisser vide pour la garder)' : 'Coller la clé ici'}">
       <p class="muted small">${help}</p>
       ${has ? html`<label class="check"><input type="checkbox" name="${prov}_remove"> Supprimer la clé enregistrée</label>` : html`<input type="hidden" name="${prov}_remove" value="">`}`;
-    return html`<section class="card"><h2>Usage</h2>
+    return html`<section class="card"><h2>${badge('chart')} Usage</h2>
       <p>Aujourd'hui : <strong>${u.today.calls}</strong> appel(s), ${String(u.today.eur.toFixed(2)).replace('.', ',')} € estimés.</p>
       ${u.month.length ? html`<table><thead><tr><th>Jour</th><th>Appels</th><th>Erreurs</th><th>€ estimés</th></tr></thead><tbody>${u.month.map((d) => html`<tr><td>${d.day}</td><td>${d.calls}</td><td>${d.errors}</td><td>${String(d.eur.toFixed(3)).replace('.', ',')}</td></tr>`)}</tbody></table>` : html`<p class="muted">Aucun appel ce mois-ci.</p>`}
     </section>
-    <form class="card" data-on="submit:saveai"><h2>Réglages</h2>
+    <form class="card" data-on="submit:saveai"><h2>${badge('gear')} Réglages</h2>
       <label for="ai-provider">Fournisseur</label>
       <select id="ai-provider" name="provider">${[['gemini', 'Gemini (Google, offre gratuite)'], ['claude', 'Claude (Anthropic, payant à l\'usage)']].map(([k, l]) => html`<option value="${k}" ${s.provider === k ? 'selected' : ''}>${l}</option>`)}</select>
       ${key('gemini', 'Clé Gemini', s.has_gemini_key, 'Google AI Studio → Get API key. Sans moyen de paiement, aucune facturation possible : au-delà du quota gratuit, les appels sont refusés.')}
       <label for="ai-gemini_model">Modèle Gemini</label><input id="ai-gemini_model" name="gemini_model" value="${s.gemini_model}">
       ${key('claude', 'Clé Claude', s.has_claude_key, 'console.anthropic.com → API keys. Facturée à l\'usage, distincte de l\'abonnement Claude Pro.')}
       <label for="ai-claude_model">Modèle Claude</label><input id="ai-claude_model" name="claude_model" value="${s.claude_model}">
-      <h2>Plafonds par jour</h2>
+      <h2>${badge('shield')} Plafonds par jour</h2>
       ${n('cap_pool', 'Appels par piscine')}${n('cap_user', 'Appels par utilisateur (hors propriétaire)')}${n('cap_total', 'Appels au total')}${n('cap_eur', 'Budget estimé (€), 0 = sans limite')}
-      <h2>Tarifs pour l'estimation</h2>
+      <h2>${badge('euro')} Tarifs pour l'estimation</h2>
       <p class="muted small">€ par million de jetons en entrée et en sortie, et € par recherche web.</p>
       ${n('price_gemini_in', 'Gemini – entrée')}${n('price_gemini_out', 'Gemini – sortie')}${n('price_gemini_search', 'Gemini – recherche')}
       ${n('price_claude_in', 'Claude – entrée')}${n('price_claude_out', 'Claude – sortie')}${n('price_claude_search', 'Claude – recherche')}

@@ -6,6 +6,18 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.7.1] – 2026-12-28
+Page seulement : rien à recoller dans Apps Script.
+### Ajouté
+- Pastilles colorées : une couleur par thème, la même partout (eau bleu, chimie violet, météo et coûts orange, filtration turquoise, tâches vert, alertes rouge, réglages gris).
+- Une pastille sur chaque titre de carte et de rubrique : Paramètres, Alertes et notifications, Stock, Admin, Fiche de saison, réglages.
+- 22 icônes nouvelles (bâche, abri, robot, pompe à chaleur, pH, chlore, stabilisant, phosphates, bidon, agenda, euro, e-mail, téléphone, électricité, horloge, balance, algues, localisation, poubelle, import, clé, historique) ; chaque équipement a la sienne.
+- Pictogramme du paramètre sur les tuiles de valeurs de l'accueil.
+- Écrans vides illustrés (aucune piscine, aucune mesure, journal vide) avec une phrase d'aide.
+- Logo sur l'écran de connexion.
+### Corrigé
+- Un carré coloré s'affichait derrière la note de la carte « Santé de l'eau ».
+
 ## [1.7.0] – 2026-12-17
 
 Application installable améliorée : notifications de l'application, écran de démarrage, raccourcis. **Le serveur change : Code.gs à recoller** (schéma 13).

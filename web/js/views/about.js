@@ -1,4 +1,5 @@
 import { html, mount, bind, showError } from '../dom.js';
+import { badge } from '../icons.js';
 import { APP_VERSION } from '../version.js';
 import { API_URL } from '../config.js';
 
@@ -11,16 +12,16 @@ export function aboutView(el, app) {
   const scale = Number(localStorage.getItem('pm.fontScale')) || 100;
   const approved = app.state.me?.account?.state === 'approved';
   mount(el, html`<button class="back" data-on="click:back">‹ ${app.state.poolId ? 'Retour à la piscine' : (app.state.me?.account?.state === 'approved' ? 'Mes piscines' : 'Retour')}</button><h1>Réglages et aide</h1>
-    <section class="card"><h2>Taille du texte</h2>
+    <section class="card"><h2>${badge('book')} Taille du texte</h2>
       <p class="muted">Réglage propre à cet appareil.</p>
       <div class="row">${FONT_SCALES.map((s, i) => html`<button class="${s === scale ? '' : 'secondary'}" aria-pressed="${s === scale}" data-on="click:font" data-s="${s}">${['A−', 'A', 'A+', 'A++'][i]}</button>`)}</div>
     </section>
-    ${approved ? html`<section class="card"><h2>Agenda</h2>
+    ${approved ? html`<section class="card"><h2>${badge('calendar')} Agenda</h2>
       <p>Ajoutez vos tâches de piscine à Google Agenda, au calendrier de l'iPhone ou à Outlook. L'agenda se met à jour tout seul (en général toutes les quelques heures).</p>
       <div id="cal"><button data-on="click:cal">Obtenir mon lien d'agenda</button></div>
       <p class="error" id="err"></p>
     </section>` : ''}
-    <section class="card"><h2>À propos</h2>
+    <section class="card"><h2>${badge('help')} À propos</h2>
       <p>PoolMgmt – suivi de piscine. Page v${APP_VERSION} · Serveur v${app.api.serverVersion || '?'}</p>
       <p><a href="https://github.com/rjeandin/PoolMgmt/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Journal des versions</a> · <a href="confidentialite.html">Règles de confidentialité</a></p>
     </section>`);

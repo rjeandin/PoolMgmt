@@ -3,7 +3,7 @@ import { parseNum } from '../volume.js';
 import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL } from '../params.js';
 import { photoPicker, bindPhotoPickers } from './photo.js';
 import { dateField, bindDateFields, readDate } from '../datefield.js';
-import { icon } from '../icons.js';
+import { icon, badge } from '../icons.js';
 import { waterStatus } from '../status.js';
 import { computeAdvice } from '../advice.js';
 
@@ -24,7 +24,7 @@ export const STRIP = [
   ['th', 'Dureté totale (ppm)', [[0, '#2f7fc1'], [100, '#4a6fb8'], [250, '#6a5fae'], [500, '#8a4fa0'], [1000, '#a43f8f']]],
 ];
 
-const stripCard = () => html`<section class="card strip"><h2>${icon('clipboard', 20)} Bandelette</h2>
+const stripCard = () => html`<section class="card strip"><h2>${badge('clipboard')} Bandelette</h2>
   <p class="muted small">Trempez la bandelette, attendez le temps indiqué sur la boîte, puis touchez pour chaque case la couleur la plus proche. Les valeurs se reportent dans le formulaire ; vous pouvez les ajuster.</p>
   ${STRIP.map(([k, label, scale]) => html`<div class="strip-row"><strong>${label}</strong><div class="chips" role="group" aria-label="Nuancier ${label}">
     ${scale.map(([v, c]) => html`<button type="button" style="background:${c}" aria-pressed="false" data-on="click:chip" data-k="${k}" data-v="${v}" aria-label="${label} : ${String(v).replace('.', ',')}">${String(v).replace('.', ',')}</button>`)}
@@ -38,14 +38,14 @@ export async function measureView(el, app, { poolId, mode = '' }) {
   mount(el, html`<h1>${strip ? 'Mesure par bandelette' : 'Nouvelle mesure'}</h1>
     <form data-on="submit:save">
       ${strip ? stripCard() : ''}
-      <section class="card photo-block"><h2>${icon('camera', 20)} Photo de l'analyse <small class="muted">(facultatif)</small></h2>
+      <section class="card photo-block"><h2>${badge('camera')} Photo de l'analyse <small class="muted">(facultatif)</small></h2>
         <p class="muted small">Photo du SpinTouch ou de la bandelette, image, ou capture d'écran copiée.${d.ai_enabled ? " L'IA peut ensuite lire les valeurs." : ''}</p>
         ${photoPicker('measure')}
         <div id="preview"></div>
         <p id="att" class="muted"></p>
         <div id="ai"></div>
       </section>
-      <section class="card main-params"><h2>${icon('drop', 20)} Valeurs</h2>
+      <section class="card main-params"><h2>${badge('drop')} Valeurs</h2>
         ${PARAMS.filter((p) => p.group === 'main').map(field)}
         <details><summary>Plus de paramètres</summary>
           ${PARAMS.filter((p) => p.group === 'more').map(field)}
@@ -53,7 +53,7 @@ export async function measureView(el, app, { poolId, mode = '' }) {
         </details>
         <p id="derived" class="muted"></p>
       </section>
-      <section class="card"><h2>${icon('clipboard', 20)} Quand et comment</h2>
+      <section class="card"><h2>${badge('clipboard')} Quand et comment</h2>
         ${dateField('m-at')}
         <label for="m-source">Source</label>
         <select id="m-source">${Object.entries(SOURCES).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select>
@@ -176,7 +176,7 @@ function resultView(el, app, d, values, poolId) {
       return html`<div class="tile"><span class="dot ${c || 'none'}" title="${COLOR_LABEL[c] || 'Informatif'}"></span>
         <span class="t-label">${p.label}</span><span class="t-value">${fmt(all[p.key])} <small>${p.unit}</small></span></div>`;
     })}</div></section>` : ''}
-    <section class="card"><h2>${icon('drop', 20)} Conseils</h2>
+    <section class="card"><h2>${badge('drop')} Conseils</h2>
       ${Object.keys(fresh).length ? '' : html`<p class="muted">D'après les dernières valeurs connues (cette mesure ne contient qu'une photo).</p>`}
       ${advice.length ? html`<ul class="advice">${advice.map((a) => html`<li class="adv-${a.level}"><strong>${a.title}</strong><p>${a.text}</p>
         ${a.dose && a.dose.quantity ? html`<p class="dose">Dose indicative : <strong>${String(a.dose.quantity).replace('.', ',')} ${a.dose.unit}</strong>${a.dose.product_name ? ` de ${a.dose.product_name}` : ''}</p>` : ''}</li>`)}</ul>`

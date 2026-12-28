@@ -1,6 +1,7 @@
 // « Alertes et notifications » (Plus) : chaque personne choisit ses alertes, leurs moyens (e-mail, téléphone via ntfy)
 // et leur moment (tout de suite ou résumé du matin), la plage de silence, les piscines suivies et le rappel d'agenda.
 import { html, mount, bind, showError } from '../dom.js';
+import { badge } from '../icons.js';
 import { pushState, enablePush, disablePush, isIos, deviceToken } from '../push.js';
 
 export const ALERTS = [
@@ -42,7 +43,7 @@ export async function notifsView(el, app, { poolId } = {}) {
       <h1>Alertes et notifications</h1>
       <p class="muted">Vos réglages, rien que pour vous. « Tout de suite » : dans l'heure qui suit ; « Résumé » : un seul message le matin.</p>
       ${msg ? html`<p class="notice" role="status">${msg}</p>` : ''}
-      <section class="card"><h2>Vos alertes</h2>
+      <section class="card"><h2>${badge('bell')} Vos alertes</h2>
         <ul class="notif-list">${rows.map(([k, label, sub]) => {
           const a = prefs.alerts[k];
           return html`<li class="notif-row">
@@ -56,7 +57,7 @@ export async function notifsView(el, app, { poolId } = {}) {
             </div></li>`;
         })}</ul>
       </section>
-      <section class="card"><h2>Moments</h2>
+      <section class="card"><h2>${badge('clock')} Moments</h2>
         <label>Résumé du matin à <select aria-label="Heure du résumé" data-on="change:num" data-f="digest_hour">${HOURS.map((h) => html`<option value="${h}" ${prefs.digest_hour === h ? 'selected' : ''}>${hh(h)}</option>`)}</select></label>
         <label class="check"><input type="checkbox" aria-label="Plage de silence" data-on="change:quiet" ${prefs.quiet_from !== null ? 'checked' : ''}> Silence la nuit</label>
         ${prefs.quiet_from !== null ? html`<div class="row"><label>de <select aria-label="Silence : début" data-on="change:num" data-f="quiet_from">${HOURS.map((h) => html`<option value="${h}" ${prefs.quiet_from === h ? 'selected' : ''}>${hh(h)}</option>`)}</select></label>
@@ -64,18 +65,18 @@ export async function notifsView(el, app, { poolId } = {}) {
           <p class="muted small">Pendant le silence, les alertes « tout de suite » attendent la fin de la plage.</p>` : ''}
         <label>Une même alerte ne revient pas avant <select aria-label="Délai avant de répéter une alerte" data-on="change:num" data-f="cooldown_h">${[6, 12, 24, 48, 72, 168].map((h) => html`<option value="${h}" ${prefs.cooldown_h === h ? 'selected' : ''}>${h < 48 ? `${h} h` : `${h / 24} jours`}</option>`)}</select></label>
       </section>
-      ${s.pools.length > 1 ? html`<section class="card"><h2>Piscines suivies</h2>
+      ${s.pools.length > 1 ? html`<section class="card"><h2>${badge('pools')} Piscines suivies</h2>
         ${s.pools.map((p) => html`<label class="check"><input type="checkbox" aria-label="Alertes pour ${p.name}" data-on="change:pool" data-id="${p.id}" ${prefs.muted_pools.includes(p.id) ? '' : 'checked'}> ${p.name}${p.role === 'reader' ? ' (lecture seule : pas d\'alerte)' : ''}</label>`)}
       </section>` : s.pools.length === 1 ? html`<section class="card"><label class="check"><input type="checkbox" aria-label="Alertes pour ${s.pools[0].name}" data-on="change:pool" data-id="${s.pools[0].id}" ${prefs.muted_pools.includes(s.pools[0].id) ? '' : 'checked'}> Recevoir les alertes de ${s.pools[0].name}</label></section>` : ''}
       <div class="row"><button type="button" data-on="click:save">Enregistrer</button></div>
-      <section class="card"><h2>Notifications sur le téléphone</h2>
+      <section class="card"><h2>${badge('phone')} Notifications sur le téléphone</h2>
         <label>Passer par <select aria-label="Notifications sur le téléphone : passer par" data-on="change:via">
           <option value="app" ${prefs.push_via === 'app' ? 'selected' : ''}>l'application PoolMgmt</option>
           <option value="ntfy" ${prefs.push_via === 'ntfy' ? 'selected' : ''}>l'application ntfy</option>
           <option value="both" ${prefs.push_via === 'both' ? 'selected' : ''}>les deux</option></select></label>
         <button type="button" class="secondary small" data-on="click:save">Enregistrer</button>
       </section>
-      <section class="card"><h2>Application PoolMgmt sur cet appareil</h2>
+      <section class="card"><h2>${badge('phone')} Application PoolMgmt sur cet appareil</h2>
         ${pst === 'on' ? html`<p>✓ Notifications activées sur cet appareil.</p>`
           : pst === 'install' ? html`<p>Sur iPhone, les notifications demandent l'application installée : Safari → <strong>Partager</strong> → <strong>Sur l'écran d'accueil</strong>, puis ouvrez PoolMgmt depuis son icône et revenez ici (iOS 16.4 ou plus).</p>`
           : pst === 'denied' ? html`<p class="warnbox">Notifications refusées pour PoolMgmt. Autorisez-les dans ${isIos() ? 'Réglages → Notifications → PoolMgmt' : 'les réglages du navigateur'}, puis revenez ici.</p>`
@@ -88,7 +89,7 @@ export async function notifsView(el, app, { poolId } = {}) {
         ${devices.length ? html`<p class="small"><strong>Appareils activés</strong></p><ul class="small">${devices.map((d) => html`<li>${d.label}${d.this_device ? ' (cet appareil)' : ''} · depuis le ${new Date(d.created_at).toLocaleDateString('fr-FR')}
           <button type="button" class="ghost small" aria-label="Retirer ${d.label}" data-on="click:rmdev" data-id="${d.id}">Retirer</button></li>`)}</ul>` : ''}
       </section>
-      <section class="card"><h2>Application ntfy</h2>
+      <section class="card"><h2>${badge('phone')} Application ntfy</h2>
         <ol class="small">
           <li>Installez l'application gratuite <strong>ntfy</strong> (App Store ou Google Play).</li>
           <li>Dans ntfy, touchez <strong>+</strong> et abonnez-vous au sujet ci-dessous (serveur par défaut ntfy.sh).</li>
@@ -99,11 +100,11 @@ export async function notifsView(el, app, { poolId } = {}) {
         <div class="row"><button type="button" class="secondary" data-on="click:test" data-c="push">Envoyer un essai dans ntfy</button>
           <button type="button" class="ghost" data-on="click:renew">Nouveau sujet</button></div>
       </section>
-      <section class="card"><h2>E-mail</h2>
+      <section class="card"><h2>${badge('mail')} E-mail</h2>
         <p>Les e-mails partent à <strong>${s.email}</strong>.</p>
         <button type="button" class="secondary" data-on="click:test" data-c="email">Envoyer un e-mail d'essai</button>
       </section>
-      <section class="card"><h2>Agenda</h2>
+      <section class="card"><h2>${badge('calendar')} Agenda</h2>
         <label>Rappel le jour d'une tâche à <select aria-label="Rappel d'agenda" data-on="change:alarm">
           <option value="" ${prefs.calendar_alarm_hour === null ? 'selected' : ''}>Pas de rappel</option>
           ${HOURS.map((h) => html`<option value="${h}" ${prefs.calendar_alarm_hour === h ? 'selected' : ''}>${hh(h)}</option>`)}</select></label>

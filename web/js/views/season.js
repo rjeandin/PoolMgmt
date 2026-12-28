@@ -1,5 +1,6 @@
 // Carte « Remise en service » de l'accueil (v0.7) : estimation de la date où l'eau atteint le seuil.
 import { html, mount, bind } from '../dom.js';
+import { badge } from '../icons.js';
 import { restartChart } from '../chart.js';
 import { isWinter, frDateTime } from '../labels.js';
 
@@ -40,7 +41,7 @@ export async function seasonCard(root, app, poolId, d, canWrite) {
   const key = `pm.restart.${poolId}`;
   const draw = (inner) => {
     const pr = d.pool?.restart_progress;
-    mount(root, html`<section class="card"><h2>Remise en service</h2>${inner}
+    mount(root, html`<section class="card"><h2>${badge('sun')} Remise en service</h2>${inner}
       <div class="row"><button class="${d.pool?.season_state === 'restart' || pr?.done?.length ? '' : 'secondary'} small" data-on="click:guide">${pr?.done?.length ? `Guide de remise en service (${pr.done.length} étape(s) faite(s))` : 'Guide de remise en service'}</button></div>
       ${d.pool?.restart_alert_days ? html`<p class="muted small">Alerte par e-mail ${d.pool.restart_alert_days} jours avant la date estimée (réglable dans Paramètres).</p>` : ''}</section>`);
     bind(root, { measure: () => app.go('measure', { poolId }), guide: () => app.go('restart', { poolId }) });

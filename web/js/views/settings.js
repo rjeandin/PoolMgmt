@@ -1,5 +1,5 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
-import { icon } from '../icons.js';
+import { icon, themeOf, badge } from '../icons.js';
 import { computeVolume, parseNum, SHAPE_FIELDS } from '../volume.js';
 import { photoPicker, bindPhotoPickers, loadImages } from './photo.js';
 import { geocode } from '../weather.js';
@@ -18,6 +18,8 @@ export const EQUIPMENT_LABELS = {
   ph_regulation: ['Régulation pH automatique', { none: 'Aucune', dosing_pump: 'Pompe doseuse + bidon' }],
   treatment: ['Traitement principal', { active_oxygen_liquid: 'Oxygène actif liquide', chlorine_tablets: 'Chlore stabilisé (galets, dichlore)', chlorine_liquid: 'Chlore non stabilisé (liquide, hypochlorite)', chlorine_dosing: 'Chlore non stabilisé (pompe doseuse)', salt_electrolysis: 'Électrolyse au sel', bromine: 'Brome', other: 'Autre' }],
 };
+
+const EQUIPMENT_ICON = { cover: 'cover', shelter: 'shelter', robot: 'robot', heat_pump: 'heatpump', ph_regulation: 'jug', treatment: 'flask' };
 
 export const CATEGORY_LABELS = {
   ph_minus: 'pH−', ph_plus: 'pH+', chlorine_liquid: 'Chlore liquide (non stabilisé)', chlorine_calhypo: 'Chlore choc non stabilisé', chlorine_shock: 'Chlore choc stabilisé', chlorine_slow: 'Chlore lent stabilisé', active_oxygen: 'Oxygène actif',
@@ -72,8 +74,8 @@ export async function settingsView(el, app, { poolId, tab = '' }) {
         if (!rows.length && !members) return '';
         return html`<p class="section-title">${g}</p>
       <ul class="list-menu">${rows.map(([k, ic, color, label, sum]) => html`<li><button data-on="click:tab" data-tab="${k}" aria-label="${label}" aria-describedby="lm-${k}">
-        <span class="lm-icon ${color}">${icon(ic, 20)}</span><span class="lm-text">${label}<small id="lm-${k}">${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}
-        ${members ? html`<li><button data-on="click:members" aria-label="Membres" aria-describedby="lm-members"><span class="lm-icon teal">${icon('users', 20)}</span>
+        <span class="lm-icon t-${themeOf(ic)}">${icon(ic, 20)}</span><span class="lm-text">${label}<small id="lm-${k}">${sum(d)}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>`)}
+        ${members ? html`<li><button data-on="click:members" aria-label="Membres" aria-describedby="lm-members"><span class="lm-icon t-${themeOf('users')}">${icon('users', 20)}</span>
           <span class="lm-text">Membres<small id="lm-members">${admin ? 'Inviter, changer les rôles' : 'Qui a accès à cette piscine'}</small></span><span class="lm-chev">${icon('chev', 18)}</span></button></li>` : ''}</ul>`;
       })}`);
     bind(el, { tab: (e, n) => ctx.reload(n.dataset.tab), members: () => app.go('members', { poolId }) });
@@ -108,7 +110,7 @@ const RENDER = {
       const id = t.id || 'new';
       const weekly = (t.weekdays || []).length > 0;
       return html`<form class="card task-form" data-on="submit:save" data-id="${t.id || ''}">
-        ${t.id ? html`<p><span class="pill st-${t.status}">${TASK_STATUS[t.status]}</span> prochaine : ${frDay(t.next_due)}${t.last_done ? ` · faite le ${frDay(t.last_done)}` : ''}</p>` : html`<h2>Nouvelle tâche</h2>`}
+        ${t.id ? html`<p><span class="pill st-${t.status}">${TASK_STATUS[t.status]}</span> prochaine : ${frDay(t.next_due)}${t.last_done ? ` · faite le ${frDay(t.last_done)}` : ''}</p>` : html`<h2>${badge('task')} Nouvelle tâche</h2>`}
         <label for="tt-${id}">Intitulé</label><input id="tt-${id}" name="title" maxlength="80" required value="${t.title || ''}" ${dis}>
         <label for="ty-${id}">Type</label><select id="ty-${id}" name="type" ${dis}>${Object.entries(TASK_TYPES).map(([k, l]) => html`<option value="${k}" ${k === t.type ? 'selected' : ''}>${l}</option>`)}</select>
         <label for="te-${id}">Tous les … jours</label><input id="te-${id}" name="every_days" inputmode="numeric" value="${weekly ? '' : (t.every_days || 7)}" ${dis}>
@@ -122,7 +124,7 @@ const RENDER = {
       </form>`;
     };
     const sugg = ctx.admin ? suggestedReminders(ctx.d.equipment, tasks) : [];
-    mount(root, html`${sugg.length ? html`<section class="card"><h2>Rappels conseillés</h2>
+    mount(root, html`${sugg.length ? html`<section class="card"><h2>${badge('bell')} Rappels conseillés</h2>
         <p class="muted">D'après vos équipements, ces rappels manquent :</p>
         <ul>${sugg.map((x) => html`<li><strong>${x.title}</strong> (tous les ${x.every_days} jours) <br><small class="muted">${x.why}</small></li>`)}</ul>
         <button type="button" data-on="click:addsugg">Ajouter ces ${sugg.length} rappel(s)</button></section>` : ''}
@@ -196,7 +198,7 @@ const RENDER = {
         <label for="pname">Nom</label><input id="pname" name="name" maxlength="60" required value="${pool.name}" ${ctx.admin ? '' : 'disabled'}>
         ${ctx.admin ? html`<button type="submit">Enregistrer le nom</button>` : ''}
       </form></section>` : ''}
-      ${show('season') ? html`<section class="card"><h2>Saison</h2>
+      ${show('season') ? html`<section class="card"><h2>${badge('snow')} Saison</h2>
         <p>État actuel : <strong>${SEASON_STATES[cur]}</strong>${pool.season_since ? ` depuis le ${new Date(pool.season_since).toLocaleDateString('fr-FR')}` : ''}.</p>
         <p class="muted">En hivernage, les tâches « en saison » sont suspendues et les tâches d'hivernage (relevé de température) prennent le relais.</p>
         ${ctx.admin ? html`<form data-on="submit:season">
@@ -208,7 +210,7 @@ const RENDER = {
           <button type="submit">Changer l'état</button>
         </form>` : ''}
       </section>
-      <section class="card"><h2>Remise en service</h2>
+      <section class="card"><h2>${badge('sun')} Remise en service</h2>
         <p class="muted">Pendant l'hivernage, l'accueil estime la date où l'eau atteindra ce seuil, d'après vos relevés de température et la météo.</p>
         <p><button type="button" class="secondary small" data-on="click:guide">Ouvrir le guide de remise en service</button></p>
         <form data-on="submit:restart">
@@ -218,7 +220,7 @@ const RENDER = {
         </form>
       </section>
       ` : ''}
-      ${show('general') ? html`<section class="card"><h2>Localisation</h2>
+      ${show('general') ? html`<section class="card"><h2>${badge('pin')} Localisation</h2>
         <p class="muted">Sert uniquement à la météo. La position est arrondie à environ 100 m.</p>
         <p id="loc-now">${pool.latitude !== null && pool.latitude !== undefined ? html`📍 <strong>${pool.address || 'Position enregistrée'}</strong>` : html`<span class="muted">Non renseignée.</span>`}</p>
         ${ctx.admin ? html`<form data-on="submit:find" class="row">
@@ -228,7 +230,7 @@ const RENDER = {
           <div class="row"><button type="button" class="secondary" data-on="click:gps">Utiliser ma position actuelle</button>
             ${pool.latitude !== null && pool.latitude !== undefined ? html`<button type="button" class="secondary" data-on="click:clearloc">Effacer</button>` : ''}</div>` : ''}
       </section>
-      <section class="card"><h2>Filtration</h2>
+      <section class="card"><h2>${badge('filter')} Filtration</h2>
         <p class="muted">Heures creuses de votre contrat d'électricité (deux plages au plus) : la filtration y est placée en priorité.</p>
         <form data-on="submit:filt">
           ${[0, 1].map((i) => { const w = (pool.offpeak || [])[i] || {}; return html`<div class="row">
@@ -245,7 +247,7 @@ const RENDER = {
         </form>
       </section>
       ` : ''}
-      ${ctx.admin && show('probe') ? html`<section class="card"><h2>Sonde iopool</h2>
+      ${ctx.admin && show('probe') ? html`<section class="card"><h2>${badge('probe')} Sonde iopool</h2>
         <p>${io.linked ? html`Bassin associé : <strong>${io.title}</strong>${io.last_at ? ` · dernière mesure ${new Date(io.last_at).toLocaleString('fr-FR')}` : ''}${io.status && io.status !== 'ok' ? html`<br><span class="error">${io.status}</span>` : ''}`
           : io.has_key ? html`<strong>Clé enregistrée ✓</strong> Il reste à choisir le bassin : touchez « Choisir le bassin ».` : html`<span class="muted">Non configurée.</span>`}</p>
         ${io.has_key ? html`<p class="muted small">La clé est bien enregistrée sur le serveur ; par sécurité, elle n'est jamais réaffichée (le champ reste vide).</p>` : ''}
@@ -260,16 +262,16 @@ const RENDER = {
           ${io.has_key ? html`<button type="button" class="secondary" data-on="click:iodel">Supprimer la clé</button>` : ''}
         </div></section>` : ''}
       ${ctx.admin && show('data') ? importCard() : ''}
-      ${ctx.admin && show('data') ? html`<section class="card"><h2>Exporter les données</h2>
+      ${ctx.admin && show('data') ? html`<section class="card"><h2>${badge('download')} Exporter les données</h2>
         <p class="muted">Trois fichiers CSV (mesures, traitements, entretien) pour l'année choisie, lisibles dans Excel ou Google Sheets.</p>
         <div class="row"><select id="exp-year" aria-label="Année à exporter"><option value="">Chargement…</option></select>
           <button type="button" class="secondary" data-on="click:export">Exporter</button></div></section>` : ''}
-      ${show('general') ? html`<section class="card"><h2>Photo de la piscine</h2>
+      ${show('general') ? html`<section class="card"><h2>${badge('camera')} Photo de la piscine</h2>
         ${pool.photo_id ? html`<img class="photo" alt="Photo de la piscine" data-attachment="${pool.photo_id}">` : html`<p class="muted">Pas encore de photo.</p>`}
         ${ctx.admin ? photoPicker('pool') : ''}
       </section>
       ` : ''}
-      ${ctx.admin && show('data') ? html`<section class="card danger-zone"><h2>Supprimer la piscine</h2>
+      ${ctx.admin && show('data') ? html`<section class="card danger-zone"><h2>${badge('trash')} Supprimer la piscine</h2>
         <p class="muted">La piscine disparaît pour tous ses membres. Ses relevés et ses photos restent archivés dans le Drive du propriétaire de l'application.</p>
         <form data-on="submit:del">
           <label for="confirm-name">Pour confirmer, saisissez son nom : <strong>${pool.name}</strong></label>
@@ -497,7 +499,7 @@ const RENDER = {
       const cur = equipment[kind];
       const det = cur?.details || {};
       return html`<section class="card" data-kind="${kind}">
-        <label for="eq-${kind}">${label}</label>
+        <label for="eq-${kind}" class="eq-label">${badge(EQUIPMENT_ICON[kind] || 'wrench')} ${label}</label>
         <select id="eq-${kind}" data-sub="1" ${dis}>${Object.entries(subs).map(([k, l]) => html`<option value="${k}" ${cur?.subtype === k ? 'selected' : ''}>${l}</option>`)}</select>
         ${cur ? '' : html`<p class="muted">Non renseigné.</p>`}
         <div class="det">${cur && cur.subtype !== 'none' ? detailFields(kind, det) : ''}</div>
@@ -579,7 +581,7 @@ const RENDER = {
   async products(root, ctx) {
     const { products } = ctx.d;
     const aiBox = () => (ctx.admin && ctx.d.ai_enabled ? html`<form class="card" data-on="submit:lookup">
-      <h2>Remplir une fiche avec l'IA</h2>
+      <h2>${badge('sparkle')} Remplir une fiche avec l'IA</h2>
       <label for="p-q">Nom commercial ou référence</label>
       <input id="p-q" maxlength="100" placeholder="ex. Bayrol Chlorilong Summer" required>
       <p class="muted small">L'IA cherche la fiche sur internet et pré-remplit le formulaire ci-dessous. Vérifiez avant d'enregistrer.</p>

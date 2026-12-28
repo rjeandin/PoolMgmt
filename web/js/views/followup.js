@@ -1,7 +1,7 @@
 // Carte « Suivi des traitements » (J+1, J+2) : valeur avant / après, remesure à faire, effet observé.
 import { html, mount, bind } from '../dom.js';
 import { PARAM, age } from '../params.js';
-import { icon } from '../icons.js';
+import { icon, badge } from '../icons.js';
 
 const fr = (x, d = 2) => String(Math.round(x * 10 ** d) / 10 ** d).replace('.', ',');
 const qty = (t) => `${fr(t.quantity)} ${t.unit} de ${t.product_name}`;
@@ -40,7 +40,7 @@ export function followUpCard(el, app, poolId, f, volume, canWrite) {
     return html`<li class="lvl-warn"><span class="grow"><strong>Remesurer le ${p.label}</strong><br><small class="muted">${qty(x.treatment)}, ${when}${x.before ? ` · avant : ${fr(x.before.value)}` : ''}</small></span>
       ${canWrite ? html`<button class="small secondary" data-on="click:measure">Mesurer</button>` : ''}</li>`;
   };
-  mount(el, html`<section class="card" id="suivi"><h2>${icon('task', 20)} Suivi des traitements</h2>
+  mount(el, html`<section class="card" id="suivi"><h2>${badge('task')} Suivi des traitements</h2>
     ${shown.length ? html`<ul class="kv">${shown.map(item)}</ul>` : ''}
     ${lines.length ? html`<p class="small"><strong>Chez vous :</strong> ${lines.map((l) => html`${l} `)}<br><span class="muted">Les doses de pH conseillées en tiennent compte dès 3 corrections suivies.</span></p>` : ''}
   </section>`);
