@@ -30,7 +30,7 @@ async function calendarPanel(el, app, { poolId, months = 4 }) {
   for (const r of rows) {
     const day = new Date(r.taken_at).toLocaleDateString('sv-SE');
     for (const [k, v] of Object.entries(r.values || {})) {
-      const c = typeof v === 'number' ? classify(v, d.bands[k]) : null;
+      const c = typeof v === 'number' ? classify(qualifiedValue(v, r.qualifiers?.[k]), d.bands[k]) : null;
       if (c) (byDay[day] ||= []).push(c);
     }
   }

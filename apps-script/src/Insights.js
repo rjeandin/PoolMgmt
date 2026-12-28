@@ -202,7 +202,7 @@ function seasonReport(ctx, poolId, payload) {
       if (!PARAM_INDEX[k] || typeof v !== 'number' || !isFinite(v)) return;
       var s = stats[k] || (stats[k] = { key: k, label: PARAM_INDEX[k][1], unit: PARAM_INDEX[k][2], n: 0, min: v, max: v, sum: 0, green: 0, rated: 0 });
       s.n++; s.sum += v; if (v < s.min) s.min = v; if (v > s.max) s.max = v;
-      var c = classify(v, bands[k]);
+      var c = classify(qualifiedValue(v, (m.qualifiers || {})[k]), bands[k]);
       if (c) { s.rated++; if (c === 'green') s.green++; if (days[day] === undefined || RANK[c] > RANK[days[day]]) days[day] = c; }
     });
   });

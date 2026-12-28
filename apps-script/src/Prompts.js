@@ -1,6 +1,6 @@
 // Prompts de l'IA, versionnés avec le code (spec § 7.2). Toute modification augmente PROMPT_VERSION,
 // enregistrée dans ai_usage à chaque appel.
-var PROMPT_VERSION = '1.0.0';
+var PROMPT_VERSION = '1.1.0';
 
 var PROMPT_EXPERT = [
   "Tu es un expert en chimie de l'eau de piscine résidentielle, en France.",

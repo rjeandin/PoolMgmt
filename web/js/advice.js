@@ -1,4 +1,5 @@
 // Conseils et dosages déterministes (spec § 6.5). Pas d'IA : règles fixes, explicables.
+import { qualifiedValue } from './params.js';
 // Les doses sont des repères pour un produit courant ; la notice du produit fait foi.
 
 /** Doses de référence : quantité pour 10 m³ et pour un pas de correction. */
@@ -154,8 +155,8 @@ export function computeAdvice(o) {
       `Seule une dilution le fait baisser : renouveler environ ${pct} % de l'eau${m3} pour revenir vers ${cyaMax} ppm.` +
       (unstab ? ' Votre traitement est au chlore non stabilisé : ce stabilisant vient de produits stabilisés (galets, dichlore) à ne plus utiliser.'
         : ' En attendant, éviter le chlore stabilisé (galets trichlore, dichlore) et préférer un chlore non stabilisé.'));
-  } else if (cya !== null && cya < 20 && !oxygen && !unstab && !winter) {
-    push('info', 'cya', `Stabilisant bas (${fmtN(cya)} ppm)`, "Sans stabilisant, le chlore est détruit en quelques heures par les UV. Sous abri fermé l'effet est limité ; à découvert, viser 30 ppm.");
+  } else if (cya !== null && qualifiedValue(cya, L.cya?.qualifier) < 20 && !oxygen && !unstab && !winter) {
+    push('info', 'cya', `Stabilisant bas (${L.cya?.qualifier === '<' ? '<' : ''}${fmtN(cya)} ppm)`, "Sans stabilisant, le chlore est détruit en quelques heures par les UV. Sous abri fermé l'effet est limité ; à découvert, viser 30 ppm.");
   }
 
   // Phosphates

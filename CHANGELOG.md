@@ -13,6 +13,12 @@ Serveur et page : recoller Code.gs (schéma 14, sauvegarde automatique avant la 
 - Phosphates en ppb ou en mg/L au choix dans la saisie (mg/L × 1000) ; la saisie rapide comprend « phosphates 0,8 mg/L » ; l'IA convertit les mg/L du Scuba3s.
 - Valeurs au-delà de la limite de l'appareil (« <20 » pour le stabilisant, « >300 » pour le TAC…) : bouton « < > » à côté de chaque champ, saisie rapide et import CSV. Elles sont gardées avec leur sens, colorées correctement (« <20 » est vert en chlore non stabilisé, rouge pour des galets) et affichées « <20 » ; elles ne sont pas tracées dans les courbes.
 
+### Corrigé (relecture)
+- « <20 » gardait sa marque partout : écran de résultat après la saisie, calendrier de santé, fiche de saison, alertes, vue d'ensemble des piscines, contexte de l'IA.
+- Le conseil « Stabilisant bas » s'affiche aussi pour « <20 » (chlore stabilisé).
+- Import CSV : une colonne « Phosphates (mg/L) » est convertie en ppb.
+- Version des consignes de l'IA passée à 1.1.0.
+
 ## [1.7.1] – 2026-12-28
 Page seulement : rien à recoller dans Apps Script.
 ### Ajouté

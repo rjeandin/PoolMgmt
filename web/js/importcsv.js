@@ -105,7 +105,9 @@ export function mapRows(table) {
       if (raw === '' || raw === '-') return;
       // « <20 » ou « >120 » (limite de l'appareil) : gardé avec sa marque.
       const m = /^([<>])?\s*(-?\d+(?:[.,]\d+)?)$/.exec(raw);
-      const v = m ? Number(m[2].replace(',', '.')) : NaN;
+      // Phosphates en mg/L (en-tête « Phosphates (mg/L) », Scuba3s) : convertis en ppb.
+      const f = c.param === 'phos' && /mg\s*\/\s*l/i.test(String(c.header)) ? 1000 : 1;
+      const v = m ? Math.round(Number(m[2].replace(',', '.')) * f * 1000) / 1000 : NaN;
       if (!Number.isFinite(v)) bad = `${p.label} : « ${raw} » n'est pas un nombre`;
       else if (v < p.min || v > p.max) bad = `${p.label} : ${raw} hors plage (${p.min} à ${p.max})`;
       else values[c.param] = m[1] ? `${m[1]}${v}` : v;

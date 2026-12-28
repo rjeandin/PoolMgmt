@@ -24,7 +24,7 @@ function poolCard(p, o, last) {
     ${!o ? '' : html`
       <p class="ov-line">${o.worst ? html`<span class="dot ${o.worst}"></span> ${WORST[o.worst]}` : html`<span class="muted">Aucune mesure</span>`}
         ${o.season_state !== 'in_service' ? html` · <span class="pill">${isWinter(o.season_state) ? '❄️' : '🌱'} ${SEASON_STATES[o.season_state].replace(/ \(.*\)$/, '')}</span>` : ''}</p>
-      ${Object.keys(o.values).length ? html`<p class="ov-values">${OV_KEYS.filter(([k]) => o.values[k]).map(([k, label, unit]) => html`<span class="ov-v"><span class="dot ${o.values[k].color || 'none'}"></span>${label} ${fmt(o.values[k].value)}${unit}</span>`)}
+      ${Object.keys(o.values).length ? html`<p class="ov-values">${OV_KEYS.filter(([k]) => o.values[k]).map(([k, label, unit]) => html`<span class="ov-v"><span class="dot ${o.values[k].color || 'none'}"></span>${label} ${fmtQ(o.values[k].value, o.values[k].qualifier)}${unit}</span>`)}
         ${o.last_at ? html`<small class="muted"> · ${age(o.last_at)}</small>` : ''}</p>` : ''}
       ${o.overdue ? html`<p class="ov-late">⚠️ ${o.overdue} tâche(s) en retard</p>` : o.due ? html`<p class="muted small">${o.due} tâche(s) à faire bientôt</p>` : ''}
       ${o.iopool_problem ? html`<p class="muted small">Sonde iopool à vérifier</p>` : ''}`}

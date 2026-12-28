@@ -1,6 +1,6 @@
 import { html, mount, bind, showError } from '../dom.js';
 import { parseNum } from '../volume.js';
-import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL, parseBounded, qualifiedValue } from '../params.js';
+import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL, parseBounded, qualifiedValue, fmtQ } from '../params.js';
 import { photoPicker, bindPhotoPickers } from './photo.js';
 import { dateField, bindDateFields, readDate } from '../datefield.js';
 import { icon, badge } from '../icons.js';
@@ -173,20 +173,20 @@ export async function measureView(el, app, { poolId, mode = '' }) {
       if (state.attachment) measurement.attachment_id = state.attachment;
       try {
         await app.api.call('addMeasurement', { poolId, measurement });
-        resultView(el, app, d, values, poolId);
+        resultView(el, app, d, values, poolId, quals());
       } catch (x) { showError(el, x.message); }
     },
   });
 }
 
 /** Après l'enregistrement : couleurs, conseils recalculés, et le traitement à noter. */
-function resultView(el, app, d, values, poolId) {
+function resultView(el, app, d, values, poolId, qs = {}) {
   const at = new Date().toISOString();
   const bands = bandsFor(d.bands, d.overrides || [], values.cya ?? d.latest?.cya?.value);
   const all = { ...values, ...deriveValues(values) };
   const latest = { ...(d.latest || {}) };
   for (const [k, v] of Object.entries(all)) {
-    if (typeof v === 'number') latest[k] = { value: v, color: classify(v, bands[k]), taken_at: at, source: 'manual' };
+    if (typeof v === 'number') latest[k] = { value: v, color: classify(qualifiedValue(v, qs[k]), bands[k]), taken_at: at, source: 'manual', ...(qs[k] ? { qualifier: qs[k] } : {}) };
   }
   const fresh = Object.fromEntries(Object.entries(latest).filter(([k]) => typeof all[k] === 'number'));
   const st = waterStatus(fresh);
@@ -199,9 +199,9 @@ function resultView(el, app, d, values, poolId) {
       <p class="h-sub">${d.pool.name}</p>
     </section>
     ${shown.length ? html`<section class="card"><div class="tiles">${shown.map((p) => {
-      const c = classify(all[p.key], bands[p.key]);
+      const c = classify(qualifiedValue(all[p.key], qs[p.key]), bands[p.key]);
       return html`<div class="tile"><span class="dot ${c || 'none'}" title="${COLOR_LABEL[c] || 'Informatif'}"></span>
-        <span class="t-label">${p.label}</span><span class="t-value">${fmt(all[p.key])} <small>${p.unit}</small></span></div>`;
+        <span class="t-label">${p.label}</span><span class="t-value">${fmtQ(all[p.key], qs[p.key])} <small>${p.unit}</small></span></div>`;
     })}</div></section>` : ''}
     <section class="card"><h2>${badge('drop')} Conseils</h2>
       ${Object.keys(fresh).length ? '' : html`<p class="muted">D'après les dernières valeurs connues (cette mesure ne contient qu'une photo).</p>`}

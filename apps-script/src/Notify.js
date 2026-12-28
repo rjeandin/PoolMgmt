@@ -208,7 +208,7 @@ function poolConditions(ctx, pool) {
     var p = PARAM_INDEX[k];
     var label = p ? p[1] : k;
     out.push({ type: 'value', key: 'value:' + k + ':' + x.taken_at, level: x.color, once: true,
-      title: label + ' ' + (x.color === 'red' ? 'à corriger' : 'à surveiller') + ' : ' + x.value + (p && p[2] ? ' ' + p[2] : ''),
+      title: label + ' ' + (x.color === 'red' ? 'à corriger' : 'à surveiller') + ' : ' + (x.qualifier || '') + x.value + (p && p[2] ? ' ' + p[2] : ''),
       text: 'Mesuré le ' + frDay(localDay(new Date(x.taken_at), pool.timezone)) + '. Les conseils et les doses sont sur l\'accueil de la piscine.' });
   });
   if (!winter) {

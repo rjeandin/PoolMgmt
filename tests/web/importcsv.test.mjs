@@ -43,3 +43,10 @@ test('rows without a time on the same day get distinct minutes; zoned impossible
   assert.equal(new Date(t.rows[1].taken_at) - new Date(t.rows[0].taken_at), 60000);
   assert.equal(t.errors.length, 1);
 });
+
+test('Scuba3s : colonne « Phosphates (mg/L) » convertie en ppb, « <20 » gardé', async () => {
+  const t = parseCsv('Date;Phosphates (mg/L);Stabilisant\n10/06/2026 09:00;0,8;<20');
+  const r = mapRows(t);
+  assert.equal(r.rows[0].values.phos, 800);
+  assert.equal(r.rows[0].values.cya, '<20');
+});

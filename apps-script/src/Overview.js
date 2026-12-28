@@ -20,7 +20,7 @@ function poolsOverview(ctx) {
     var tasks = poolTasks(ctx, pool);
     var io = iopoolView(ctx, pool);
     var pick = {};
-    ['ph', 'fc', 'temp', 'orp'].forEach(function (k) { if (dash.latest[k]) pick[k] = { value: dash.latest[k].value, color: dash.latest[k].color || null }; });
+    ['ph', 'fc', 'temp', 'orp'].forEach(function (k) { if (dash.latest[k]) pick[k] = { value: dash.latest[k].value, color: dash.latest[k].color || null, qualifier: dash.latest[k].qualifier || '' }; });
     return {
       id: pool.id, name: pool.name, role: mine.role, volume_m3: pool.volume_m3, season_state: pool.season_state || 'in_service',
       photo_id: pool.photo_id || '', worst: worst, reds: counts.red, oranges: counts.orange, last_at: lastAt, values: pick,

@@ -342,7 +342,7 @@ function aiExpert(ctx, poolId, payload) {
       return { nom: x.name, marque: x.brand, categorie: x.category, forme: x.form, concentration: x.concentration, dose: x.ref_dose };
     }),
     plages_cibles: details.bands, dernieres_valeurs: details.latest,
-    mesures_30j: journal.measurements.slice(-60).map(function (m) { return { le: m.taken_at, source: m.source, valeurs: m.values, note: m.note }; }),
+    mesures_30j: journal.measurements.slice(-60).map(function (m) { return { le: m.taken_at, source: m.source, valeurs: m.values, hors_limite_appareil: m.qualifiers || {}, note: m.note }; }),
     traitements_30j: journal.treatments.slice(-60).map(function (t) { return { le: t.done_at, produit: t.product_name, quantite: t.quantity, unite: t.unit, motif: t.reason, j1: t.obs_d1, j2: t.obs_d2 }; }),
     entretien_30j: journal.maintenance.slice(-60).map(function (m) { return { le: m.done_at, type: m.type, note: m.note }; }),
     meteo_prevue: days, conseils_automatiques: advice,

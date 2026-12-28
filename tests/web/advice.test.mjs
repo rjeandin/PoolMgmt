@@ -120,3 +120,9 @@ test('v1.2: pH− dose follows the effect observed on this pool, bounded, after 
   const few = computeAdvice({ ...base, latest, effects: { ph_minus_liquid: { n: 2, per10m3: 130 } } }).find((x) => x.param === 'ph');
   assert.equal(few.dose.quantity, plain.dose.quantity);
 });
+
+test('« <20 » de stabilisant en chlore stabilisé : conseil « stabilisant bas »', async () => {
+  const { computeAdvice } = await import('../../web/js/advice.js');
+  const a = computeAdvice({ latest: { cya: { value: 20, qualifier: '<', color: 'orange' } }, bands: { cya: { g: [20, 50], o: [10, 75] } }, regime: 'chlorine_tablets', volume: 48, products: [], days: null, season: 'in_service' });
+  assert.ok(a.some((x) => /Stabilisant bas \(<20/.test(x.title)));
+});
