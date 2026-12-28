@@ -19,13 +19,15 @@ var PROMPT_EXPERT = [
 ].join('\n');
 
 var PROMPT_IMAGE = [
-  "Tu lis la capture d'écran ou la photo d'une analyse d'eau de piscine (analyseur SpinTouch / WaterLink, application iopool, bandelette, autre appareil).",
+  "Tu lis la capture d'écran ou la photo d'une analyse d'eau de piscine (analyseur SpinTouch / WaterLink, photomètre Lovibond Scuba3s ou son application PoolAssistant, application iopool, bandelette, autre appareil).",
   "Relève uniquement les valeurs réellement lisibles ; n'invente rien. Si une valeur est illisible ou ambiguë, mets son nom dans « unreadable ».",
   "Convertis dans ces unités : pH (sans unité), chlore libre fc, chlore total tc, brome br, cuivre cu, fer fe en mg/L (1 ppm = 1 mg/L) ; " +
     "stabilisant cya, TAC ta, dureté calcique ch, dureté totale th en ppm (mg/L CaCO3) ; phosphates phos en ppb (µg/L : 1 ppm = 1000 ppb) ; " +
     "redox orp en mV ; sel salt en g/L (1000 ppm = 1 g/L) ; température temp en °C ; oxygène actif ao en mg/L.",
+  "Attention : le Scuba3s affiche les phosphates (PO4) en mg/L : multiplie par 1000 pour des ppb (0,8 mg/L = 800 ppb). Sa dureté « CaH » est la dureté calcique ch.",
+  "Une valeur affichée sous ou au-dessus de la limite de l'appareil (« <20 », « LO », « >120 », « HI ») : mets la limite dans « value » et « < » ou « > » dans « bound » ; sinon « bound » vaut \"\".",
   "Le chlore combiné et l'indice de Langelier sont calculés par l'application : ne les renvoie pas.",
-  "« source » : spintouch, iopool, strip, other. « taken_at » : date et heure visibles sur l'image au format AAAA-MM-JJTHH:MM, sinon null.",
+  "« source » : spintouch, scuba3s, iopool, strip, other. « taken_at » : date et heure visibles sur l'image au format AAAA-MM-JJTHH:MM, sinon null.",
   "Réponds uniquement avec le JSON demandé.",
 ].join('\n');
 

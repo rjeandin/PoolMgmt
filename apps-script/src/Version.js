@@ -1,6 +1,6 @@
-var APP_VERSION = '1.7.1';
+var APP_VERSION = '1.8.0';
 // Version de la structure du classeur (voir Schema.js).
-var SCHEMA_VERSION = 13;
+var SCHEMA_VERSION = 14;
 
 /** Compatibilité page ↔ serveur : même majeure et même mineure (les deux sont publiés ensemble ; une page plus récente appellerait des actions inconnues). */
 function isCompatible(clientVersion, serverVersion) {

@@ -54,14 +54,21 @@ function findProduct(text, unit, products) {
 }
 
 /**
- * @returns {{ values: Object<string, number>, treatments: [{product_id, product_name, quantity, unit, text}], unknown: string[] }}
+ * @returns {{ values: Object<string, number>, qualifiers: Object<string, '<'|'>'>, treatments: [{product_id, product_name, quantity, unit, text}], unknown: string[] }}
  */
 export function parseQuick(text, products) {
   let s = ` ${norm(text)} `;
-  const out = { values: {}, treatments: [], unknown: [] };
+  const out = { values: {}, qualifiers: {}, treatments: [], unknown: [] };
   if (!s.trim()) return out;
   const blank = (from, len) => { s = s.slice(0, from) + ' '.repeat(len) + s.slice(from + len); };
   const N = '(\\d+(?:[.,]\\d+)?)';
+  // 0. Phosphates en mg/L (Scuba3s) : convertis en ppb (× 1000).
+  for (const m of [...s.matchAll(new RegExp(`(^|[^a-z0-9+-])(phosphates?|phos)\\s*[=:]?\\s*([<>])?\\s*${N}\\s*mg\\s*/?\\s*l(?![a-z])`, 'g'))]) {
+    const v = Math.round(num(m[4]) * 1000 * 1000) / 1000;
+    if (v > PARAM.phos.max) out.unknown.push(`Phosphates ${m[4]} mg/L : hors plage`);
+    else { out.values.phos = v; if (m[3]) out.qualifiers.phos = m[3]; }
+    blank(m.index + m[1].length, m[0].length - m[1].length);
+  }
   // 1. Traitements : quantité + unité + produit.
   const unitRe = Object.keys(UNITS).sort((a, b) => b.length - a.length).map(esc).join('|');
   const tre = new RegExp(`(\\+\\s*)?${N}\\s*(${unitRe})(?![a-z])\\s*(?:de\\s+|d')?([^,;+0-9]*?)(?=$|[,;+]|\\s+et\\s|\\s+\\d)`, 'g');
@@ -84,14 +91,15 @@ export function parseQuick(text, products) {
   }
   // 3. Valeurs : mot-clé puis nombre.
   const kw = VALUE_WORDS.map(([w]) => esc(w)).join('|');
-  const vre = new RegExp(`(^|[^a-z0-9+-])(${kw})\\s*[=:]?\\s*${N}`, 'g');
+  // « stabilisant <20 » : valeur sous la limite de l'appareil, gardée avec sa marque.
+  const vre = new RegExp(`(^|[^a-z0-9+-])(${kw})\\s*[=:]?\\s*([<>])?\\s*${N}`, 'g');
   for (const m of [...s.matchAll(vre)]) {
     const key = VALUE_WORDS.find(([w]) => w === m[2])[1];
-    const v = num(m[3]);
+    const v = num(m[4]);
     const p = key && PARAM[key];
     if (!p) out.unknown.push(`« ${m[2]} » est calculé : non saisi`);
     else if (v < p.min || v > p.max) out.unknown.push(`${p.label} ${String(v).replace('.', ',')} : hors plage (${p.min} à ${p.max})`);
-    else out.values[key] = v;
+    else { out.values[key] = v; if (m[3]) out.qualifiers[key] = m[3]; else delete out.qualifiers[key]; }
     blank(m.index + m[1].length, m[0].length - m[1].length);
   }
   // 4. Ce qui reste : mots non compris.

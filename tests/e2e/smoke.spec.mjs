@@ -1117,3 +1117,21 @@ test('(ap) v1.7: link ?go=measure opens the measure form; app notifications sect
   await o.page.getByText('Appareil retiré.').waitFor();
   await o.page.close();
 });
+
+test('(aq) Scuba3s : bouton « < > », phosphates en mg/L, source Lovibond', async () => {
+  const { page, calls } = await open(dashApi('user', (req) => (req.action === 'addMeasurement' ? okData({ id: 'm1' }) : null)));
+  await add(page, 'Mesure');
+  await page.getByText('Plus de paramètres').click();
+  await page.getByLabel('Stabilisant (CYA)').fill('20');
+  await page.locator('button.qual[data-k="cya"]').click();
+  assert.equal(await page.getByLabel('Stabilisant (CYA)').inputValue(), '<20');
+  await page.getByLabel('Phosphates', { exact: true }).fill('0,8');
+  await page.getByLabel('Unité : ppb ou mg/L').selectOption('mgl');
+  await page.getByLabel('Source').selectOption({ label: 'Lovibond Scuba3s' });
+  await page.getByRole('button', { name: 'Enregistrer la mesure' }).click();
+  for (let i = 0; i < 30 && !calls.some((c) => c.action === 'addMeasurement'); i++) await page.waitForTimeout(100);
+  const m = calls.find((c) => c.action === 'addMeasurement').payload.measurement;
+  assert.equal(m.source, 'scuba3s');
+  assert.deepEqual(m.values, { cya: '<20', phos: 800 });
+  await page.close();
+});

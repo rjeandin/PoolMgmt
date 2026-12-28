@@ -6,6 +6,13 @@ Préfixes : `[web]` page, `[server]` Apps Script, `[schema]` structure des donn�
 
 ## [Unreleased]
 
+## [1.8.0] – 2026-12-28
+Serveur et page : recoller Code.gs (schéma 14, sauvegarde automatique avant la mise à jour du classeur).
+### Ajouté
+- Source de mesure « Lovibond Scuba3s » (saisie, import, lecture de photo par l'IA) ; une mesure Scuba3s fait avancer la tâche « analyse complète », comme le SpinTouch.
+- Phosphates en ppb ou en mg/L au choix dans la saisie (mg/L × 1000) ; la saisie rapide comprend « phosphates 0,8 mg/L » ; l'IA convertit les mg/L du Scuba3s.
+- Valeurs au-delà de la limite de l'appareil (« <20 » pour le stabilisant, « >300 » pour le TAC…) : bouton « < > » à côté de chaque champ, saisie rapide et import CSV. Elles sont gardées avec leur sens, colorées correctement (« <20 » est vert en chlore non stabilisé, rouge pour des galets) et affichées « <20 » ; elles ne sont pas tracées dans les courbes.
+
 ## [1.7.1] – 2026-12-28
 Page seulement : rien à recoller dans Apps Script.
 ### Ajouté

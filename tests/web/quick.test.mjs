@@ -37,10 +37,22 @@ test('temperature written as 26° alone; chlore total; out-of-range and unknown 
 
 test('a product named without quantity is not a treatment; empty text gives nothing', () => {
   assert.deepEqual(parseQuick('floculant', products).treatments, []);
-  assert.deepEqual(parseQuick('', products), { values: {}, treatments: [], unknown: [] });
+  assert.deepEqual(parseQuick('', products), { values: {}, qualifiers: {}, treatments: [], unknown: [] });
 });
 
 test('a short product word does not match a longer product name by containment', () => {
   const r = parseQuick('1 L ph 7,3', [{ id: 'p1', name: 'pH moins liquide', category: 'ph_minus', form: 'liquid' }]);
   assert.equal(r.values.ph, 7.3);
+});
+
+test('Scuba3s : phosphates en mg/L convertis en ppb, « <20 » gardé avec sa marque', () => {
+  const r = parseQuick('pH 7,3, stabilisant <20, phosphates 0,8 mg/L, tac >300', products);
+  assert.equal(r.values.phos, 800);
+  assert.equal(r.values.cya, 20);
+  assert.equal(r.qualifiers.cya, '<');
+  assert.equal(r.qualifiers.ta, '>');
+  assert.equal(r.qualifiers.ph, undefined);
+  assert.equal(r.qualifiers.phos, undefined);
+  assert.deepEqual(r.unknown, []);
+  assert.equal(parseQuick('phosphates 800', products).values.phos, 800);
 });

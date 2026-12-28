@@ -103,10 +103,12 @@ export function mapRows(table) {
       if (!p || p.group === 'calc' || bad) return;
       const raw = String(cells[i] ?? '').trim();
       if (raw === '' || raw === '-') return;
-      const v = /^-?\d+([.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
+      // « <20 » ou « >120 » (limite de l'appareil) : gardé avec sa marque.
+      const m = /^([<>])?\s*(-?\d+(?:[.,]\d+)?)$/.exec(raw);
+      const v = m ? Number(m[2].replace(',', '.')) : NaN;
       if (!Number.isFinite(v)) bad = `${p.label} : « ${raw} » n'est pas un nombre`;
       else if (v < p.min || v > p.max) bad = `${p.label} : ${raw} hors plage (${p.min} à ${p.max})`;
-      else values[c.param] = v;
+      else values[c.param] = m[1] ? `${m[1]}${v}` : v;
     });
     if (bad) { errors.push({ line, message: bad }); return; }
     if (!Object.keys(values).length) return;

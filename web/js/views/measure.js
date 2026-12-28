@@ -1,6 +1,6 @@
 import { html, mount, bind, showError } from '../dom.js';
 import { parseNum } from '../volume.js';
-import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL } from '../params.js';
+import { PARAMS, PARAM, SOURCES, bandsFor, classify, deriveValues, fmt, COLOR_LABEL, parseBounded, qualifiedValue } from '../params.js';
 import { photoPicker, bindPhotoPickers } from './photo.js';
 import { dateField, bindDateFields, readDate } from '../datefield.js';
 import { icon, badge } from '../icons.js';
@@ -8,10 +8,16 @@ import { waterStatus } from '../status.js';
 import { computeAdvice } from '../advice.js';
 
 
+// Phosphates : le SpinTouch donne des ppb, le Scuba3s des mg/L (× 1000).
+const unitOf = (p) => (p.key === 'phos'
+  ? html`<select id="m-phos-unit" class="unit-select" aria-label="Unité : ppb ou mg/L" data-on="change:value"><option value="ppb">ppb</option><option value="mgl">mg/L</option></select>`
+  : html`<span class="unit">${p.unit}</span>`);
+// Bouton « < > » : valeur sous ou au-dessus de la limite de l'appareil (ex. stabilisant « <20 » au Scuba3s).
 const field = (p) => html`<div class="mfield">
   <label for="m-${p.key}">${p.label}</label>
   <div class="minput"><input id="m-${p.key}" inputmode="decimal" autocomplete="off" data-param="${p.key}" data-on="input:value">
-    <span class="unit">${p.unit}</span><span class="dot none" id="dot-${p.key}"></span></div>
+    ${p.key === 'temp' ? '' : html`<button type="button" class="qual" aria-label="Moins de ou plus de la limite de l'appareil" title="Moins de / plus de la limite de l'appareil" data-on="click:qual" data-k="${p.key}">&lt;&gt;</button>`}
+    ${unitOf(p)}<span class="dot none" id="dot-${p.key}"></span></div>
 </div>`;
 
 // Nuancier type d'une bandelette 6 en 1 : [paramètre, libellé, [[valeur, couleur]…]].
@@ -64,20 +70,29 @@ export async function measureView(el, app, { poolId, mode = '' }) {
       <div class="row" style="justify-content:center;margin-top:.6rem"><button type="button" class="ghost" data-on="click:cancel">Annuler</button></div>
     </form>`);
 
+  const phosFactor = () => (el.querySelector('#m-phos-unit')?.value === 'mgl' ? 1000 : 1);
+  // Lecture d'un champ : nombre (converti en ppb pour les phosphates) et marque « < / > ».
+  const readField = (n) => {
+    const b = parseBounded(n.value, parseNum);
+    if (Number.isFinite(b.n) && n.dataset.param === 'phos') b.n = Math.round(b.n * phosFactor() * 1000) / 1000;
+    return b;
+  };
   const read = () => {
     const v = {};
     el.querySelectorAll('[data-param]').forEach((n) => {
-      const x = parseNum(n.value);
-      if (n.value.trim() !== '' && Number.isFinite(x)) v[n.dataset.param] = x;
+      const b = readField(n);
+      if (n.value.trim() !== '' && Number.isFinite(b.n)) v[n.dataset.param] = b.n;
     });
     return v;
   };
+  const quals = () => Object.fromEntries([...el.querySelectorAll('[data-param]')].map((n) => [n.dataset.param, readField(n).q]).filter(([, q]) => q));
   const paint = () => {
     const v = read();
     const bands = bandsFor(d.bands, d.overrides || [], v.cya ?? d.latest?.cya?.value);
     el.querySelectorAll('[data-param]').forEach((n) => {
       const k = n.dataset.param;
-      const c = n.value.trim() === '' ? null : (Number.isFinite(parseNum(n.value)) ? classify(parseNum(n.value), bands[k]) : 'red');
+      const b = readField(n);
+      const c = n.value.trim() === '' ? null : (Number.isFinite(b.n) ? classify(qualifiedValue(b.n, b.q), bands[k]) : 'red');
       const dot = el.querySelector(`#dot-${k}`);
       dot.className = `dot ${c || 'none'}`;
       dot.title = COLOR_LABEL[c] || '';
@@ -106,6 +121,7 @@ export async function measureView(el, app, { poolId, mode = '' }) {
         const n = el.querySelector(`#m-${k}`);
         if (!n) return;
         n.value = String(r.values[k]).replace('.', ',');
+        if (k === 'phos' && el.querySelector('#m-phos-unit')) el.querySelector('#m-phos-unit').value = 'ppb';
         n.classList.add('ai-filled');
         if (n.closest('details')) n.closest('details').open = true;
       });
@@ -125,6 +141,14 @@ export async function measureView(el, app, { poolId, mode = '' }) {
   if (strip && SOURCES.strip) el.querySelector('#m-source').value = 'strip';
   bind(el, {
     value: paint,
+    // « < > » : ajoute « < », puis « > », puis retire la marque.
+    qual: (e, n) => {
+      const inp = el.querySelector(`#m-${n.dataset.k}`);
+      const b = /^\s*([<>])?\s*(.*)$/.exec(inp.value);
+      inp.value = (b[1] === '<' ? '>' : b[1] === '>' ? '' : '<') + b[2];
+      inp.focus();
+      paint();
+    },
     chip(ev, b) {
       const input = el.querySelector(`#m-${b.dataset.k}`);
       if (!input) return;
@@ -135,13 +159,16 @@ export async function measureView(el, app, { poolId, mode = '' }) {
     cancel: () => app.go('pool', { poolId }),
     async save() {
       const values = read();
-      const bad = [...el.querySelectorAll('[data-param]')].find((n) => n.value.trim() !== '' && !Number.isFinite(parseNum(n.value)));
+      const bad = [...el.querySelectorAll('[data-param]')].find((n) => n.value.trim() !== '' && !Number.isFinite(readField(n).n));
       if (bad) return showError(el, `${PARAM[bad.dataset.param].label} : nombre attendu`);
       const aspect = el.querySelector('#m-aspect').value.trim();
       if (aspect) values.aspect = aspect;
       if (!Object.keys(values).length && !state.attachment) return showError(el, 'Saisissez au moins une valeur ou joignez une photo');
       const takenAt = readDate(el, 'm-at');
-      const measurement = { source: el.querySelector('#m-source').value, values, note: el.querySelector('#m-note').value.trim() };
+      // Valeurs « <20 » envoyées avec leur marque ; le serveur la garde.
+      const sent = { ...values };
+      for (const [k, q] of Object.entries(quals())) if (typeof sent[k] === 'number') sent[k] = `${q}${sent[k]}`;
+      const measurement = { source: el.querySelector('#m-source').value, values: sent, note: el.querySelector('#m-note').value.trim() };
       if (takenAt) measurement.taken_at = takenAt;
       if (state.attachment) measurement.attachment_id = state.attachment;
       try {

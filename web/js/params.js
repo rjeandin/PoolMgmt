@@ -24,7 +24,7 @@ export const PARAMS = [
 ];
 export const PARAM = Object.fromEntries(PARAMS.map((p) => [p.key, p]));
 
-export const SOURCES = { manual: 'Saisie manuelle', spintouch: 'SpinTouch', iopool: 'iopool', strip: 'Bandelette', photo: 'Photo', other: 'Autre analyseur' };
+export const SOURCES = { manual: 'Saisie manuelle', spintouch: 'SpinTouch', scuba3s: 'Lovibond Scuba3s', iopool: 'iopool', strip: 'Bandelette', photo: 'Photo', other: 'Autre analyseur' };
 
 export const DEFAULT_BANDS = {
   ph: { g: [7.0, 7.4], o: [6.8, 7.6] },
@@ -83,6 +83,17 @@ export function bandsFor(serverBands, overrides, cya) {
   if (b.fc && !overrides.includes('fc') && typeof cya === 'number') b.fc = fcBands(cya);
   return b;
 }
+
+/** « <20 » ou « >120 » (valeur au-delà de la limite de l'appareil) : { q: '<' | '>' | '', n: nombre ou NaN }. */
+export function parseBounded(str, parse = (x) => Number(String(x).replace(',', '.'))) {
+  const m = /^\s*([<>])\s*(.*)$/.exec(String(str ?? ''));
+  const rest = m ? m[2] : String(str ?? '');
+  return { q: m ? m[1] : '', n: rest.trim() === '' ? NaN : parse(rest) };
+}
+/** Valeur utilisée pour la couleur : juste sous la limite pour « <20 », juste au-dessus pour « >120 ». */
+export const qualifiedValue = (v, q) => (q === '<' ? v - 1e-6 : q === '>' ? v + 1e-6 : v);
+/** Affichage avec la marque : « <20 », « 7,3 ». */
+export const fmtQ = (v, q) => (q === '<' || q === '>' ? q : '') + fmt(v);
 
 export const fmt = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? ''));
 export const COLOR_LABEL = { green: 'Correct', orange: 'À surveiller', red: 'À corriger' };

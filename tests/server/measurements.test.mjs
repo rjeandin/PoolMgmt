@@ -150,3 +150,40 @@ test('a resent entry with the same request_id is recorded once', async () => {
   assert.equal(JSON.stringify(r2.data), JSON.stringify(r1.data));
   assert.equal(w.g.listMeasurements(owner, p.id, {}).length, 1);
 });
+
+test('Scuba3s : source reconnue, « <20 » gardé avec son sens, couleur selon le régime, analyse complète', () => {
+  const w = setup();
+  w.g.setEquipment(w.owner, w.p.id, 'treatment', { subtype: 'chlorine_liquid', details: {} });
+  const m = w.g.addMeasurement(w.u, w.p.id, { source: 'scuba3s', values: { cya: '<20', ph: '7,3', ta: '>300' } });
+  assert.equal(m.values.cya, 20);
+  assert.equal(JSON.stringify(m.qualifiers), JSON.stringify({ cya: '<', ta: '>' }));
+  assert.equal(m.values._q, undefined);
+  let d = w.g.getPoolDetails(w.u, w.p.id);
+  assert.equal(d.latest.cya.qualifier, '<');
+  assert.equal(d.latest.cya.color, 'green'); // non stabilisé : 0 à 20 visés
+  assert.equal(d.latest.ph.qualifier, undefined);
+  // Régime galets (30 à 50 visés) : « moins de 20 » est trop bas.
+  w.g.setEquipment(w.owner, w.p.id, 'treatment', { subtype: 'chlorine_tablets', details: {} });
+  d = w.g.getPoolDetails(w.u, w.p.id);
+  assert.equal(d.latest.cya.color, 'red');
+  const list = w.g.listMeasurements(w.u, w.p.id, {});
+  assert.equal(JSON.stringify(list[0].qualifiers), JSON.stringify({ cya: '<', ta: '>' }));
+  // Suppression : la dernière valeur repart d'une mesure précise, sans marque.
+  w.g.addMeasurement(w.u, w.p.id, { source: 'manual', values: { cya: 40 }, taken_at: '2026-06-14T10:00:00Z' });
+  w.g.deleteEntry(w.u, w.p.id, 'measurements', m.id, m.taken_at);
+  d = w.g.getPoolDetails(w.u, w.p.id);
+  assert.equal(d.latest.cya.value, 40);
+  assert.equal(d.latest.cya.qualifier, undefined);
+  assert.throws(() => w.g.addMeasurement(w.u, w.p.id, { source: 'manual', values: { cya: '<<20' } }), codeIs('VALIDATION'));
+  assert.throws(() => w.g.addMeasurement(w.u, w.p.id, { source: 'manual', values: { cya: '<9999' } }), codeIs('VALIDATION'));
+});
+
+test('import CSV : « <20 » accepté, marque jamais prise pour un paramètre', () => {
+  const w = setup();
+  const r = w.g.importMeasurements(w.owner, w.p.id, { source: 'scuba3s', rows: [{ line: 2, taken_at: '2026-06-10T09:00:00Z', values: { cya: '<20', ph: 7.2 } }] });
+  assert.equal(r.imported, 1);
+  const d = w.g.getPoolDetails(w.u, w.p.id);
+  assert.equal(d.latest.cya.qualifier, '<');
+  assert.equal(d.latest._q, undefined);
+  assert.equal(w.store.select('latest_values').filter((x) => x.param === '_q').length, 0);
+});

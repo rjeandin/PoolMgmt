@@ -33,7 +33,7 @@ export async function quickView(el, app, { poolId }) {
     parsed = parseQuick(txt, d.products);
     const vals = Object.entries(parsed.values);
     mount(el.querySelector('#q-preview'), vals.length || parsed.treatments.length || parsed.unknown.length ? html`<div class="quick-preview">
-      ${vals.length ? html`<p><strong>Mesure :</strong> ${vals.map(([k, v], i) => html`${i ? ' · ' : ''}${PARAM[k].label} ${fr(v)}${PARAM[k].unit ? ' ' + PARAM[k].unit : ''}`)}</p>` : ''}
+      ${vals.length ? html`<p><strong>Mesure :</strong> ${vals.map(([k, v], i) => html`${i ? ' · ' : ''}${PARAM[k].label} ${parsed.qualifiers?.[k] || ''}${fr(v)}${PARAM[k].unit ? ' ' + PARAM[k].unit : ''}`)}</p>` : ''}
       ${parsed.treatments.length ? html`<p><strong>Traitement${parsed.treatments.length > 1 ? 's' : ''} :</strong> ${parsed.treatments.map((t, i) => html`${i ? ' · ' : ''}${fr(t.quantity)} ${t.unit} de ${t.product_name}`)}</p>` : ''}
       ${parsed.unknown.length ? html`<ul class="warn-list">${parsed.unknown.map((u) => html`<li>${u}</li>`)}</ul>` : ''}
     </div>` : html``);
@@ -43,7 +43,8 @@ export async function quickView(el, app, { poolId }) {
     const at = readDate(el, 'q-at');
     try {
       if (!measured && Object.keys(parsed.values).length) {
-        const measurement = { source: 'manual', values: parsed.values, note: el.querySelector('#q-text').value.trim().slice(0, 500) };
+        const sent = Object.fromEntries(Object.entries(parsed.values).map(([k, v]) => [k, parsed.qualifiers?.[k] ? `${parsed.qualifiers[k]}${v}` : v]));
+        const measurement = { source: 'manual', values: sent, note: el.querySelector('#q-text').value.trim().slice(0, 500) };
         if (at) measurement.taken_at = at;
         await app.api.call('addMeasurement', { poolId, measurement });
         measured = true;

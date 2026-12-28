@@ -14,7 +14,7 @@ var AI_DEFAULTS = {
 };
 var AI_KEY_NAMES = { gemini: 'GEMINI_API_KEY', claude: 'ANTHROPIC_API_KEY' };
 var AI_LOOKUP_KINDS = ['product', 'robot', 'heat_pump', 'ph_regulation', 'treatment', 'cover'];
-var AI_IMAGE_SOURCES = ['spintouch', 'iopool', 'strip', 'other'];
+var AI_IMAGE_SOURCES = ['spintouch', 'scuba3s', 'iopool', 'strip', 'other'];
 
 function aiSettings(ctx) {
   var raw = ctx.secrets.get('AI_SETTINGS');
@@ -282,7 +282,7 @@ function aiImageSchema() {
     source: { type: 'string', enum: AI_IMAGE_SOURCES },
     taken_at: { type: ['string', 'null'] },
     values: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['param', 'value'],
-      properties: { param: { type: 'string', enum: aiReadable() }, value: { type: 'number' } } } },
+      properties: { param: { type: 'string', enum: aiReadable() }, value: { type: 'number' }, bound: { type: 'string' } } } },
     unreadable: { type: 'array', items: { type: 'string' } },
     note: { type: 'string' },
   },
@@ -297,7 +297,7 @@ function aiReadImage(ctx, poolId, attachmentId) {
   var r = aiCall(ctx, poolId, 'image', {
     system: PROMPT_IMAGE, image: { mime: a.mime, base64: img.base64 }, schema: aiImageSchema(), effort: 'low',
     text: 'Relève les valeurs de cette analyse. Réponds avec un JSON de la forme ' +
-      '{"source": "spintouch|iopool|strip|other", "taken_at": "AAAA-MM-JJTHH:MM" ou null, "values": [{"param": "ph", "value": 7.4}], "unreadable": [], "note": ""}. ' +
+      '{"source": "spintouch|scuba3s|iopool|strip|other", "taken_at": "AAAA-MM-JJTHH:MM" ou null, "values": [{"param": "ph", "value": 7.4, "bound": ""}], "unreadable": [], "note": ""}. ' +
       'Paramètres possibles : ' + aiReadable().join(', ') + '.',
   });
   var j = aiJson(r.text);
@@ -306,7 +306,8 @@ function aiReadImage(ctx, poolId, attachmentId) {
   (Array.isArray(j.values) ? j.values : []).forEach(function (v) {
     var p = v && PARAM_INDEX[v.param];
     if (!p || aiReadable().indexOf(v.param) < 0) return;
-    if (typeof v.value === 'number' && isFinite(v.value) && v.value >= p[3] && v.value <= p[4]) values[v.param] = v.value;
+    // « <20 » ou « >120 » : renvoyé tel quel à la page, qui le met dans le champ.
+    if (typeof v.value === 'number' && isFinite(v.value) && v.value >= p[3] && v.value <= p[4]) values[v.param] = (v.bound === '<' || v.bound === '>') ? v.bound + v.value : v.value;
     else unreadable.push(p[1]);
   });
   var takenAt = null;

@@ -1,7 +1,7 @@
 import { measurementsCsv, downloadCsv, safeName } from '../csv.js';
 import { badge } from '../icons.js';
 import { html, mount, bind, showError } from '../dom.js';
-import { PARAMS, PARAM, SOURCES, classify, fmt } from '../params.js';
+import { PARAMS, PARAM, SOURCES, classify, fmt, qualifiedValue, fmtQ } from '../params.js';
 import { lineChart } from '../chart.js';
 import { loadImages } from './photo.js';
 import { journalView } from './journal.js';
@@ -68,7 +68,7 @@ async function measuresPanel(el, app, { poolId, days = 30, param = '' }) {
   // Fin de période laissée au serveur (son horloge) : une mesure tout juste ajoutée apparaît toujours.
   const rows = await app.api.call('listMeasurements', { poolId, from: from.toISOString() });
   const present = PARAMS.filter((p) => rows.some((r) => typeof r.values[p.key] === 'number'));
-  const series = (k) => rows.filter((r) => typeof r.values[k] === 'number').map((r) => ({ t: new Date(r.taken_at), v: r.values[k] }));
+  const series = (k) => rows.filter((r) => typeof r.values[k] === 'number' && !r.qualifiers?.[k]).map((r) => ({ t: new Date(r.taken_at), v: r.values[k] }));
   const charts = param ? [param] : ['ph', d.regime === 'active_oxygen_liquid' ? 'ao' : 'fc'];
   const me = app.state.me;
   const canDelete = (r) => d.role === 'admin' || (d.role === 'user' && r.created_by === me.email && Date.now() - new Date(r.created_at).getTime() < 86400000);
@@ -92,7 +92,8 @@ async function measuresPanel(el, app, { poolId, days = 30, param = '' }) {
             ${r.attachment_id ? html`<br><button class="secondary small" data-on="click:photo" data-att="${r.attachment_id}" aria-expanded="false">📷 Photo</button><div class="photo-slot"></div>` : ''}</td>
           ${present.map((p) => {
             const v = r.values[p.key];
-            return html`<td class="${typeof v === 'number' ? classify(v, d.bands[p.key]) || '' : ''}">${typeof v === 'number' ? fmt(v) : ''}</td>`;
+            const q = r.qualifiers?.[p.key] || '';
+            return html`<td class="${typeof v === 'number' ? classify(qualifiedValue(v, q), d.bands[p.key]) || '' : ''}">${typeof v === 'number' ? fmtQ(v, q) : ''}</td>`;
           })}
           <td>${SOURCES[r.source] || r.source}</td>
           <td>${canDelete(r) ? html`<button class="danger small" aria-label="Supprimer la mesure du ${when(r.taken_at)}" data-on="click:del" data-id="${r.id}" data-at="${r.taken_at}">✕</button>` : ''}</td>

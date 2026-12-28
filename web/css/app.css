@@ -261,6 +261,8 @@ button.back { background: none; color: var(--link); padding: 0; min-height: 2.2r
 .minput input { flex: 1; }
 .main-params .minput input { font-size: 1.35rem; font-weight: 700; min-height: 3.2rem; }
 .unit { min-width: 2.6rem; color: var(--muted); font-size: .9rem; }
+.unit-select { width: auto; min-width: 4.4rem; font-size: .9rem; padding: .35rem .4rem; }
+.qual { flex: none; min-width: 2.4rem; min-height: 2.4rem; padding: 0 .4rem; border-radius: 8px; background: var(--soft); color: var(--soft-text); font-weight: 700; font-size: .85rem; border: 0; }
 .ai-filled { background: #fff8d6 !important; color: #14262f !important; outline: 2px solid #e8c547; }
 .shortcuts { margin: .35rem 0 .2rem; }
 .sticky-save { position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + .5rem); z-index: 5; }

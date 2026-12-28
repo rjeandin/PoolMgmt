@@ -1,7 +1,7 @@
 import { html, mount, bind, formData, showError } from '../dom.js';
 import { loadImages } from './photo.js';
 import { smartCards } from './smart.js';
-import { PARAMS, SOURCES, COLOR_LABEL, fmt, age } from '../params.js';
+import { PARAMS, SOURCES, COLOR_LABEL, fmt, age, fmtQ } from '../params.js';
 import { TASK_STATUS, SEASON_STATES, isWinter, frDay } from '../labels.js';
 import { seasonCard, showSeasonCard, iopoolLine } from './season.js';
 import { homeLayout, loadPrefs, arrangeHome } from '../homelayout.js';
@@ -127,7 +127,7 @@ export async function poolHomeView(el, app, { poolId }) {
     const g0 = gaugePos(band?.g?.[0] ?? null, band), g1 = gaugePos(band?.g?.[1] ?? null, band);
     return html`<div class="tile"><span class="dot ${l.color || 'none'}" title="${COLOR_LABEL[l.color] || 'Informatif'}"></span>
       <span class="t-label"><span class="t-ic">${icon(PARAM_ICON[x.key] || 'drop', 16)}</span>${x.label}</span>
-      <span class="t-value">${fmt(l.value)} <small>${x.unit}</small> <span class="trend" data-trend="${x.key}"></span></span>
+      <span class="t-value">${fmtQ(l.value, l.qualifier)} <small>${x.unit}</small> <span class="trend" data-trend="${x.key}"></span></span>
       ${pos === null ? '' : html`<span class="gauge" style="--g0:${g0 ?? 0}%;--g1:${g1 ?? 100}%" aria-hidden="true"><i style="left:${pos}%"></i></span>`}
       <span class="spark" data-spark="${x.key}" aria-hidden="true"></span>
       <small class="muted">${age(l.taken_at)} · ${SOURCES[l.source] || l.source}</small></div>`;
@@ -204,7 +204,7 @@ export async function poolHomeView(el, app, { poolId }) {
   app.api.call('listMeasurements', { poolId, from }).then((list) => {
     if (!el.isConnected) return;
     for (const x of shown) {
-      const pts = list.filter((r) => typeof r.values?.[x.key] === 'number').map((r) => ({ t: Date.parse(r.taken_at), v: r.values[x.key] })).sort((a, b) => a.t - b.t);
+      const pts = list.filter((r) => typeof r.values?.[x.key] === 'number' && !r.qualifiers?.[x.key]).map((r) => ({ t: Date.parse(r.taken_at), v: r.values[x.key] })).sort((a, b) => a.t - b.t);
       const path = sparkPath(pts);
       const sp = el.querySelector(`[data-spark="${x.key}"]`), tr = el.querySelector(`[data-trend="${x.key}"]`);
       if (sp && path) mount(sp, html`<svg viewBox="0 0 80 22" width="80" height="22"><path d="${path}"/></svg>`);

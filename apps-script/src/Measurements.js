@@ -1,5 +1,7 @@
 // Mesures (spec § 6.2) : une ligne par séance dans le classeur annuel de la piscine, valeurs en JSON.
-var MEASUREMENT_SOURCES = ['manual', 'spintouch', 'iopool', 'strip', 'photo', 'other'];
+var MEASUREMENT_SOURCES = ['manual', 'spintouch', 'scuba3s', 'iopool', 'strip', 'photo', 'other'];
+// Sources d'une analyse complète (photomètre) : elles font avancer la tâche « analyse complète ».
+var FULL_ANALYSIS_SOURCES = ['spintouch', 'scuba3s'];
 
 function parseNumber(x) {
   if (typeof x === 'number') return x;
@@ -24,17 +26,33 @@ function cleanValues(raw) {
     if (k === 'aspect') { check(typeof v === 'string' && v.length <= 200, 'Aspect : 200 caractères au plus'); out.aspect = v; return; }
     var p = Object.prototype.hasOwnProperty.call(PARAM_INDEX, k) ? PARAM_INDEX[k] : null;
     check(p && p[5] !== 'calc', 'Paramètre inconnu : ' + k);
+    // « <20 » ou « >120 » : valeur hors de la plage de l'appareil, gardée avec son sens.
+    var q = '';
+    if (typeof v === 'string') { var mq = /^\s*([<>])\s*(.*)$/.exec(v); if (mq) { q = mq[1]; v = mq[2]; } }
     var n = parseNumber(v);
     check(isFinite(n) && n >= p[3] && n <= p[4], p[1] + ' : valeur entre ' + p[3] + ' et ' + p[4]);
     out[k] = n;
+    if (q) { out._q = out._q || {}; out._q[k] = q; }
   });
-  var d = deriveValues(out);
+  var d = deriveValues(measureValues(out));
   Object.keys(d).forEach(function (k) { out[k] = d[k]; });
   return out;
 }
 
+/** Valeurs d'une mesure sans la marque « < / > » ; qualifiers() donne cette marque. */
+function measureValues(v) {
+  var out = {};
+  Object.keys(v || {}).forEach(function (k) { if (k !== '_q') out[k] = v[k]; });
+  return out;
+}
+function measureQualifiers(v) { return (v && v._q && typeof v._q === 'object') ? v._q : {}; }
+
+/** Valeur utilisée pour la couleur : juste sous (ou sur) la limite pour « <20 » (ou « >120 »). */
+function qualifiedValue(value, q) { return q === '<' ? value - 1e-6 : q === '>' ? value + 1e-6 : value; }
+
 function measurementView(row) {
-  return { id: row.id, taken_at: row.taken_at, source: row.source, values: parseJsonField(row.values) || {}, note: row.note || '', attachment_id: row.attachment_id || '', created_by: row.created_by, created_at: row.created_at };
+  var raw = parseJsonField(row.values) || {};
+  return { id: row.id, taken_at: row.taken_at, source: row.source, values: measureValues(raw), qualifiers: measureQualifiers(raw), note: row.note || '', attachment_id: row.attachment_id || '', created_by: row.created_by, created_at: row.created_at };
 }
 
 function addMeasurement(ctx, poolId, payload) {
@@ -60,16 +78,17 @@ function insertMeasurement(ctx, poolId, payload) {
   }));
   updateLatest(ctx, poolId, row.id, takenAt, p.source, values);
   advanceTasks(ctx, poolId, 'measure', at, '');
-  if (p.source === 'spintouch') advanceTasks(ctx, poolId, 'full_analysis', at, '');
+  if (FULL_ANALYSIS_SOURCES.indexOf(p.source) >= 0) advanceTasks(ctx, poolId, 'full_analysis', at, '');
   return measurementView(row);
 }
 
 function updateLatest(ctx, poolId, measurementId, takenAt, source, values) {
   var current = {};
   ctx.store.select('latest_values', function (x) { return x.pool_id === poolId; }).forEach(function (x) { current[x.param] = x; });
-  Object.keys(values).forEach(function (k) {
+  var qs = measureQualifiers(values);
+  Object.keys(measureValues(values)).forEach(function (k) {
     var cur = current[k];
-    var fields = { value: values[k], taken_at: takenAt, measurement_id: measurementId, source: source };
+    var fields = { value: values[k], taken_at: takenAt, measurement_id: measurementId, source: source, qualifier: qs[k] || '' };
     if (!cur) ctx.store.insert('latest_values', newRow(ctx, Object.assign({ pool_id: poolId, param: k }, fields)));
     else if (cur.taken_at <= takenAt) ctx.store.update('latest_values', cur.id, touched(ctx, fields));
   });
@@ -101,7 +120,7 @@ function deleteEntry(ctx, poolId, table, id, at) {
     throw new AppError('FORBIDDEN', 'Seul l\'auteur (dans les 24 h) ou un admin peut supprimer cette saisie');
   }
   store.update(table, id, touched(ctx, { deleted: true }));
-  if (table === 'measurements') recomputeLatest(ctx, poolId, Object.keys(parseJsonField(row.values) || {}));
+  if (table === 'measurements') recomputeLatest(ctx, poolId, Object.keys(measureValues(parseJsonField(row.values) || {})));
   audit(ctx, table + '.delete', poolId, id);
   return true;
 }
@@ -116,18 +135,19 @@ function recomputeLatest(ctx, poolId, params) {
       .sort(function (a, b) { return a.taken_at < b.taken_at ? 1 : -1; });
     rows.forEach(function (r) {
       var v = parseJsonField(r.values) || {};
-      params.forEach(function (k) { if (!found[k] && v[k] !== undefined) found[k] = { row: r, value: v[k] }; });
+      params.forEach(function (k) { if (!found[k] && v[k] !== undefined) found[k] = { row: r, value: v[k], qualifier: measureQualifiers(v)[k] || '' }; });
     });
   }
   var latest = {};
   ctx.store.select('latest_values', function (x) { return x.pool_id === poolId; }).forEach(function (x) { latest[x.param] = x; });
+  params = params.filter(function (k) { return k !== '_q'; });
   params.forEach(function (k) {
     var hit = found[k] ? found[k].row : null;
     var vals = {};
     if (hit) vals[k] = found[k].value;
     var cur = latest[k];
     if (!hit) { if (cur) ctx.store.update('latest_values', cur.id, touched(ctx, { deleted: true })); return; }
-    var fields = { value: vals[k], taken_at: hit.taken_at, measurement_id: hit.id, source: hit.source };
+    var fields = { value: vals[k], taken_at: hit.taken_at, measurement_id: hit.id, source: hit.source, qualifier: found[k].qualifier };
     if (cur) ctx.store.update('latest_values', cur.id, touched(ctx, fields));
     else ctx.store.insert('latest_values', newRow(ctx, Object.assign({ pool_id: poolId, param: k }, fields)));
   });
@@ -139,8 +159,9 @@ function latestWithColors(ctx, poolId) {
   ctx.store.select('latest_values', function (x) { return x.pool_id === poolId; }).forEach(function (x) {
     var v = x.param === 'aspect' ? String(x.value) : Number(x.value);
     latest[x.param] = { value: v, taken_at: x.taken_at, source: x.source };
+    if (x.qualifier === '<' || x.qualifier === '>') latest[x.param].qualifier = x.qualifier;
   });
   var eff = effectiveBands(ctx, poolId, nowIso(ctx), latest.cya ? latest.cya.value : 0);
-  Object.keys(latest).forEach(function (k) { latest[k].color = classify(latest[k].value, eff.bands[k]); });
+  Object.keys(latest).forEach(function (k) { latest[k].color = classify(qualifiedValue(latest[k].value, latest[k].qualifier), eff.bands[k]); });
   return { latest: latest, bands: eff.bands, regime: eff.regime, overrides: eff.overrides };
 }

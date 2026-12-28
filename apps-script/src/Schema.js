@@ -26,6 +26,7 @@ var ACCOUNT_COLUMNS_V4 = ['calendar_token'];
 // Schéma 12 : alertes et notifications de chaque personne.
 var ACCOUNT_COLUMNS_V12 = ['notif_prefs', 'notif_state', 'ntfy_topic'];
 // Schéma 13 : appareils abonnés aux notifications de l'application.
+var LATEST_COLUMNS_V14 = ['qualifier'];
 var PUSH_DEVICE_COLUMNS = COMMON_COLUMNS.concat(['email', 'endpoint', 'token_hash', 'label', 'inbox', 'last_ok']);
 
 /** Tables des classeurs annuels de chaque piscine (spec § 5.1). PARTITION_SCHEMA augmente quand elles changent. */
@@ -141,6 +142,12 @@ var MIGRATIONS = [
     to: 13,
     run: function (store) {
       store.ensureTable('push_devices', PUSH_DEVICE_COLUMNS);
+    },
+  },
+  {
+    to: 14,
+    run: function (store) {
+      store.ensureTable('latest_values', TABLES.latest_values.concat(LATEST_COLUMNS_V14));
     },
   },
 ];

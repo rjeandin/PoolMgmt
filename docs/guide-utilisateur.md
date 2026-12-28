@@ -211,3 +211,9 @@ Taille du texte, lien d'agenda à ajouter à Google Agenda, iPhone ou Outlook (v
 - **« Nouvelle version disponible »** : touchez *Recharger*.
 - **« Connexion requise »** : reconnectez-vous ; vous revenez sur la piscine ouverte.
 - **Les conseils sont des repères** : la notice du produit fait foi. Ajoutez les produits un par un, filtration en marche.
+
+## Photomètre Lovibond Scuba3s
+- Choisissez la source **Lovibond Scuba3s** dans « Quand et comment ».
+- **Dureté** : le Scuba3s mesure la dureté calcique (CaH) ; saisissez-la dans « Dureté calcique ».
+- **Phosphates** : l'appareil affiche des mg/L ; choisissez **mg/L** à côté du champ, PoolMgmt convertit en ppb. Au-delà de 3 mg/L, diluez l'échantillon (moitié eau du robinet) et multipliez le résultat.
+- **Stabilisant sous 20** : l'appareil ne mesure pas sous 20 mg/L. Saisissez 20 puis touchez **< >** pour obtenir « <20 ». En saisie rapide : « stabilisant <20 ».

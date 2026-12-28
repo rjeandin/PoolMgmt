@@ -44,7 +44,7 @@ function importMeasurements(ctx, poolId, payload) {
       if (existing[minute(r.taken_at)]) { duplicates++; return false; }
       return true;
     }).map(function (r) {
-      Object.keys(r.values).forEach(function (k) { params[k] = true; });
+      Object.keys(measureValues(r.values)).forEach(function (k) { params[k] = true; });
       return newRow(ctx, { pool_id: poolId, taken_at: r.taken_at, source: p.source, values: JSON.stringify(r.values), note: r.note, attachment_id: '' });
     });
     store.insertMany('measurements', rows);

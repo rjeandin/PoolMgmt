@@ -1,5 +1,5 @@
 // Exports CSV (point-virgule, BOM UTF-8 pour Excel). Le texte libre est neutralisé contre les formules.
-import { PARAMS, fmt } from './params.js';
+import { PARAMS, fmt, fmtQ } from './params.js';
 import { MAINTENANCE, REASONS } from './labels.js';
 
 /** Texte libre : neutralise les formules à l'ouverture dans Excel (=, +, -, @…), puis met entre guillemets si besoin. */
@@ -13,7 +13,7 @@ export const q = (raw) => {
 export function measurementsCsv(rows) {
   const cols = PARAMS.filter((p) => rows.some((r) => r.values[p.key] !== undefined));
   const lines = [['date', 'source', ...cols.map((p) => p.key), 'aspect', 'remarque'].join(';')];
-  rows.forEach((r) => lines.push([r.taken_at, r.source, ...cols.map((p) => fmt(r.values[p.key] ?? '')), q(r.values.aspect || ''), q(r.note || '')].join(';')));
+  rows.forEach((r) => lines.push([r.taken_at, r.source, ...cols.map((p) => (r.qualifiers?.[p.key] && r.values[p.key] !== undefined ? fmtQ(r.values[p.key], r.qualifiers[p.key]) : fmt(r.values[p.key] ?? ''))), q(r.values.aspect || ''), q(r.note || '')].join(';')));
   return lines;
 }
 

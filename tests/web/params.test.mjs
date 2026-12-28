@@ -24,3 +24,16 @@ test('page and server compute the same bands, colours and derived values', () =>
     for (const v of [-1, 0, 0.1, 0.25, 7.2, 7.5, 50, 100, 600, 700]) assert.equal(web.classify(v, b), g.classify(v, b), `${k} ${v}`);
   }
 });
+
+test('valeurs hors limite de l\'appareil : lecture, couleur et affichage', async () => {
+  const { parseBounded, qualifiedValue, fmtQ, classify, SOURCES } = await import('../../web/js/params.js');
+  assert.deepEqual(parseBounded('<20'), { q: '<', n: 20 });
+  assert.deepEqual(parseBounded(' > 120 '), { q: '>', n: 120 });
+  assert.deepEqual(parseBounded('7,3'), { q: '', n: 7.3 });
+  assert.ok(Number.isNaN(parseBounded('<').n));
+  assert.equal(classify(qualifiedValue(20, '<'), { g: [0, 20], o: [0, 40] }), 'green');
+  assert.equal(classify(qualifiedValue(20, '<'), { g: [30, 50], o: [20, 80] }), 'red');
+  assert.equal(fmtQ(20, '<'), '<20');
+  assert.equal(fmtQ(7.3, ''), '7,3');
+  assert.equal(SOURCES.scuba3s, 'Lovibond Scuba3s');
+});
